@@ -1,3 +1,5 @@
+<img src="art/icon.svg" alt="LFSO" width="112" align="right">
+
 # Lemmi's Farm Systems Overhaul (LFSO)
 
 **Farming Simulator 25 · PC** · By Lemmiwinkzzzz
@@ -21,3 +23,19 @@ Development starts with the core and Economy and Finance.
 ## Multiplayer and performance
 
 Each change requires checks in single-player, player-hosted multiplayer and dedicated server sessions. Tests must cover synchronization, farm permissions, processing time, memory use and network traffic.
+
+Use the [test record](qa/verification.md) for each change. Multiplayer and performance tests are pending.
+
+## Development package
+
+Run these commands from the repository root with Python 3.
+
+```sh
+python tools/build.py
+python tools/build.py --check
+```
+
+The first command creates `FS25_LFSO.zip`. The second command compares the ZIP with the source files. The current package contains the descriptor and icon only. It has no active gameplay module.
+
+- [Core](scripts/core/) connects the modules.
+- [Economy and Finance](scripts/modules/finance/) is the first planned module.

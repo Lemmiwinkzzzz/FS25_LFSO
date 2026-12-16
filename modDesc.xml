@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<modDesc descVersion="114">
+    <!-- https://github.com/Lemmiwinkzzzz/FS25_LFSO -->
+    <author>Lemmiwinkzzzz</author>
+    <version>0.1.0.0</version>
+    <title>
+        <en>Lemmi's Farm Systems Overhaul (LFSO)</en>
+    </title>
+    <description>
+        <en>LFSO development package. No gameplay modules are available in this build.</en>
+    </description>
+    <iconFilename>icon.dds</iconFilename>
+    <multiplayer supported="true"/>
+</modDesc>
