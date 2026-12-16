@@ -37,5 +37,5 @@ python tools/build.py --check
 
 The first command creates `FS25_LFSO.zip`. The second command compares the ZIP with the source files. The current package contains the descriptor and icon only. It has no active gameplay module.
 
-- [Core](scripts/core/) connects the modules.
+- [Core design](scripts/core/README.md) covers module selection, saved data and multiplayer synchronization.
 - [Economy and Finance](scripts/modules/finance/) is the first planned module.

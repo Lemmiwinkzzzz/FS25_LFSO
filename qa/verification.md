@@ -4,6 +4,8 @@ Use a separate record for each feature or change. Record the commit, game versio
 
 Mark each check as passed, failed or pending. Attach the measured results. Keep the change open if a required check fails or has no result.
 
+For changes to the core, include the [core tests](core.md).
+
 ## Function and multiplayer tests
 
 | Test | Required result | Status |
