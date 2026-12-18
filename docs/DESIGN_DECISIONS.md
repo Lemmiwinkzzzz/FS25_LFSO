@@ -325,7 +325,7 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 
 **Credit history length, layout B.** Use one continuous progress bar from 0 to 10 years. Include the 36 months from CR04 in the farm's earned history. Show the full duration and its contribution. Omit any separate starting balance, start marker or split between prior and subsequent years. Advance the history at month-end. Label the scale **Points accrued** and mark the current contribution on the bar.
 
-**Revised preview.** Show one tick per year. Label 0, 5 and 10 years with their corresponding credit points. Under the working calibration these values are 0.00, 41.25 and 82.50. Place the current value above the bar at the position for the credited months. Show the full duration beside the panel heading. Show points per year, time to maximum, points still available and points contributed. Under the provisional 15% weight, 68 months contribute 46.75 of 82.50 points. The remaining 52 months can add 35.75 points.
+**Points accrued markers.** Show one tick per year. Label 0, 5 and 10 years with their corresponding credit points. Under the working calibration these values are 0.00, 41.25 and 82.50. Place the current value above the bar at the position for the credited months. Show the full duration beside the panel heading. Show points per year, time to maximum, points still available and points contributed. Under the provisional 15% weight, 68 months contribute 46.75 of 82.50 points. The remaining 52 months can add 35.75 points.
 
 **Debt-to-asset ratio.** Display total debt divided by total asset value as a decimal ratio, for example **0.40**. Keep the factor weight as a percentage. Use the unrounded ratio in the score calculation.
 
@@ -349,7 +349,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Revised repayment C with the shared comparison band and collateral wording. | U23 |
 | Payment confirmation B for extra payments and full payoff. | U24 |
 | Interactive credit details B with a contribution to the overall score for each factor. | CR01–CR07, U25 |
-| Credit history length B with one continuous scale for all earned history. | CR04, U25 |
+| Credit history length B with yearly ticks, point labels at 0, 5 and 10 years and a marker for the current contribution. | CR04, U25 |
 | Payment history C with the prior year carryover, current-year events, net change and points contributed. | U25 |
 | Revised Debt-to-asset ratio and Recent agreements panels. Use a decimal ratio and the complete points lost table with the farm’s row highlighted. | U25 |
 | Refinancing settings C with signed payment changes and Net Loan Cost. | U16–U18 |
@@ -396,7 +396,7 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 | O02 | Confirm credit weights, score bands, rate and collateral tables, and the initial score distribution. The provisional calculation can produce a fair starting score. Confirm the poor-credit target against actual new-game combinations. |
 | O03 | Verify cash and loan menu choices, asset initialization order, currency precision, equipment identity, ownership and every sale or trade route in FS25. |
 | O04 | Confirm the excess collateral trigger, final payment and recovery parameters, and any default handling for unavailable assets. Preserve the approved equipment-only boundary. |
-| O05 | Resolve the opening balance for the first year and navigation for long payment histories. Review the credit history point markers and Credit mix. Confirm the display precision for credit points. Verify U16–U25 in the game. Confirm how to count collateral substitutions. Resolve selector and message focus on screens that contain both. |
+| O05 | Resolve the opening balance for the first year and navigation for long payment histories. Review Credit mix. Confirm the display precision for credit points. Verify U16–U25 in the game. Confirm how to count collateral substitutions. Resolve selector and message focus on screens that contain both. |
 | O06 | Define the combined maintenance and used market module. Paid inspections were identified as a gameplay concern. No paid inspection requirement is approved. |
 | O07 | Earlier scope included leases, renewals, repair and paint finance, trade-ins, down payments, cash back, positive balance interest and land price adjustments. These need explicit scope and design decisions before development. |
 | O08 | Verify direct purchase integration, treatment of buildings across parcel boundaries, release test limits and remaining implementation gaps. Keep technical results separate from player rules. |
