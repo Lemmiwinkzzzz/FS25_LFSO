@@ -246,9 +246,9 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 
 ### Refinancing settings
 
-**U16 — Refinance loan, layout C.** Identify the selected loan by type and ID. Show the current payment, new payment and **Total Savings** across the top. Keep both payment amounts white. Show the signed change beside the new payment.
+**U16 — Refinance loan, layout C.** Identify the selected loan by type and ID. Show the current payment, new payment, **Total Savings** and **Cash after refinancing** across the top. Deduct the R05 cash fee once when calculating the cash balance. Keep both payment amounts white. Show the signed change beside the new payment.
 
-- On the left, show how the credit score affects the new rate. Allow changes to the term and payment frequency. Show the collateral count and cash after refinancing.
+- On the left, show how the credit score affects the new rate. Allow changes to the term and payment frequency. Show **Collateral value** below the selected item count. Apply the current credit percentage to the combined resale value under K03 and R07.
 - On the right, compare both balances, annual rates, times to payoff, payment counts, remaining interest, cash fees and total costs from today.
 - Use U04 for messages. Keep **Review refinancing**, **Select collateral** and **Back** in the control row. Review does not commit the transaction.
 
@@ -340,5 +340,6 @@ The initial record groups earlier proposals, alternatives and changes by subject
 | Reusable rating gains, accumulated opportunities or suspended eligibility | R01–R04. Use the loan's highest rating. Revoke unused opportunities after a decrease. |
 | Lower fee examples or financing the fee | R05. Collect $1,000 plus 2% in cash. Include accrued interest in the replacement balance. |
 | Unrestricted extensions, a custom fallback term or an exception to the maximum | R06. Keep the two-year extension limit. Disable refinancing when no standard term fits. |
+| Cash after refinancing below the collateral count | U16. Move cash after refinancing to the top bar. Show the adjusted collateral value below the item count. |
 | Changing the heading between additional cost and savings | U18. Keep Total Savings and show the sign and color of the result. |
 | Neutral or partial credit impact | R08. Count one new agreement. Preserve payment history. |
