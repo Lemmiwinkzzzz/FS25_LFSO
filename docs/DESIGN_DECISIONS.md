@@ -321,9 +321,9 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 
 **Debt-to-asset ratio.** Display total debt divided by total asset value as a decimal ratio, for example **0.40**. Keep the factor weight as a percentage. Use the unrounded ratio in the score calculation.
 
-**Recent agreements.** Show the number of agreements opened in the last 12 months and a table of agreement counts and total credit points lost. Highlight the row for the farm. Keep **Points contributed** below the table. With the working values, the first agreement costs no points. Each agreement from 2 through 6 costs 5.50 points. Each agreement from 7 through 16 costs 2.75 points. The maximum loss is 55.00 points. For 3 agreements, highlight 11.00 points lost and show 44.00 of 55.00 points contributed. Use the same calculation as CR06.
+**Recent agreements.** Show the number of agreements opened in the last 12 months and a table of agreement counts and total credit points lost. Show the full table without scrolling. Put counts 0–1 through 8 on the left and 9 through 16+ on the right. Highlight the current count and label it **Your farm**. Keep **Points contributed** below the table. With the working values, the first agreement costs no points. Each agreement from 2 through 6 costs 5.50 points. Each agreement from 7 through 16 costs 2.75 points. The maximum loss is 55.00 points. For 3 agreements, highlight 11.00 points lost and show 44.00 of 55.00 points contributed. Use the same calculation as CR06.
 
-**Preview for review.** Show the weight and credit points in the list. Show the contribution and its maximum in the detail panel. The example uses two decimal places for contributions. Under the provisional calibration, the five contributions are 136.40, 123.75, 46.75, 27.50 and 44.00. The sum is 378.40. With the base of 300 the displayed score is 678. Total debt of $315,396 divided by $788,490 in assets gives 0.40. This contributes 123.75 of 165.00 points. The panel contents and display precision remain under review.
+**Example check.** Show the weight and credit points in the list. Show the contribution and its maximum in the detail panel. The example uses two decimal places for contributions. Under the provisional calibration, the five contributions are 136.40, 123.75, 46.75, 27.50 and 44.00. The sum is 378.40. With the base of 300 the displayed score is 678. Total debt of $315,396 divided by $788,490 in assets gives 0.40. This contributes 123.75 of 165.00 points. The credit point precision remains provisional.
 
 ### Approval references
 
@@ -341,6 +341,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Revised repayment C with the shared comparison band and collateral wording. | U23 |
 | Payment confirmation B for extra payments and full payoff. | U24 |
 | Interactive credit details B with a contribution to the overall score for each factor. | CR01–CR07, U25 |
+| Revised Debt-to-asset ratio and Recent agreements panels. Use a decimal ratio and the complete points lost table with the farm’s row highlighted. | U25 |
 | Refinancing settings C with signed payment changes and Net Loan Cost. | U16–U18 |
 | Compact refinancing confirmation with layout B. Show payments and cash side by side. | U14, U15, U20, U21 |
 
@@ -384,7 +385,7 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 | O02 | Confirm credit weights, score bands, rate and collateral tables, and the initial score distribution. The provisional calculation can produce a fair starting score. Confirm the poor-credit target against actual new-game combinations. |
 | O03 | Verify cash and loan menu choices, asset initialization order, currency precision, equipment identity, ownership and every sale or trade route in FS25. |
 | O04 | Confirm the excess collateral trigger, final payment and recovery parameters, and any default handling for unavailable assets. Preserve the approved equipment-only boundary. |
-| O05 | Review all five credit factor panels and the precision of the displayed contributions. Verify U16–U25 in the game. Confirm how to count collateral substitutions. Resolve selector and message focus on screens that contain both. |
+| O05 | Review the Payment history, Credit history length and Credit mix panels. Confirm the display precision for credit points. Verify U16–U25 in the game. Confirm how to count collateral substitutions. Resolve selector and message focus on screens that contain both. |
 | O06 | Define the combined maintenance and used market module. Paid inspections were identified as a gameplay concern. No paid inspection requirement is approved. |
 | O07 | Earlier scope included leases, renewals, repair and paint finance, trade-ins, down payments, cash back, positive balance interest and land price adjustments. These need explicit scope and design decisions before development. |
 | O08 | Verify direct purchase integration, treatment of buildings across parcel boundaries, release test limits and remaining implementation gaps. Keep technical results separate from player rules. |
