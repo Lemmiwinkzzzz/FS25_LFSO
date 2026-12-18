@@ -100,7 +100,7 @@ This is the master record for LFSO. Read it before planning, changing or testing
 | --- | --- |
 | CR01 | Use a farm score from 300 to 850. Display the score out of 850, a color and a text rating. The design target is limited access to favorable loans at the start. Calculate the result from the initialized farm. Do not assume that all farms start at 500. |
 | CR02 | After S04, record credit events during the month. Process payments, apply events and update the score once at month-end. Preserve pending events across saves. Use the last completed score between updates. |
-| CR03 | Use five factors. Payment history, debt relative to assets, credit history length, credit mix and recent agreements all contribute. |
+| CR03 | Use five factors. Payment history, debt-to-asset ratio, credit history length, credit mix and recent agreements all contribute. |
 | CR04 | Start credit history at 3 years. Give full credit for length at 10 years. |
 | CR05 | Count cash, equipment, land and building agreements as separate types. A vehicle belongs to equipment. One of each type gives the maximum mix. Repeated agreements of the same type do not increase diversity. |
 | CR06 | Use a lenient decline for recent borrowing. One agreement receives 100% for this factor. Additional agreements initially reduce the factor to 90%, then 80%. R08 covers refinancing. |
@@ -113,12 +113,12 @@ Use these values to reproduce earlier calculations. They are balance test inputs
 | Factor | Weight | Working method |
 | --- | --- | --- |
 | Payment history | 40% | Start at 50. Add one point per month covered by a timely payment. Add 2 for normal completion. Subtract 10 per missed due date and 20 more at default. Limit the factor to 0–100. |
-| Debt relative to assets | 30% | Use the debt ratio curve below. Count each asset and each debt once. |
+| Debt-to-asset ratio | 30% | Divide total debt by total asset value. Use the debt-to-asset ratio curve below. Count each asset and each debt once. |
 | History length | 15% | Divide credited months by 120. Limit the result to 100%. |
 | Credit mix | 5% | Add 25 percentage points per distinct type. The working model retains completed types. |
 | Recent agreements | 10% | Count agreements opened in the last 12 months. Zero or one gives 100%. Deduct 10 points each for agreements 2–6, then 5 each, down to zero. |
 
-For debt ratios of 0%, 10%, 20%, 30%, 40%, 50%, 60%, 70%, 80%, 90% and 100% or more, the working factor values are 100, 100, 95, 85, 75, 60, 45, 30, 15, 5 and 0. Interpolate between points. Use zero for debt with no positive assets.
+For debt-to-asset ratios of 0%, 10%, 20%, 30%, 40%, 50%, 60%, 70%, 80%, 90% and 100% or more, the working factor values are 100, 100, 95, 85, 75, 60, 45, 30, 15, 5 and 0. Interpolate between points. Use zero for debt with no positive assets.
 
 Multiply each factor on a 0–100 scale by its weight. Add the results. Multiply the sum by 5.5, add 300 and round to the nearest integer.
 
@@ -313,6 +313,14 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 
 **Example check.** With the U23 example, the $10,000 payment saves 6 months and $2,466 in interest. The next quarterly payment of $4,728 is still due in January of Year 4. A $50,000 full payoff saves 3 years and $6,736 in interest and releases the collateral.
 
+### Credit details
+
+**U25 — Interactive layout B.** Use the overview credit gauge and the current terms for new loans. Show the next rating, its threshold and the points needed to reach it. Keep the five credit factors visible on the left. Use **Debt-to-asset ratio** for the second factor. Show the selected factor on the right. Use the left stick to select a factor, the D-pad to change messages and B to return.
+
+**Points contributed.** Show the points that each factor adds to the overall credit score. Multiply its weight by its fraction of the maximum and by the 550 points available above the base of 300. Use the unrounded factor values. Add the contributions to 300 and round only the final score. Use the last completed calculation under CR02. Changing the selection must not recalculate the score.
+
+**Preview for review.** Show the weight and credit points in the list. Show the contribution and its maximum in the detail panel. The example uses two decimal places for contributions. Under the provisional calibration, the five contributions are 136.40, 123.75, 46.75, 27.50 and 44.00. The sum is 378.40. With the base of 300 the displayed score is 678. Total debt of $315,396 divided by $788,490 in assets gives 40%. This contributes 123.75 of 165.00 points. The panel contents and display precision remain under review.
+
 ### Approval references
 
 Use the screen names and rules above when identifying a design. Option letters apply only within their original selection.
@@ -328,6 +336,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Loan details A with revised panels, unavailable state and repayment summary B. | U14, U22 |
 | Revised repayment C with the shared comparison band and collateral wording. | U23 |
 | Payment confirmation B for extra payments and full payoff. | U24 |
+| Interactive credit details B with a contribution to the overall score for each factor. | CR01–CR07, U25 |
 | Refinancing settings C with signed payment changes and Net Loan Cost. | U16–U18 |
 | Compact refinancing confirmation with layout B. Show payments and cash side by side. | U14, U15, U20, U21 |
 
@@ -344,6 +353,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Refinancing settings (U16–U18) | Compare the same quote on host and client. Change the balance on another client. Check that the review rejects stale figures. | Check equal and different payment frequencies, both signs and zero. Measure frame time and network traffic during selector changes and while idle. |
 | Refinance and recovery | Race acceptance, payoff and recovery. Recheck cash, authorization, eligibility and pledges. Verify rollback, surplus and shortfall. | Check transaction time, message count and repeated attempts. Do not poll for new offers. |
 | Refinancing confirmation (U20, U21) | Open and cancel without a transaction. Check repeated input, loss of permission and changes to the loan by a second manager. Apply R10 once for a valid acceptance. | Check the change count, input focus, held buttons, repeated opening, frame time and idle traffic. Keep the selected terms when the dialog closes. |
+| Credit details (U25) | Compare the same farm on host, client and late join. Verify farm isolation and one consistent update for all five values at month-end. | Check focus, rounding and stable layout for all five factors. Measure opening time and verify that selection changes do not request new scores or scan assets. |
 | Payment confirmation (U24) | Test simultaneous confirmations, loss of permission and month-end changes. Verify one debit and one collateral release on full payoff. Cancel without a debit. | Check initial focus on Back and preservation of input. Measure dialog open and close time, duplicate requests and idle traffic. |
 | Repayment (U23) | Change the cash or loan on another client during review. Recheck permissions, balance and cash before acceptance. Reject stale or duplicate payments. Release collateral only after confirmed payoff. | Check input focus, message changes and switching to full payoff. Measure time to update the preview on the longest term. Check for idle calculations and network traffic. |
 | Loan details (U22) | Check the selected farm, loan, permissions and eligibility after a concurrent payment or rating change. Verify the disabled action and the same updated totals on each client. | Check focus and layout in both states. Check that the total matches the remaining payments after rounding. Measure time to open with the longest term. Check for idle traffic and repeated calculations. |
@@ -370,7 +380,7 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 | O02 | Confirm credit weights, score bands, rate and collateral tables, and the initial score distribution. The provisional calculation can produce a fair starting score. Confirm the poor-credit target against actual new-game combinations. |
 | O03 | Verify cash and loan menu choices, asset initialization order, currency precision, equipment identity, ownership and every sale or trade route in FS25. |
 | O04 | Confirm the excess collateral trigger, final payment and recovery parameters, and any default handling for unavailable assets. Preserve the approved equipment-only boundary. |
-| O05 | Complete the credit details design. Verify U16–U24 in the game. Confirm how to count collateral substitutions. Resolve selector and message focus on screens that contain both. |
+| O05 | Review all five credit factor panels and the precision of the displayed contributions. Verify U16–U25 in the game. Confirm how to count collateral substitutions. Resolve selector and message focus on screens that contain both. |
 | O06 | Define the combined maintenance and used market module. Paid inspections were identified as a gameplay concern. No paid inspection requirement is approved. |
 | O07 | Earlier scope included leases, renewals, repair and paint finance, trade-ins, down payments, cash back, positive balance interest and land price adjustments. These need explicit scope and design decisions before development. |
 | O08 | Verify direct purchase integration, treatment of buildings across parcel boundaries, release test limits and remaining implementation gaps. Keep technical results separate from player rules. |
@@ -385,6 +395,7 @@ The initial record groups earlier proposals, alternatives and changes by subject
 | Independent used market and maintenance modules | P03. One combined module. |
 | Standard financial processing alongside LFSO | P04 and S01–S05. Replace the standard system. Preserve the new-game starting choice. |
 | One term list for all purposes | L03 and L06. Use the approved schedule for each loan type (option B). Retain the original type on refinancing. |
+| Factor score out of 100 in Credit details | U25. Show the points each factor contributes to the overall score. |
 | A single assumed starting score or immediate credit changes | S04 and CR01–CR02. Calculate after initialization, then at month-end. |
 | Fixed collateral percentage or general property seizure | K01–K04. Use credit-based limits and eligible equipment only. |
 | Purpose and budget fields on cash loans, side-by-side offers and term buttons | U09. Separate borrowing from financing. Show the selected estimate. |
