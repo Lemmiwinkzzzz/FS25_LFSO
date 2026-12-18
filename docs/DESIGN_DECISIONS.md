@@ -240,9 +240,9 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 | U11 | Review cash loan, layout D | Show available cash + loan amount = cash after loan. Align three sections below it. Group payment dates, frequency and payment amount together. Group rate, total interest, early repayment fee and total repayment together. Summarize collateral as in K04. Show credit effects next to the relevant values. |
 | U12 | Review messages | Keep one message bar. Use K05 for excess collateral. Show default risk and pledge restrictions when applicable. Put the message control, Accept loan and Back in the control row. |
 | U13 | Loans, layout A | Order loans from oldest to newest. Show up to five before scrolling. Keep the headings fixed. Open details by selecting a row. Show the loan type and ID, frequency, next due date, annual rate, next payment and balance. Omit the generic reminder that rates are fixed. |
-| U14 | Loan details and refinancing | Show the selected loan and its refinancing options. Apply R01–R10. Explain why an action is unavailable. Show the cash fee, replacement terms and credit consequence before acceptance. Use U16–U18 for refinancing settings. The loan details and final review layouts remain open. |
+| U14 | Loan details and refinancing | Show the selected loan and its refinancing options. Apply R01–R10. Explain why an action is unavailable. Show the cash fee, replacement terms and credit consequence before acceptance. Use U16–U18 for refinancing settings. Use the U20 confirmation dialog for the final review. The loan details layout remains open. |
 
-**U15 — Credit notice.** Communicate that refinancing counts as a new loan, preserves payment history and can reduce the score at month-end. Do not predict a specific point loss. The review preview shows this message first.
+**U15 — Credit notice.** Communicate that refinancing counts as a new loan, preserves payment history and can reduce the score at month-end. Do not predict a specific point loss. Show this message first in the U20 confirmation dialog.
 
 **U19 — Loan summary bars.** On both U09 and U16, use four columns. Size each column to fit its content. Align each label and value to the left with the same padding from the column edge. Reserve enough space to keep the dividers in place when the term or payment frequency changes. On U16, use smaller text for the signed payment change and leave a gap to the right of the new payment amount before the change.
 
@@ -271,6 +271,8 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 | 2 years | $6,679 per quarter | +$1,951 per quarter | $55,434 | −$1,302 |
 | 2 years | $2,216 per month | +$640 per month | $55,185 | −$1,551 |
 
+**U20 — Refinancing confirmation.** Keep the finalized U16 screen open. **Review refinancing** opens a small confirmation dialog over it. This dialog is the review step in L05 and U06. Show the U15 credit notice before acceptance. Require a separate action to accept. Back closes the dialog and preserves the selected terms and collateral. Opening or closing the dialog must not charge a fee, change a pledge or consume the refinancing opportunity. On acceptance, apply R10 once. The cash loan review in U11 is unchanged.
+
 ### Approval references
 
 Use the screen names and rules above when identifying a design. Option letters apply only within their original selection.
@@ -283,7 +285,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Cash loan review D with the single notification bar. | U04, U11, U12 |
 | Loans A with five visible loans, oldest first. | U13 |
 | Refinancing settings C with signed payment changes and Net Loan Cost. | U16–U18 |
-| Refinancing review and loan details. | U14, U15. Final layouts pending. |
+| Refinancing confirmation B. Use a small dialog over the finalized refinancing screen. | U14, U15, U20. Dialog layout pending. |
 
 ## Verification
 
@@ -296,6 +298,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Month-end | Join or save across a month boundary. Apply each payment, score change and eligibility change once. | Measure peak server time and client frame time as farm and loan counts increase. |
 | Refinancing settings (U16–U18) | Compare the same quote on host and client. Change the balance on another client. Check that the review rejects stale figures. | Check equal and different payment frequencies, both signs and zero. Measure frame time and network traffic during selector changes and while idle. |
 | Refinance and recovery | Race acceptance, payoff and recovery. Recheck cash, authorization, eligibility and pledges. Verify rollback, surplus and shortfall. | Check transaction time, message count and repeated attempts. Do not poll for new offers. |
+| Refinancing confirmation (U20) | Open and cancel without a transaction. Check repeated input, loss of permission and changes to the loan by a second manager. Apply R10 once for a valid acceptance. | Check input focus, held buttons, repeated opening, frame time and idle traffic. Keep the selected terms when the dialog closes. |
 | Menu and controls | Test permission loss, farm changes, focus, scrolling, cancellation and stale replies. Test a server without a display. | Check scaling, localization, input bindings, controller-only use and repeated opening. Check for idle traffic and retained handlers. |
 
 **V02 — Evidence.** Compare identical workloads against the previous build or a baseline without LFSO. Measure CPU use, memory growth, frame time, server update time, network traffic and save duration. Record results in the [test record](../qa/verification.md). A calculation test or visual preview cannot establish in-game compatibility. Live multiplayer and performance verification remain pending.
@@ -319,7 +322,7 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 | O02 | Confirm credit weights, score bands, rate and collateral tables, and the initial score distribution. The provisional calculation can produce a fair starting score. Confirm the poor-credit target against actual new-game combinations. |
 | O03 | Verify cash and loan menu choices, asset initialization order, currency precision, equipment identity, ownership and every sale or trade route in FS25. |
 | O04 | Confirm the excess collateral trigger, final payment and recovery parameters, and any default handling for unavailable assets. Preserve the approved equipment-only boundary. |
-| O05 | Complete the payment schedule, repayment, credit detail, loan details and final refinancing review designs. Verify U16–U18 in the game. Resolve selector and message focus on screens that contain both. |
+| O05 | Complete the payment schedule, repayment, credit detail and loan details designs. Confirm the U20 dialog layout. Verify U16–U20 in the game. Resolve selector and message focus on screens that contain both. |
 | O06 | Define the combined maintenance and used market module. Paid inspections were identified as a gameplay concern. No paid inspection requirement is approved. |
 | O07 | Earlier scope included leases, renewals, repair and paint finance, trade-ins, down payments, cash back, positive balance interest and land price adjustments. These need explicit scope and design decisions before development. |
 | O08 | Verify direct purchase integration, treatment of buildings across parcel boundaries, release test limits and remaining implementation gaps. Keep technical results separate from player rules. |
@@ -343,6 +346,7 @@ The initial record groups earlier proposals, alternatives and changes by subject
 | Lower fee examples or financing the fee | R05. Collect $1,000 plus 2% in cash. Include accrued interest in the replacement balance. |
 | Unrestricted extensions, a custom fallback term or an exception to the maximum | R06. Keep the two-year extension limit. Disable refinancing when no standard term fits. |
 | Cash after refinancing below the collateral count | U16. Move cash after refinancing to the top bar. Show the adjusted collateral value below the item count. |
+| Separate full refinancing review screen or direct acceptance from settings | U20. Use a small confirmation dialog before acceptance. |
 | Equal column widths or centered text in the loan summary | U19. Size columns to fit the content and left-align labels and values. |
 | Variable cost headings and Total Savings | U18. Use Net Loan Cost. Show an increase in orange with a plus sign and a decrease in green with a minus sign. |
 | Neutral or partial credit impact | R08. Count one new agreement. Preserve payment history. |
