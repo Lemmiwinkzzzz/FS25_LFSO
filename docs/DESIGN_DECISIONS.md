@@ -297,9 +297,21 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 - **Payment details, left.** Show payment status, payment amount, full payoff amount, early repayment fee and total payment today.
 - **Loan comparison, right.** Use the same dark header band as U16. Compare **Current loan** and **After payment** for payments remaining, final payment date and remaining interest. Show time saved and interest saved below. Use green for interest saved.
 - **Messages.** Explain the next scheduled payment for an extra payment. For a full payoff on a secured loan, show “Full payment closes the loan and releases all collateral.” Apply this message only when the loan has collateral.
-- **Controls.** Use the left stick to move focus and the D-pad to change messages. A edits the amount. Y opens **Review payment**. X fills the payoff amount or restores the previous amount. B goes back. Only a separate confirmation can authorize a payment.
+- **Controls.** Use the left stick to move focus and the D-pad to change messages. A edits the amount. Y opens **Review payment**. X fills the payoff amount or restores the previous amount. B goes back. Only a separate confirmation can authorize a payment. See U24.
 
 **Example check.** For the equipment loan in U18, assume no overdue or accrued interest. A $10,000 payment leaves $40,000 in principal and $108,466 in cash. The payment count falls from 12 to 10. The final payment moves from October to April of Year 6. Interest falls from $6,736 to $4,270. Full payoff today leaves $68,466 in cash. Apply D03 if interest is due.
+
+### Payment confirmation
+
+**U24 — Confirm payment, layout B.** Open this dialog over U23 when the player selects **Review payment**. Keep the loan type and ID in the heading. Use the same two columns and action order as U21.
+
+- **Message.** For an extra payment, show the next scheduled amount and due date. For full payoff, explain that the loan closes. Explain the release of collateral only when applicable.
+- **Loan details, left.** Show the loan balance, loan balance after payment and time saved.
+- **Cash today, right.** Show available cash, total payment today and cash after payment. Use green for cash after payment.
+- **Below both columns.** Show interest saved in green. Show **Collateral** with **Unchanged** for an extra payment or **Released** for full payoff of a secured loan.
+- **Controls.** Give **Back** initial focus. Y selects **Confirm payment**. B returns to U23 with the amount intact. Opening or canceling the dialog must leave the loan, cash and collateral unchanged. Recheck the payment on the server and apply it once.
+
+**Example check.** With the U23 example, the $10,000 payment saves 6 months and $2,466 in interest. The next quarterly payment of $4,728 is still due in January of Year 4. A $50,000 full payoff saves 3 years and $6,736 in interest and releases the collateral.
 
 ### Approval references
 
@@ -315,6 +327,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Loans A with five visible loans, oldest first. | U13 |
 | Loan details A with revised panels, unavailable state and repayment summary B. | U14, U22 |
 | Revised repayment C with the shared comparison band and collateral wording. | U23 |
+| Payment confirmation B for extra payments and full payoff. | U24 |
 | Refinancing settings C with signed payment changes and Net Loan Cost. | U16–U18 |
 | Compact refinancing confirmation with layout B. Show payments and cash side by side. | U14, U15, U20, U21 |
 
@@ -331,6 +344,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Refinancing settings (U16–U18) | Compare the same quote on host and client. Change the balance on another client. Check that the review rejects stale figures. | Check equal and different payment frequencies, both signs and zero. Measure frame time and network traffic during selector changes and while idle. |
 | Refinance and recovery | Race acceptance, payoff and recovery. Recheck cash, authorization, eligibility and pledges. Verify rollback, surplus and shortfall. | Check transaction time, message count and repeated attempts. Do not poll for new offers. |
 | Refinancing confirmation (U20, U21) | Open and cancel without a transaction. Check repeated input, loss of permission and changes to the loan by a second manager. Apply R10 once for a valid acceptance. | Check the change count, input focus, held buttons, repeated opening, frame time and idle traffic. Keep the selected terms when the dialog closes. |
+| Payment confirmation (U24) | Test simultaneous confirmations, loss of permission and month-end changes. Verify one debit and one collateral release on full payoff. Cancel without a debit. | Check initial focus on Back and preservation of input. Measure dialog open and close time, duplicate requests and idle traffic. |
 | Repayment (U23) | Change the cash or loan on another client during review. Recheck permissions, balance and cash before acceptance. Reject stale or duplicate payments. Release collateral only after confirmed payoff. | Check input focus, message changes and switching to full payoff. Measure time to update the preview on the longest term. Check for idle calculations and network traffic. |
 | Loan details (U22) | Check the selected farm, loan, permissions and eligibility after a concurrent payment or rating change. Verify the disabled action and the same updated totals on each client. | Check focus and layout in both states. Check that the total matches the remaining payments after rounding. Measure time to open with the longest term. Check for idle traffic and repeated calculations. |
 | Menu and controls | Test permission loss, farm changes, focus, scrolling, cancellation and stale replies. Test a server without a display. | Check scaling, localization, input bindings, controller-only use and repeated opening. Check for idle traffic and retained handlers. |
@@ -356,7 +370,7 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 | O02 | Confirm credit weights, score bands, rate and collateral tables, and the initial score distribution. The provisional calculation can produce a fair starting score. Confirm the poor-credit target against actual new-game combinations. |
 | O03 | Verify cash and loan menu choices, asset initialization order, currency precision, equipment identity, ownership and every sale or trade route in FS25. |
 | O04 | Confirm the excess collateral trigger, final payment and recovery parameters, and any default handling for unavailable assets. Preserve the approved equipment-only boundary. |
-| O05 | Complete the payment confirmation and credit details designs. Verify U16–U23 in the game. Confirm how to count collateral substitutions. Resolve selector and message focus on screens that contain both. |
+| O05 | Complete the credit details design. Verify U16–U24 in the game. Confirm how to count collateral substitutions. Resolve selector and message focus on screens that contain both. |
 | O06 | Define the combined maintenance and used market module. Paid inspections were identified as a gameplay concern. No paid inspection requirement is approved. |
 | O07 | Earlier scope included leases, renewals, repair and paint finance, trade-ins, down payments, cash back, positive balance interest and land price adjustments. These need explicit scope and design decisions before development. |
 | O08 | Verify direct purchase integration, treatment of buildings across parcel boundaries, release test limits and remaining implementation gaps. Keep technical results separate from player rules. |
