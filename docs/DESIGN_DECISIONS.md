@@ -246,7 +246,7 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 
 ### Refinancing settings
 
-**U16 — Refinance loan, layout C.** Identify the selected loan by type and ID. Show the current payment, new payment, **Total Savings** and **Cash after refinancing** across the top. Deduct the R05 cash fee once when calculating the cash balance. Keep both payment amounts white. Show the signed change beside the new payment.
+**U16 — Refinance loan, layout C.** Identify the selected loan by type and ID. Show the current payment, new payment, **Net Loan Cost** and **Cash after refinancing** across the top. Deduct the R05 cash fee once when calculating the cash balance. Keep both payment amounts white. Show the signed change beside the new payment.
 
 - On the left, show how the credit score affects the new rate. Allow changes to the term and payment frequency. Show **Collateral value** below the selected item count. Apply the current credit percentage to the combined resale value under K03 and R07.
 - On the right, compare both balances, annual rates, times to payoff, payment counts, remaining interest, cash fees and total costs from today.
@@ -254,20 +254,20 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 
 **U17 — Payment change.** Label each payment with its own frequency. A change in term alone keeps both frequency labels. Subtract the current payment from the new payment. If the frequencies differ, first divide each payment by the number of months it covers. Show the difference per month and explain both monthly amounts in the message bar. Keep the actual amounts due in the headings.
 
-**U18 — Total Savings.** Keep the same label for all outcomes. Subtract the new scheduled payments and the R05 cash fee from the remaining scheduled payments on the current loan. Include the fee once. Explain the result in the message bar.
+**U18 — Net Loan Cost.** Use the same label in the top bar and the message bar. Show the change in total cost from today. Add the R05 cash fee once to the new scheduled payments. Subtract the remaining scheduled payments on the current loan. Explain the difference in the message bar.
 
 | Display | Green | Orange | White |
 | --- | --- | --- | --- |
 | Payment change | − Lower payment | + Higher payment | Zero change |
-| Total Savings | + Lower total cost | − Higher total cost | Zero savings |
+| Net Loan Cost | − Lower total cost | + Higher total cost | No change |
 
 **Comparison checks.** These examples use the same equipment loan and include a $2,000 cash fee. The current payment is $4,728 per quarter. The remaining cost is $56,736. Apply U05 to displayed amounts.
 
-| New term | New payment | Payment change | New cost with fee | Total Savings |
+| New term | New payment | Payment change | New cost with fee | Net Loan Cost |
 | --- | --- | --- | --- | --- |
-| 5 years | $2,912 per quarter | −$1,816 per quarter | $60,246 | −$3,510 |
-| 2 years | $6,679 per quarter | +$1,951 per quarter | $55,434 | +$1,302 |
-| 2 years | $2,216 per month | +$640 per month | $55,185 | +$1,551 |
+| 5 years | $2,912 per quarter | −$1,816 per quarter | $60,246 | +$3,510 |
+| 2 years | $6,679 per quarter | +$1,951 per quarter | $55,434 | −$1,302 |
+| 2 years | $2,216 per month | +$640 per month | $55,185 | −$1,551 |
 
 ### Approval references
 
@@ -280,7 +280,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Controller symbols B and shared keypad A with the revised control rows. | U03, U07 |
 | Cash loan review D with the single notification bar. | U04, U11, U12 |
 | Loans A with five visible loans, oldest first. | U13 |
-| Refinancing settings C with signed payment changes and Total Savings. | U16–U18 |
+| Refinancing settings C with signed payment changes and Net Loan Cost. | U16–U18 |
 | Refinancing review and loan details. | U14, U15. Final layouts pending. |
 
 ## Verification
@@ -341,5 +341,5 @@ The initial record groups earlier proposals, alternatives and changes by subject
 | Lower fee examples or financing the fee | R05. Collect $1,000 plus 2% in cash. Include accrued interest in the replacement balance. |
 | Unrestricted extensions, a custom fallback term or an exception to the maximum | R06. Keep the two-year extension limit. Disable refinancing when no standard term fits. |
 | Cash after refinancing below the collateral count | U16. Move cash after refinancing to the top bar. Show the adjusted collateral value below the item count. |
-| Changing the heading between additional cost and savings | U18. Keep Total Savings and show the sign and color of the result. |
+| Variable cost headings and Total Savings | U18. Use Net Loan Cost. Show an increase in orange with a plus sign and a decrease in green with a minus sign. |
 | Neutral or partial credit impact | R08. Count one new agreement. Preserve payment history. |
