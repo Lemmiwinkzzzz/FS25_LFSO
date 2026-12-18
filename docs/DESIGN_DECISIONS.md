@@ -236,7 +236,7 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 | --- | --- | --- |
 | U08 | Finance overview | Show available cash, cash after payments, total loan balance, payments due and borrowing capacity. Place a red overdue bar at the top when payments are late. In the same position, show a green current status when nothing is overdue. Display the score without a border. Include its rating, color and maximum of 850. Explain relevant credit effects in context. |
 | U09 | Cash loan | Put editable settings on the left and the current estimate on the right. Use a selector for the term. Omit the table of competing loan offers and separate term buttons. Connect the credit score to the interest rate. Use K04 for the bottom summary. |
-| U10 | Select collateral | Show eligible equipment, selection state and resale values. Show the item count, combined resale value, credit effect, percentage and resulting value. Explain the limit. Keep the layout stable as the count changes. |
+| U10 | Select collateral | Open the same screen from New cash loan (U09) and Refinance loan (U16). Use the same layout, labels, selection controls and navigation. Apply R07 when refinancing. Show eligible equipment, selection state and resale values. Show the item count, combined resale value, credit effect, percentage and resulting value. Explain the limit. Keep the layout stable as the count changes. |
 | U11 | Review cash loan, layout D | Show available cash + loan amount = cash after loan. Align three sections below it. Group payment dates, frequency and payment amount together. Group rate, total interest, early repayment fee and total repayment together. Summarize collateral as in K04. Show credit effects next to the relevant values. |
 | U12 | Review messages | Keep one message bar. Use K05 for excess collateral. Show default risk and pledge restrictions when applicable. Put the message control, Accept loan and Back in the control row. |
 | U13 | Loans, layout A | Order loans from oldest to newest. Show up to five before scrolling. Keep the headings fixed. Open details by selecting a row. Show the loan type and ID, frequency, next due date, annual rate, next payment and balance. Omit the generic reminder that rates are fixed. |
@@ -277,6 +277,8 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 
 **Example for verification** — Two releases and one new pledge give **3 Changes** when each item that changes pledge status counts once. This counting method is provisional. Unchanged items do not affect the example.
 
+**U10 — Initial selection (provisional).** On the first visit from refinancing, preselect the current loan's eligible pledged items. Retain edits when the player returns to the selection screen for that offer. Recheck the pledge under R07. Do not release an item when the player edits or cancels a selection.
+
 ### Approval references
 
 Use the screen names and rules above when identifying a design. Option letters apply only within their original selection.
@@ -284,6 +286,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Selection | Current reference |
 | --- | --- |
 | Overview A with the overdue bar from B. Current status B without a score border. | U08 |
+| Use one Select collateral screen for cash loans and refinancing. | U10, R07 |
 | Separate cash and purchase flows. Replace the comparison table with one estimate. | L01, U09 |
 | Controller symbols B and shared keypad A with the revised control rows. | U03, U07 |
 | Cash loan review D with the single notification bar. | U04, U11, U12 |
@@ -298,6 +301,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Area | Multiplayer check | Performance and regression check |
 | --- | --- | --- |
 | Initialization and saves | Start a new farm, load an existing farm, join late, reload and reconnect. No duplicate funds, resets or loan charges. | Measure load and save duration, memory and record count. Test invalid data and interrupted saves. |
+| Shared collateral screen (U10) | Test entry from both loan types. Confirm that canceling a selection leaves the current pledge intact. Check changes to ownership by another manager. | Compare control order and layout in both flows. Check repeated opening, asset scans and network traffic on large farms. |
 | Loans and collateral | Race offers on the same item. Change its price or owner. Reject stale and unauthorized requests. Check separate farms. | Measure quote time, asset scans and transferred bytes as the inventory grows. |
 | Month-end | Join or save across a month boundary. Apply each payment, score change and eligibility change once. | Measure peak server time and client frame time as farm and loan counts increase. |
 | Refinancing settings (U16–U18) | Compare the same quote on host and client. Change the balance on another client. Check that the review rejects stale figures. | Check equal and different payment frequencies, both signs and zero. Measure frame time and network traffic during selector changes and while idle. |
