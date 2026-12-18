@@ -240,9 +240,34 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 | U11 | Review cash loan, layout D | Show available cash + loan amount = cash after loan. Align three sections below it. Group payment dates, frequency and payment amount together. Group rate, total interest, early repayment fee and total repayment together. Summarize collateral as in K04. Show credit effects next to the relevant values. |
 | U12 | Review messages | Keep one message bar. Use K05 for excess collateral. Show default risk and pledge restrictions when applicable. Put the message control, Accept loan and Back in the control row. |
 | U13 | Loans, layout A | Order loans from oldest to newest. Show up to five before scrolling. Keep the headings fixed. Open details by selecting a row. Show the loan type and ID, frequency, next due date, annual rate, next payment and balance. Omit the generic reminder that rates are fixed. |
-| U14 | Loan details and refinancing | Show the selected loan and its refinancing options. Apply R01–R10. Explain why an action is unavailable. Show the cash fee, replacement terms and credit consequence before acceptance. The final layout remains open. |
+| U14 | Loan details and refinancing | Show the selected loan and its refinancing options. Apply R01–R10. Explain why an action is unavailable. Show the cash fee, replacement terms and credit consequence before acceptance. Use U16–U18 for refinancing settings. The loan details and final review layouts remain open. |
 
 **U15 — Credit notice.** Communicate that refinancing counts as a new loan, preserves payment history and can reduce the score at month-end. Do not predict a specific point loss. The review preview shows this message first.
+
+### Refinancing settings
+
+**U16 — Refinance loan, layout C.** Identify the selected loan by type and ID. Show the current payment, new payment and **Total Savings** across the top. Keep both payment amounts white. Show the signed change beside the new payment.
+
+- On the left, show how the credit score affects the new rate. Allow changes to the term and payment frequency. Show the collateral count and cash after refinancing.
+- On the right, compare both balances, annual rates, times to payoff, payment counts, remaining interest, cash fees and total costs from today.
+- Use U04 for messages. Keep **Review refinancing**, **Select collateral** and **Back** in the control row. Review does not commit the transaction.
+
+**U17 — Payment change.** Label each payment with its own frequency. A change in term alone keeps both frequency labels. Subtract the current payment from the new payment. If the frequencies differ, first divide each payment by the number of months it covers. Show the difference per month and explain both monthly amounts in the message bar. Keep the actual amounts due in the headings.
+
+**U18 — Total Savings.** Keep the same label for all outcomes. Subtract the new scheduled payments and the R05 cash fee from the remaining scheduled payments on the current loan. Include the fee once. Explain the result in the message bar.
+
+| Display | Green | Orange | White |
+| --- | --- | --- | --- |
+| Payment change | − Lower payment | + Higher payment | Zero change |
+| Total Savings | + Lower total cost | − Higher total cost | Zero savings |
+
+**Comparison checks.** These examples use the same equipment loan and include a $2,000 cash fee. The current payment is $4,728 per quarter. The remaining cost is $56,736. Apply U05 to displayed amounts.
+
+| New term | New payment | Payment change | New cost with fee | Total Savings |
+| --- | --- | --- | --- | --- |
+| 5 years | $2,912 per quarter | −$1,816 per quarter | $60,246 | −$3,510 |
+| 2 years | $6,679 per quarter | +$1,951 per quarter | $55,434 | +$1,302 |
+| 2 years | $2,216 per month | +$640 per month | $55,185 | +$1,551 |
 
 ### Approval references
 
@@ -255,7 +280,8 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Controller symbols B and shared keypad A with the revised control rows. | U03, U07 |
 | Cash loan review D with the single notification bar. | U04, U11, U12 |
 | Loans A with five visible loans, oldest first. | U13 |
-| Refinancing review and loan details. | U14, U15. Final layout pending. |
+| Refinancing settings C with signed payment changes and Total Savings. | U16–U18 |
+| Refinancing review and loan details. | U14, U15. Final layouts pending. |
 
 ## Verification
 
@@ -266,6 +292,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Initialization and saves | Start a new farm, load an existing farm, join late, reload and reconnect. No duplicate funds, resets or loan charges. | Measure load and save duration, memory and record count. Test invalid data and interrupted saves. |
 | Loans and collateral | Race offers on the same item. Change its price or owner. Reject stale and unauthorized requests. Check separate farms. | Measure quote time, asset scans and transferred bytes as the inventory grows. |
 | Month-end | Join or save across a month boundary. Apply each payment, score change and eligibility change once. | Measure peak server time and client frame time as farm and loan counts increase. |
+| Refinancing settings (U16–U18) | Compare the same quote on host and client. Change the balance on another client. Check that the review rejects stale figures. | Check equal and different payment frequencies, both signs and zero. Measure frame time and network traffic during selector changes and while idle. |
 | Refinance and recovery | Race acceptance, payoff and recovery. Recheck cash, authorization, eligibility and pledges. Verify rollback, surplus and shortfall. | Check transaction time, message count and repeated attempts. Do not poll for new offers. |
 | Menu and controls | Test permission loss, farm changes, focus, scrolling, cancellation and stale replies. Test a server without a display. | Check scaling, localization, input bindings, controller-only use and repeated opening. Check for idle traffic and retained handlers. |
 
@@ -290,7 +317,7 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 | O02 | Confirm credit weights, score bands, rate and collateral tables, and the initial score distribution. The provisional calculation can produce a fair starting score. Confirm the poor-credit target against actual new-game combinations. |
 | O03 | Verify cash and loan menu choices, asset initialization order, currency precision, equipment identity, ownership and every sale or trade route in FS25. |
 | O04 | Confirm the excess collateral trigger, final payment and recovery parameters, and any default handling for unavailable assets. Preserve the approved equipment-only boundary. |
-| O05 | Complete the payment schedule, repayment, credit detail and refinancing screen designs. Check that the comparison includes remaining costs and the fee. Resolve selector and message focus on screens that contain both. |
+| O05 | Complete the payment schedule, repayment, credit detail, loan details and final refinancing review designs. Verify U16–U18 in the game. Resolve selector and message focus on screens that contain both. |
 | O06 | Define the combined maintenance and used market module. Paid inspections were identified as a gameplay concern. No paid inspection requirement is approved. |
 | O07 | Earlier scope included leases, renewals, repair and paint finance, trade-ins, down payments, cash back, positive balance interest and land price adjustments. These need explicit scope and design decisions before development. |
 | O08 | Verify direct purchase integration, treatment of buildings across parcel boundaries, release test limits and remaining implementation gaps. Keep technical results separate from player rules. |
@@ -313,4 +340,5 @@ The initial record groups earlier proposals, alternatives and changes by subject
 | Reusable rating gains, accumulated opportunities or suspended eligibility | R01–R04. Use the loan's highest rating. Revoke unused opportunities after a decrease. |
 | Lower fee examples or financing the fee | R05. Collect $1,000 plus 2% in cash. Include accrued interest in the replacement balance. |
 | Unrestricted extensions, a custom fallback term or an exception to the maximum | R06. Keep the two-year extension limit. Disable refinancing when no standard term fits. |
+| Changing the heading between additional cost and savings | U18. Keep Total Savings and show the sign and color of the result. |
 | Neutral or partial credit impact | R08. Count one new agreement. Preserve payment history. |
