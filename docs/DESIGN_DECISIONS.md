@@ -4,7 +4,7 @@
 
 This is the master record for LFSO. Read it before planning, changing or testing a feature. If an older proposal differs, use the approved decisions here. The [project overview](../README.md) describes the repository build. The [verification record](../qa/verification.md) covers test results.
 
-**Current priority** — Confirm the standard terms for each [loan type](#loan-terms). The two-year extension limit is approved. There is no approved common minimum term.
+**Loan terms** — Use the [approved schedules](#loan-terms) for new loans. For refinancing, apply [R06](#refinancing) to the original loan type. Implementation and in-game checks remain pending.
 
 [Project](#project) · [Core](#core) · [First use](#first-use) · [Loans](#loan-terms) · [Credit](#credit) · [Collateral](#collateral) · [Payments](#payments-and-default) · [Refinancing](#refinancing) · [Interface](#interface) · [Checks](#verification) · [Open items](#open-items) · [History](#decision-history)
 
@@ -79,14 +79,16 @@ This is the master record for LFSO. Read it before planning, changing or testing
 | L04 | Allow early repayment without a penalty. Distinguish a payment, a full payoff and a refinancing fee. |
 | L05 | Give the player an estimate and a separate review before acceptance. Show the cash effect, cost, payment schedule and collateral. Recheck the offer on the server before committing it. |
 
-| Loan type | Scope | Standard terms | Refinancing |
-| --- | --- | --- | --- |
-| Cash | Cash borrowing, including the starting loan | Open | Use cash loan terms |
-| Equipment | Vehicles and other equipment | Open | Use equipment terms |
-| Land | Farmland purchase | Open | Use land terms |
-| Building | Building purchase | Open | Use building terms |
+**Approved — L06.** Use the following standard terms for new loans and refinancing. Store durations in months. A starting loan keeps its initial terms until it is refinanced.
 
-**Open — L06.** The exact approved duration lists could not be verified. The early cash example used 1, 2, 3, 5 and 7 years. A development calculation used 3, 5 and 7 years for every type. Neither establishes the final schedules. Record each list in this table once confirmed. Use the same lists for origination and R06.
+| Loan type | Scope | Years | Months |
+| --- | --- | --- | --- |
+| Cash | Cash borrowing and starting loan refinancing | 1, 2, 3, 5 | 12, 24, 36, 60 |
+| Equipment | Vehicles and equipment | 2, 3, 5, 7 | 24, 36, 60, 84 |
+| Land | Farmland purchase | 5, 7, 10, 15, 20 | 60, 84, 120, 180, 240 |
+| Building | Building purchase | 3, 5, 7, 10, 15 | 36, 60, 84, 120, 180 |
+
+**Technical proposal** — Keep one agreement for its full term. Accept up to three decimal digits in the month field of a quote request. Use one term table for the menu and server. Validate the type and duration on the server at quotation and acceptance. A three-digit field can represent 999. The longest permitted term is 240 months, for land only. Keep the payment interval and message size limits unchanged.
 
 **Provisional** — The working payment frequencies are monthly, quarterly and annual. The frequency belongs to the agreement and can change at refinancing. The first payment falls one payment interval after acceptance. Use equal scheduled payments and adjust the final payment to clear the balance.
 
@@ -188,7 +190,8 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 | Five existing loans reach a new rating high | Each has one opportunity. After two successful transactions, three remain. |
 | Another new high follows | Each of the five can have one opportunity. No loan has two. |
 | Rating falls and later recovers to the previous high | No unused opportunity survives. Recovery alone unlocks nothing. |
-| Six months remain | The maximum is 30 months. Filter the original loan type's list. The result depends on L06. |
+| Six months remain | The maximum is 30 months. Cash allows 1 or 2 years. Equipment allows 2 years. Building and land loans have no eligible term. |
+| Land loan with 35 or 36 months left | At 35 months, the maximum is 59 months. No term fits. At 36 months, the 60-month term becomes available. |
 | Balance is $50,000 including accrued interest | The new principal is $50,000. The cash fee is $2,000. |
 | Two managers accept the same offer | Only one replacement, one fee and one new credit event can occur. Recheck the current farm records before acceptance. |
 
@@ -268,13 +271,22 @@ Use the screen names and rules above when identifying a design. Option letters a
 
 **V02 — Evidence.** Compare identical workloads against the previous build or a baseline without LFSO. Measure CPU use, memory growth, frame time, server update time, network traffic and save duration. Record results in the [test record](../qa/verification.md). A calculation test or visual preview cannot establish in-game compatibility. Live multiplayer and performance verification remain pending.
 
+### Loan term feasibility
+
+A temporary Lua simulation of the LFSO development code tested the L06 term lists and a three-digit request field. The original two-digit check rejected three-digit durations before server validation. The unmodified menu and server also restrict all types to 36, 60 or 84 months.
+
+- All 270 repayment cases for a $100,000 principal reached the expected final balance and total. The cases covered 18 type and term combinations, 5 test rates and 3 payment intervals.
+- A simulated host selected 20 years for land. A simulated remote manager accepted a 240-month agreement. The same agreement survived two server restarts. A repeat acceptance failed. The last payment cleared the debt and released the pledge.
+- The loan calculation uses one step per scheduled payment when creating a quote. Measure the longest schedule under concurrent requests. Keep the month-end operation independent of the total term length.
+- These results cover the simulation only. The changes are outside the game package. Refinancing and live multiplayer tests remain pending.
+
 ## Open items
 
 **Open** — The following items require confirmation or test evidence. Record each result under its corresponding ID.
 
 | ID | Follow-up |
 | --- | --- |
-| O01 | Complete L06 for all four loan types. Verify the choices at, below and above each term limit. |
+| O01 | L06 is settled. Verify type-specific term selection, three-digit requests and R06 boundaries in the game. Confirm save and reload, agreement identity, final settlement and performance on a dedicated server. |
 | O02 | Confirm credit weights, score bands, rate and collateral tables, and the initial score distribution. The provisional calculation can produce a fair starting score. Confirm the poor-credit target against actual new-game combinations. |
 | O03 | Verify cash and loan menu choices, asset initialization order, currency precision, equipment identity, ownership and every sale or trade route in FS25. |
 | O04 | Confirm the excess collateral trigger, final payment and recovery parameters, and any default handling for unavailable assets. Preserve the approved equipment-only boundary. |
@@ -292,7 +304,7 @@ The initial record groups earlier proposals, alternatives and changes by subject
 | Separate downloads, then selectable modules with at least one enabled | P01–P03. One download. All included modules run together. |
 | Independent used market and maintenance modules | P03. One combined module. |
 | Standard financial processing alongside LFSO | P04 and S01–S05. Replace the standard system. Preserve the new-game starting choice. |
-| One term list for all purposes | L03 and L06. Use the original loan type, including on refinance. |
+| One term list for all purposes | L03 and L06. Use the approved schedule for each loan type (option B). Retain the original type on refinancing. |
 | A single assumed starting score or immediate credit changes | S04 and CR01–CR02. Calculate after initialization, then at month-end. |
 | Fixed collateral percentage or general property seizure | K01–K04. Use credit-based limits and eligible equipment only. |
 | Purpose and budget fields on cash loans, side-by-side offers and term buttons | U09. Separate borrowing from financing. Show the selected estimate. |
