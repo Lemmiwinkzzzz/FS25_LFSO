@@ -244,6 +244,8 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 
 **U15 — Credit notice.** Communicate that refinancing counts as a new loan, preserves payment history and can reduce the score at month-end. Do not predict a specific point loss. The review preview shows this message first.
 
+**U19 — Loan summary bars.** On both U09 and U16, use four columns. Size each column to fit its content. Align each label and value to the left with the same padding from the column edge. Reserve enough space to keep the dividers in place when the term or payment frequency changes. On U16, use smaller text for the signed payment change and leave a gap to the right of the new payment amount before the change.
+
 ### Refinancing settings
 
 **U16 — Refinance loan, layout C.** Identify the selected loan by type and ID. Show the current payment, new payment, **Net Loan Cost** and **Cash after refinancing** across the top. Deduct the R05 cash fee once when calculating the cash balance. Keep both payment amounts white. Show the signed change beside the new payment.
@@ -341,5 +343,6 @@ The initial record groups earlier proposals, alternatives and changes by subject
 | Lower fee examples or financing the fee | R05. Collect $1,000 plus 2% in cash. Include accrued interest in the replacement balance. |
 | Unrestricted extensions, a custom fallback term or an exception to the maximum | R06. Keep the two-year extension limit. Disable refinancing when no standard term fits. |
 | Cash after refinancing below the collateral count | U16. Move cash after refinancing to the top bar. Show the adjusted collateral value below the item count. |
+| Equal column widths or centered text in the loan summary | U19. Size columns to fit the content and left-align labels and values. |
 | Variable cost headings and Total Savings | U18. Use Net Loan Cost. Show an increase in orange with a plus sign and a decrease in green with a minus sign. |
 | Neutral or partial credit impact | R08. Count one new agreement. Preserve payment history. |
