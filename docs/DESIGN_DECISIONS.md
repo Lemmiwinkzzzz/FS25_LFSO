@@ -101,7 +101,7 @@ This is the master record for LFSO. Read it before planning, changing or testing
 | CR01 | Use a farm score from 300 to 850. Display the score out of 850, a color and a text rating. The design target is limited access to favorable loans at the start. Calculate the result from the initialized farm. Do not assume that all farms start at 500. |
 | CR02 | After S04, record credit events during the month. Process payments, apply events and update the score once at month-end. Preserve pending events across saves. Use the last completed score between updates. |
 | CR03 | Use five factors. Payment history, debt-to-asset ratio, credit history length, credit mix and recent agreements all contribute. |
-| CR04 | Start credit history at 3 years. Give full credit for length at 10 years. |
+| CR04 | Initialize the farm with 3 years of credit history already earned. Count all months on the same scale from 0 to 10 years. Give full credit for length at 10 years. |
 | CR05 | Count cash, equipment, land and building agreements as separate types. A vehicle belongs to equipment. One of each type gives the maximum mix. Repeated agreements of the same type do not increase diversity. |
 | CR06 | Use a lenient decline for recent borrowing. One agreement receives 100% for this factor. Additional agreements initially reduce the factor to 90%, then 80%. R08 covers refinancing. |
 | CR07 | Show how the score affects new rates and the collateral limit. Show other relevant effects as features are added. Keep each explanation close to the affected value. |
@@ -323,6 +323,10 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 
 **Payment history example.** The year starts with 134.20 points. Three on-time quarterly payments add 19.80 points. One missed payment costs 22.00 points. One loan payoff adds 4.40 points. The net increase is 2.20 points, so the payment history contribution is 136.40 of 220.00. This is one of the five contributions to the credit score.
 
+**Credit history length, layout B.** Use one continuous progress bar from 0 to 10 years. Include the 36 months from CR04 in the farm's earned history. Show the full duration and its contribution. Omit any separate starting balance, start marker or split between prior and subsequent years. Advance the history at month-end.
+
+**Revised preview.** Mark 0, 5 and 10 years. Show points per year, time to maximum, points still available and points contributed. Under the provisional 15% weight, 68 months contribute 46.75 of 82.50 points. The remaining 52 months can add 35.75 points.
+
 **Debt-to-asset ratio.** Display total debt divided by total asset value as a decimal ratio, for example **0.40**. Keep the factor weight as a percentage. Use the unrounded ratio in the score calculation.
 
 **Recent agreements.** Show the number of agreements opened in the last 12 months and a table of agreement counts and total credit points lost. Show the full table without scrolling. Put counts 0–1 through 8 on the left and 9 through 16+ on the right. Highlight the current count and label it **Your farm**. Keep **Points contributed** below the table. With the working values, the first agreement costs no points. Each agreement from 2 through 6 costs 5.50 points. Each agreement from 7 through 16 costs 2.75 points. The maximum loss is 55.00 points. For 3 agreements, highlight 11.00 points lost and show 44.00 of 55.00 points contributed. Use the same calculation as CR06.
@@ -345,6 +349,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Revised repayment C with the shared comparison band and collateral wording. | U23 |
 | Payment confirmation B for extra payments and full payoff. | U24 |
 | Interactive credit details B with a contribution to the overall score for each factor. | CR01–CR07, U25 |
+| Credit history length B with one continuous scale for all earned history. | CR04, U25 |
 | Payment history C with the prior year carryover, current-year events, net change and points contributed. | U25 |
 | Revised Debt-to-asset ratio and Recent agreements panels. Use a decimal ratio and the complete points lost table with the farm’s row highlighted. | U25 |
 | Refinancing settings C with signed payment changes and Net Loan Cost. | U16–U18 |
@@ -391,7 +396,7 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 | O02 | Confirm credit weights, score bands, rate and collateral tables, and the initial score distribution. The provisional calculation can produce a fair starting score. Confirm the poor-credit target against actual new-game combinations. |
 | O03 | Verify cash and loan menu choices, asset initialization order, currency precision, equipment identity, ownership and every sale or trade route in FS25. |
 | O04 | Confirm the excess collateral trigger, final payment and recovery parameters, and any default handling for unavailable assets. Preserve the approved equipment-only boundary. |
-| O05 | Resolve the opening balance for the first year and navigation for long payment histories. Review Credit history length and Credit mix. Confirm the display precision for credit points. Verify U16–U25 in the game. Confirm how to count collateral substitutions. Resolve selector and message focus on screens that contain both. |
+| O05 | Resolve the opening balance for the first year and navigation for long payment histories. Review the revised credit history labels and Credit mix. Confirm the display precision for credit points. Verify U16–U25 in the game. Confirm how to count collateral substitutions. Resolve selector and message focus on screens that contain both. |
 | O06 | Define the combined maintenance and used market module. Paid inspections were identified as a gameplay concern. No paid inspection requirement is approved. |
 | O07 | Earlier scope included leases, renewals, repair and paint finance, trade-ins, down payments, cash back, positive balance interest and land price adjustments. These need explicit scope and design decisions before development. |
 | O08 | Verify direct purchase integration, treatment of buildings across parcel boundaries, release test limits and remaining implementation gaps. Keep technical results separate from player rules. |
@@ -407,6 +412,7 @@ The initial record groups earlier proposals, alternatives and changes by subject
 | Standard financial processing alongside LFSO | P04 and S01–S05. Replace the standard system. Preserve the new-game starting choice. |
 | One term list for all purposes | L03 and L06. Use the approved schedule for each loan type (option B). Retain the original type on refinancing. |
 | Percentage for the debt-to-asset ratio and one deduction for recent agreements | U25. Show a decimal ratio and a table of cumulative points lost by agreement count. |
+| Separate starting contribution and points gained since the game began | CR04 and U25. Display one earned credit history from 0 to 10 years. |
 | Static point rules in the Payment history panel | U25. Show the current year's events and a single opening carryover. |
 | Factor score out of 100 in Credit details | U25. Show the points each factor contributes to the overall score. |
 | A single assumed starting score or immediate credit changes | S04 and CR01–CR02. Calculate after initialization, then at month-end. |
