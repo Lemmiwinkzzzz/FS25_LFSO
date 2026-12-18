@@ -1,5 +1,7 @@
 # LFSO Economy and Finance
 
+> **[Current LFSO design decisions](../../../docs/DESIGN_DECISIONS.md)** — Use the finance rules in the master record. K01 excludes land seizure. O07 lists proposed functions that still need approval. The scope below is historical.
+
 This module must operate with only the LFSO core active alongside it.
 
 ## Planned functions

@@ -1,0 +1,304 @@
+# LFSO design decisions
+
+**Lemmi's Farm Systems Overhaul · Farming Simulator 25 · PC**
+
+This is the master record for LFSO. Read it before planning, changing or testing a feature. If an older proposal differs, use the approved decisions here. The [project overview](../README.md) describes the repository build. The [verification record](../qa/verification.md) covers test results.
+
+**Current priority** — Confirm the standard terms for each [loan type](#loan-terms). The two-year extension limit is approved. There is no approved common minimum term.
+
+[Project](#project) · [Core](#core) · [First use](#first-use) · [Loans](#loan-terms) · [Credit](#credit) · [Collateral](#collateral) · [Payments](#payments-and-default) · [Refinancing](#refinancing) · [Interface](#interface) · [Checks](#verification) · [Open items](#open-items) · [History](#decision-history)
+
+## How to maintain this record
+
+| Status | Meaning |
+| --- | --- |
+| Approved | The design decision applies. Implementation and test results require separate evidence. |
+| Provisional | A working value, example or technical proposal. Confirm it before treating it as a final rule. |
+| Open | A value, scope or behavior still needs a decision or verification. |
+| Superseded | A later decision replaced the earlier choice. Use the replacement. |
+
+1. Find the affected decision ID. Check related rules, open items and the last change in Git history.
+2. For a decision, present three choices labeled A, B and C. Check FS25 feasibility before recommending a choice. Identify assumptions.
+3. On approval, update this file in the same change. Record the rule in words, its scope and any exceptions. A letter alone is insufficient.
+4. Keep IDs stable. Add a new ID for a new rule. When a rule changes, update its current text and record the previous rule and its replacement in [Decision history](#decision-history).
+5. Update affected examples, open items, test cases and links. Refer to the IDs in implementation and verification records. Use Git history for the author, date and exact change.
+6. Keep this file in the repository. Exclude it from `FS25_LFSO.zip`. Approval of a design does not authorize implementation.
+
+## Project
+
+**Approved**
+
+| ID | Decision |
+| --- | --- |
+| P01 | Use the name **Lemmi's Farm Systems Overhaul** and the abbreviation **LFSO**. Supply one game download. |
+| P02 | Use a core and separate internal modules. All included modules run together whenever LFSO is enabled. No individual module switches. |
+| P03 | Start with the core and **Economy and Finance**. Combine **Equipment Maintenance and the Used Market** in one module. Equipment condition and resale belong together. |
+| P04 | Replace the corresponding standard game systems. Prevent duplicate balances, charges and events. Retain the new-game starting loan choice as specified in S02. |
+| P05 | Keep the design simple. Add realism when it supports a useful player decision. Require separate approval for new scope. |
+| P06 | Create original logic, interfaces, text and artwork. Obtain explicit approval before any reuse. Keep LFSO independent. Limit public project and author references to LFSO and Lemmiwinkzzzz. Do not add a repository agent instruction file. |
+| P07 | Provide for settings in the design. The approved player settings list is empty. Each addition needs explicit approval. Agreement terms are choices for a transaction. |
+| P08 | Full multiplayer support and acceptable performance are mandatory for every feature and change. Apply [Verification](#verification) throughout development. |
+
+## Core
+
+**Approved** — C01. The core connects modules. Each module owns its gameplay rules, records and controls. The core supplies no independent gameplay. Keep farm data separate.
+
+**Technical design** — C02–C06 describe the planned implementation of P08. Verify the actual behavior in FS25.
+
+| ID | Requirement |
+| --- | --- |
+| C02 | Use stable module and farm IDs. Check record versions and required services before startup. Connect modules in a fixed order. Stop in reverse order. Release handlers and session data. Prevent partial startup and partial writes. |
+| C03 | The server controls money, agreements, credit, ownership and pledges. Resolve each request to the correct farm. Check permissions, session and current data before applying it. Farm managers authorize financial transactions. Apply an accepted transaction once. |
+| C04 | Synchronize permitted data before enabling controls. Reject duplicate or stale requests. Refresh affected views after changes, reconnects and missed updates. Clear restricted data on farm changes or loss of permission. A dedicated server runs without a display. |
+| C05 | Save versioned records, pending credit events and the last processed month. Preserve the last valid data if a read or write fails. Never treat corrupt data as a new farm. Protect against duplicate resets and duplicate month-end processing. |
+| C06 | Use events. Avoid per-frame asset scans, idle network polling and data requests during drawing. Limit work to affected farms and records. Release resources when a view or session closes. |
+
+## First use
+
+**Approved**
+
+| ID | Situation | Required result |
+| --- | --- | --- |
+| S01 | First use in an existing save | Start with a clean finance record. Clear prior standard loan debt. Treat existing leased equipment as owned. Preserve farm cash and property. Do not import old loan or lease agreements. |
+| S02 | New farm with a starting loan | Use the selected starting debt as one LFSO cash loan. Preserve the starting cash. Do not credit the loan amount twice. Stop standard loan charges. |
+| S03 | New farm without a starting loan | Create no debt. Give no credit mix points for a loan that does not exist. |
+| S04 | Initial credit | Wait for the starting farm, cash, property, equipment and debt to finish loading. Calculate the initial score once. Count a starting loan in the cash credit category. Its successful payments build credit. |
+| S05 | Reload or reconnect | Restore the saved state. Do not repeat initialization, grant cash again or recreate an agreement. |
+
+**Provisional** — The working starting loan uses 5 years, 6% annual interest and monthly payments, without pledged equipment. These are starting terms only. See R07 for refinancing.
+
+## Loan terms
+
+**Approved**
+
+| ID | Common rule |
+| --- | --- |
+| L01 | Separate cash borrowing from purchase financing. Do not ask for a loan purpose or purchase budget on the cash loan screen. |
+| L02 | Use a fixed annual interest rate for each agreement. Credit affects the rate offered on a new agreement. An existing rate stays fixed until the agreement ends. |
+| L03 | The loan type determines its available terms. The player selects a permitted term and a payment frequency for the agreement. |
+| L04 | Allow early repayment without a penalty. Distinguish a payment, a full payoff and a refinancing fee. |
+| L05 | Give the player an estimate and a separate review before acceptance. Show the cash effect, cost, payment schedule and collateral. Recheck the offer on the server before committing it. |
+
+| Loan type | Scope | Standard terms | Refinancing |
+| --- | --- | --- | --- |
+| Cash | Cash borrowing, including the starting loan | Open | Use cash loan terms |
+| Equipment | Vehicles and other equipment | Open | Use equipment terms |
+| Land | Farmland purchase | Open | Use land terms |
+| Building | Building purchase | Open | Use building terms |
+
+**Open — L06.** The exact approved duration lists could not be verified. The early cash example used 1, 2, 3, 5 and 7 years. A development calculation used 3, 5 and 7 years for every type. Neither establishes the final schedules. Record each list in this table once confirmed. Use the same lists for origination and R06.
+
+**Provisional** — The working payment frequencies are monthly, quarterly and annual. The frequency belongs to the agreement and can change at refinancing. The first payment falls one payment interval after acceptance. Use equal scheduled payments and adjust the final payment to clear the balance.
+
+## Credit
+
+**Approved**
+
+| ID | Decision |
+| --- | --- |
+| CR01 | Use a farm score from 300 to 850. Display the score out of 850, a color and a text rating. The design target is limited access to favorable loans at the start. Calculate the result from the initialized farm. Do not assume that all farms start at 500. |
+| CR02 | After S04, record credit events during the month. Process payments, apply events and update the score once at month-end. Preserve pending events across saves. Use the last completed score between updates. |
+| CR03 | Use five factors. Payment history, debt relative to assets, credit history length, credit mix and recent agreements all contribute. |
+| CR04 | Start credit history at 3 years. Give full credit for length at 10 years. |
+| CR05 | Count cash, equipment, land and building agreements as separate types. A vehicle belongs to equipment. One of each type gives the maximum mix. Repeated agreements of the same type do not increase diversity. |
+| CR06 | Use a lenient decline for recent borrowing. One agreement receives 100% for this factor. Additional agreements initially reduce the factor to 90%, then 80%. R08 covers refinancing. |
+| CR07 | Show how the score affects new rates and the collateral limit. Show other relevant effects as features are added. Keep each explanation close to the affected value. |
+
+### Provisional credit calibration
+
+Use these values to reproduce earlier calculations. They are balance test inputs. They do not establish a universal starting score or a final lending table.
+
+| Factor | Weight | Working method |
+| --- | --- | --- |
+| Payment history | 40% | Start at 50. Add one point per month covered by a timely payment. Add 2 for normal completion. Subtract 10 per missed due date and 20 more at default. Limit the factor to 0–100. |
+| Debt relative to assets | 30% | Use the debt ratio curve below. Count each asset and each debt once. |
+| History length | 15% | Divide credited months by 120. Limit the result to 100%. |
+| Credit mix | 5% | Add 25 percentage points per distinct type. The working model retains completed types. |
+| Recent agreements | 10% | Count agreements opened in the last 12 months. Zero or one gives 100%. Deduct 10 points each for agreements 2–6, then 5 each, down to zero. |
+
+For debt ratios of 0%, 10%, 20%, 30%, 40%, 50%, 60%, 70%, 80%, 90% and 100% or more, the working factor values are 100, 100, 95, 85, 75, 60, 45, 30, 15, 5 and 0. Interpolate between points. Use zero for debt with no positive assets.
+
+Multiply each factor on a 0–100 scale by its weight. Add the results. Multiply the sum by 5.5, add 300 and round to the nearest integer.
+
+| Score | Working rating | Annual rate on a new loan |
+| --- | --- | --- |
+| 300–579 | Poor | 10% |
+| 580–669 | Fair | 8% |
+| 670–739 | Good | 6% |
+| 740–799 | Very good | 5% |
+| 800–850 | Exceptional | 4% |
+
+For the working asset calculation, include cash, owned farmland, buildings and saleable owned equipment. Exclude leased property, goods in storage and livestock.
+
+The percentage of resale value that counts as collateral has a separate schedule. A preview showed 80% at a score of 678 and 90% at 740. The early flat 75% calculation is superseded. Confirm all thresholds before implementation.
+
+## Collateral
+
+**Approved**
+
+| ID | Decision |
+| --- | --- |
+| K01 | For the first implementation, only eligible owned vehicles and equipment can secure a loan or be repossessed. Exclude land, buildings, livestock and stored goods. A land or building loan still uses eligible equipment as collateral. |
+| K02 | Include buildings in the value of owned farmland for farm valuation. Count a building once. Never repossess a building separately. Parcel boundaries and equipment security are separate issues. |
+| K03 | Add the resale values of selected items. Apply the percentage allowed by the current credit score. Keep full resale value, adjusted collateral value and loan principal distinct. |
+| K04 | Show the number of items and the maximum available loan on the cash loan screen. Show resale value and the percentage in the collateral window. Show the adjusted collateral value on the review screen. |
+| K05 | Warn the player about excess collateral. Keep the selection available. Use one general statement with the amount. Omit item-specific advice. |
+
+**Working controls** — Check ownership, identity, eligibility, resale value and other pledges at acceptance. An item may secure only one agreement at a time. Block its sale or trade while pledged. Release it on payoff. Use full resale value for farm assets. Use the credit percentage only for collateral. Depreciation does not change an accepted loan. The proposed K05 trigger checks whether removing at least one item would still cover the loan. The precise trigger is open.
+
+**Example** — Eight items have a combined resale value of $297,252. At 80%, the displayed collateral value is $237,802. For a $50,000 loan, show “The collateral value exceeds the loan by $187,802.”
+
+## Payments and default
+
+**Approved** — D01. Process scheduled payments at month-end on the selected payment dates. Insufficient funds can lead to missed payments, overdue debt and default. Allow catch-up, extra payments and full payoff. Limit repossession to K01. Keep an unpaid balance after recovery at zero interest.
+
+**Working rules for balance tests**
+
+Calculate interest on the unpaid principal. Keep unbilled interest until the next due date or payoff. Use no separate late fee in the working model.
+
+| ID | Event | Working result |
+| --- | --- | --- |
+| D02 | Payment due | Process due agreements in order. Collect the full amount if cash covers it. Otherwise retain the cash and record a miss. Count due dates, including quarterly and annual dates. |
+| D03 | Payment received | Apply interest first, then overdue principal, then extra principal. Avoid interest on overdue interest. Reduce the remaining term after an extra payment. Include accrued interest in a full payoff. |
+| D04 | Past due | Show overdue debt separately from the next scheduled amount. A full catch-up clears the consecutive miss count. The working threshold is three consecutive missed due dates. |
+| D05 | Default | Stop scheduled collection and freeze interest. Recover pledged items in order until the debt is covered. Pause if removal is unsafe. Check occupants, attachments and loads. Never substitute unpledged assets. |
+| D06 | Settlement | Apply confirmed proceeds once. Return surplus cash and release remaining pledges. Retain any shortfall as interest-free debt. Allow manual payment. Block new borrowing while default debt remains. |
+
+## Refinancing
+
+**Approved** — Apply the eligibility rules independently to each loan. The player chooses when to use an opportunity. R10 specifies the transaction checks that follow from these rules.
+
+| ID | Decision |
+| --- | --- |
+| R01 | Record the highest credit rating reached during the life of each loan. Start with the rating at origination. For a starting loan, use the initial farm rating from S04. |
+| R02 | At month-end, a rating above the loan's previous highest rating unlocks one opportunity. Update the highest rating. A score change within a rating unlocks nothing. Never accumulate unused opportunities. |
+| R03 | A rating decrease revokes unused opportunities. Keep each highest rating. Returning to it does not restore eligibility. A higher rating is required. Carry this rule through the replacement agreement. |
+| R04 | The selected loan must be current. Overdue payments on another loan alone do not prevent refinancing. Existing default restrictions still apply. Do not consume eligibility on a preview, cancellation or failed transaction. |
+| R05 | Use the outstanding balance including accrued interest once as the replacement principal. Charge **$1,000 plus 2% of the outstanding balance** in cash at acceptance. Do not add the fee to the loan. Insufficient cash prevents acceptance. |
+| R06 | Retain the loan type. Allow a different term and payment frequency. Offer only the standard terms for that type up to and including **remaining months + 24 months**. If none fit, disable refinancing. Do not round the limit up or create a custom term. |
+| R07 | Reassess all collateral under current lending rules. Allow additions, removals and substitutions. Starting loans must meet the same collateral requirements. Use the current credit rating for the replacement rate and collateral limit. Release items removed from the pledge only when the transaction succeeds. |
+| R08 | Count the replacement as one new credit agreement. Retain payment history. Award no completion bonus for the loan it replaces. Apply credit effects at month-end. Warn that the score may decrease. |
+| R09 | Check offers on a qualifying rating increase. Notify the player of potential savings in Finance. Compare remaining scheduled costs with the new payments and cash fee. Let the player decide whether the change is worthwhile. Do not automatically refinance or require continuous checks. |
+| R10 | On acceptance, consume the selected loan's opportunity only. Settle the old debt, replace the agreement, transfer pledges and deduct the fee once. The farm receives no second cash payout. Keep the previous state if validation fails. |
+
+### Refinancing checks
+
+| Case | Expected result |
+| --- | --- |
+| Five existing loans reach a new rating high | Each has one opportunity. After two successful transactions, three remain. |
+| Another new high follows | Each of the five can have one opportunity. No loan has two. |
+| Rating falls and later recovers to the previous high | No unused opportunity survives. Recovery alone unlocks nothing. |
+| Six months remain | The maximum is 30 months. Filter the original loan type's list. The result depends on L06. |
+| Balance is $50,000 including accrued interest | The new principal is $50,000. The cash fee is $2,000. |
+| Two managers accept the same offer | Only one replacement, one fee and one new credit event can occur. Recheck the current farm records before acceptance. |
+
+## Interface
+
+**Approved** — Present original visual proposals for approval before implementation. Use inline PNG previews in the landscape game layout. Keep the interface at the game aspect ratio when viewed on a phone.
+
+### Shared behavior
+
+| ID | Decision |
+| --- | --- |
+| U01 | Put LFSO first in the in-game menu. Preserve the relative order of the other pages. Use consistent navigation, terminology, typography, capitalization, alignment, color and control symbols. |
+| U02 | Use native FS25 scaling and resolution adaptation. Keep related figures together. Align numeric values. Give status a text label and a recognizable symbol or color. Maintain visible focus and consistent confirmation actions. |
+| U03 | Support the full interface with a controller, keyboard and mouse. Display the relevant input symbols. Use recognizable left-stick and D-pad shapes, including directional cues. Reserve the bottom control row for controls only. |
+| U04 | Provide one fixed message area above the controls for help, warnings and credit effects. Show the message position when several messages apply. Cycle left and right with the D-pad or arrow keys when controlling messages. Keep fields and controls stationary. The keypad is an exception. |
+| U05 | Match the game's currency precision. If the game does not allow cents, round to the nearest whole currency unit. Keep input, displayed totals and settlement consistent. Verify game behavior before finalizing precision. |
+| U06 | Separate editing, review and acceptance. Return to the previous view on cancellation. Closing a screen must not accept an offer. Keep controller focus safe when an action becomes unavailable. |
+
+### Control reference
+
+| Controller | Keyboard | Function |
+| --- | --- | --- |
+| Left stick | Tab / Shift+Tab | Move focus |
+| Left stick up or down | Up / down | Move between rows or fields |
+| D-pad left or right | Left / right | Change the selected value or message |
+| A | Enter | Open or select |
+| Y | Ctrl+Enter | Primary action |
+| X | Space | Secondary action |
+| B | Esc | Cancel, close or go back |
+| LB / RB | Q / E | Previous or next page when available |
+
+**U07 — Shared keypad.** Use the reusable keypad for controller entry in numeric fields. Keyboard users type directly. Omit the horizontal help bar. Reserve space for validation. When the amount exceeds the maximum, display the maximum in red and disable Accept. Do not show the amount over the limit. Do not move controls when validity changes.
+
+| Keypad row | Controls in order |
+| --- | --- |
+| Top | D-pad Move · A Enter digit · X Backspace |
+| Bottom | Y Accept · B Cancel |
+
+### Screen decisions
+
+| ID | Screen | Approved behavior |
+| --- | --- | --- |
+| U08 | Finance overview | Show available cash, cash after payments, total loan balance, payments due and borrowing capacity. Place a red overdue bar at the top when payments are late. In the same position, show a green current status when nothing is overdue. Display the score without a border. Include its rating, color and maximum of 850. Explain relevant credit effects in context. |
+| U09 | Cash loan | Put editable settings on the left and the current estimate on the right. Use a selector for the term. Omit the table of competing loan offers and separate term buttons. Connect the credit score to the interest rate. Use K04 for the bottom summary. |
+| U10 | Select collateral | Show eligible equipment, selection state and resale values. Show the item count, combined resale value, credit effect, percentage and resulting value. Explain the limit. Keep the layout stable as the count changes. |
+| U11 | Review cash loan, layout D | Show available cash + loan amount = cash after loan. Align three sections below it. Group payment dates, frequency and payment amount together. Group rate, total interest, early repayment fee and total repayment together. Summarize collateral as in K04. Show credit effects next to the relevant values. |
+| U12 | Review messages | Keep one message bar. Use K05 for excess collateral. Show default risk and pledge restrictions when applicable. Put the message control, Accept loan and Back in the control row. |
+| U13 | Loans, layout A | Order loans from oldest to newest. Show up to five before scrolling. Keep the headings fixed. Open details by selecting a row. Show the loan type and ID, frequency, next due date, annual rate, next payment and balance. Omit the generic reminder that rates are fixed. |
+| U14 | Loan details and refinancing | Show the selected loan and its refinancing options. Apply R01–R10. Explain why an action is unavailable. Show the cash fee, replacement terms and credit consequence before acceptance. The final layout remains open. |
+
+**U15 — Credit notice.** Communicate that refinancing counts as a new loan, preserves payment history and can reduce the score at month-end. Do not predict a specific point loss. The review preview shows this message first.
+
+### Approval references
+
+Use the screen names and rules above when identifying a design. Option letters apply only within their original selection.
+
+| Selection | Current reference |
+| --- | --- |
+| Overview A with the overdue bar from B. Current status B without a score border. | U08 |
+| Separate cash and purchase flows. Replace the comparison table with one estimate. | L01, U09 |
+| Controller symbols B and shared keypad A with the revised control rows. | U03, U07 |
+| Cash loan review D with the single notification bar. | U04, U11, U12 |
+| Loans A with five visible loans, oldest first. | U13 |
+| Refinancing review and loan details. | U14, U15. Final layout pending. |
+
+## Verification
+
+**V01 — Required for every change.** Identify affected decision IDs. Confirm proposed FS25 operations from direct technical evidence. Record the game version, build, hardware, map, workload and acceptance limits. Test single-player, hosted multiplayer and a dedicated server. Include keyboard, mouse and controller tests for interface changes.
+
+| Area | Multiplayer check | Performance and regression check |
+| --- | --- | --- |
+| Initialization and saves | Start a new farm, load an existing farm, join late, reload and reconnect. No duplicate funds, resets or loan charges. | Measure load and save duration, memory and record count. Test invalid data and interrupted saves. |
+| Loans and collateral | Race offers on the same item. Change its price or owner. Reject stale and unauthorized requests. Check separate farms. | Measure quote time, asset scans and transferred bytes as the inventory grows. |
+| Month-end | Join or save across a month boundary. Apply each payment, score change and eligibility change once. | Measure peak server time and client frame time as farm and loan counts increase. |
+| Refinance and recovery | Race acceptance, payoff and recovery. Recheck cash, authorization, eligibility and pledges. Verify rollback, surplus and shortfall. | Check transaction time, message count and repeated attempts. Do not poll for new offers. |
+| Menu and controls | Test permission loss, farm changes, focus, scrolling, cancellation and stale replies. Test a server without a display. | Check scaling, localization, input bindings, controller-only use and repeated opening. Check for idle traffic and retained handlers. |
+
+**V02 — Evidence.** Compare identical workloads against the previous build or a baseline without LFSO. Measure CPU use, memory growth, frame time, server update time, network traffic and save duration. Record results in the [test record](../qa/verification.md). A calculation test or visual preview cannot establish in-game compatibility. Live multiplayer and performance verification remain pending.
+
+## Open items
+
+**Open** — The following items require confirmation or test evidence. Record each result under its corresponding ID.
+
+| ID | Follow-up |
+| --- | --- |
+| O01 | Complete L06 for all four loan types. Verify the choices at, below and above each term limit. |
+| O02 | Confirm credit weights, score bands, rate and collateral tables, and the initial score distribution. The provisional calculation can produce a fair starting score. Confirm the poor-credit target against actual new-game combinations. |
+| O03 | Verify cash and loan menu choices, asset initialization order, currency precision, equipment identity, ownership and every sale or trade route in FS25. |
+| O04 | Confirm the excess collateral trigger, final payment and recovery parameters, and any default handling for unavailable assets. Preserve the approved equipment-only boundary. |
+| O05 | Complete the payment schedule, repayment, credit detail and refinancing screen designs. Check that the comparison includes remaining costs and the fee. Resolve selector and message focus on screens that contain both. |
+| O06 | Define the combined maintenance and used market module. Paid inspections were identified as a gameplay concern. No paid inspection requirement is approved. |
+| O07 | Earlier scope included leases, renewals, repair and paint finance, trade-ins, down payments, cash back, positive balance interest and land price adjustments. These need explicit scope and design decisions before development. |
+| O08 | Verify direct purchase integration, treatment of buildings across parcel boundaries, release test limits and remaining implementation gaps. Keep technical results separate from player rules. |
+
+## Decision history
+
+The initial record groups earlier proposals, alternatives and changes by subject. Some alternatives never had approval. Git history records subsequent revisions.
+
+| Superseded direction | Current decision |
+| --- | --- |
+| Separate downloads, then selectable modules with at least one enabled | P01–P03. One download. All included modules run together. |
+| Independent used market and maintenance modules | P03. One combined module. |
+| Standard financial processing alongside LFSO | P04 and S01–S05. Replace the standard system. Preserve the new-game starting choice. |
+| One term list for all purposes | L03 and L06. Use the original loan type, including on refinance. |
+| A single assumed starting score or immediate credit changes | S04 and CR01–CR02. Calculate after initialization, then at month-end. |
+| Fixed collateral percentage or general property seizure | K01–K04. Use credit-based limits and eligible equipment only. |
+| Purpose and budget fields on cash loans, side-by-side offers and term buttons | U09. Separate borrowing from financing. Show the selected estimate. |
+| Individual item rows on the loan review and multiple notification bars | U04 and U11–U12. Use summary values and one message area. |
+| Generic fixed-rate reminder and unlimited visible loan rows | U13. Omit the reminder. Scroll after five rows. |
+| Reusable rating gains, accumulated opportunities or suspended eligibility | R01–R04. Use the loan's highest rating. Revoke unused opportunities after a decrease. |
+| Lower fee examples or financing the fee | R05. Collect $1,000 plus 2% in cash. Include accrued interest in the replacement balance. |
+| Unrestricted extensions, a custom fallback term or an exception to the maximum | R06. Keep the two-year extension limit. Disable refinancing when no standard term fits. |
+| Neutral or partial credit impact | R08. Count one new agreement. Preserve payment history. |

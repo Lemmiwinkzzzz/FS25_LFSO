@@ -1,5 +1,7 @@
 # LFSO core design
 
+> **[Current LFSO design decisions](../../docs/DESIGN_DECISIONS.md)** — P02, P03 and P07 replace the selection and settings proposal below. All included modules run together. Equipment maintenance and the used market form one module. Disregard the steps for changing or disabling modules.
+
 **Design proposal.** The current package has no gameplay modules. The following requirements apply to the planned implementation.
 
 The core connects modules. It controls which modules run, when they start and which data they receive. Each module owns its gameplay rules, records and controls. The core cannot change money, equipment or land.

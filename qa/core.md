@@ -1,5 +1,7 @@
 # LFSO core verification
 
+> **[Current LFSO design decisions](../docs/DESIGN_DECISIONS.md)** — P02 replaces the selection plan. Skip the module switching and inactive module cases below. Test all included modules together. Apply V01 and V02 to each change.
+
 **Design stage.** FS25 tests are pending. Use the [change record](verification.md) for each build. Test the [core design](../scripts/core/README.md) in single-player, a hosted session and a dedicated server session. Use separate farms and include a connection without administrator rights.
 
 ## Module selection

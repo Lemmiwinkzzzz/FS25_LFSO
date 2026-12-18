@@ -1,5 +1,7 @@
 # LFSO change verification
 
+> **[Current LFSO design decisions](../docs/DESIGN_DECISIONS.md)** — Record the affected decision IDs with each result. P02 replaces the selection tests below. Verify that all included modules start together, remain active and restore their records on reload.
+
 Use a separate record for each feature or change. Record the commit, game version, active modules, savegame, hardware, farm count, client count and test duration.
 
 Mark each check as passed, failed or pending. Attach the measured results. Keep the change open if a required check fails or has no result.

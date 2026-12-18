@@ -6,17 +6,16 @@
 
 **In development.** No playable build is available.
 
-LFSO will provide one download for all farm systems. Select the modules to use in a savegame. Keep at least one module active.
+**[Master design decisions](docs/DESIGN_DECISIONS.md)** · Read this record before each change. Update it when a decision changes. It stays separate from the game download.
 
-The core connects the modules. It adds no gameplay of its own. Each module must work with the core alone.
+LFSO will provide one download. All included modules run together. The core connects the modules and adds no gameplay of its own.
 
 ## Planned modules
 
 | Module | Purpose |
 | --- | --- |
-| Economy and Finance | Finance purchases, lease equipment and land, and manage payments. |
-| Used Equipment | Find and sell used equipment. |
-| Equipment Maintenance | Monitor equipment condition and manage repairs. |
+| Economy and Finance | Manage loans, purchase financing, credit, collateral, payments and refinancing. |
+| Equipment Maintenance and the Used Market | Manage equipment condition, repairs and used equipment transactions. |
 
 Development starts with the core and Economy and Finance.
 
@@ -37,5 +36,5 @@ python tools/build.py --check
 
 The first command creates `FS25_LFSO.zip`. The second command compares the ZIP with the source files. The current package contains the descriptor and icon only. It has no active gameplay module.
 
-- [Core design](scripts/core/README.md) covers module selection, saved data and multiplayer synchronization.
+- [Core design](scripts/core/README.md) contains the early design for saved data and multiplayer synchronization.
 - [Economy and Finance](scripts/modules/finance/) is the first planned module.
