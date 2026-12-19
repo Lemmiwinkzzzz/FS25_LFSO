@@ -206,7 +206,7 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 | U01 | Put LFSO first in the in-game menu. Preserve the relative order of the other pages. Use consistent navigation, terminology, typography, capitalization, alignment, color and control symbols. Use **Collateral** in all player-facing loan labels and messages. |
 | U02 | Use native FS25 scaling and resolution adaptation. Keep related figures together. Align numeric values. Give status a text label and a recognizable symbol or color. Maintain visible focus and consistent confirmation actions. |
 | U03 | Support the full interface with a controller, keyboard and mouse. Display the relevant input symbols. Use recognizable left-stick and D-pad shapes, including directional cues. Reserve the bottom control row for controls only. |
-| U04 | Provide one fixed message area above the controls for help, warnings and credit effects. Show the message position when several messages apply. Cycle left and right with the D-pad or arrow keys when controlling messages. Keep fields and controls stationary. The keypad is an exception. |
+| U04 | Provide one fixed message area above the controls for help, warnings and credit effects. Show the message position when several messages apply. Treat the message bar as one field. Move focus to it with the left stick. While it has focus, use D-pad left or right to cycle through messages. Keep the selected loan settings when the player reads a message. Keep fields and controls stationary. The keypad is an exception. |
 | U05 | Match the game's currency precision. If the game does not allow cents, round to the nearest whole currency unit. Keep input, displayed totals and settlement consistent. Verify game behavior before finalizing precision. |
 | U06 | Separate editing, review and acceptance. Return to the previous view on cancellation. Closing a screen must not accept an offer. Keep controller focus safe when an action becomes unavailable. |
 
@@ -214,14 +214,20 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 
 | Controller | Keyboard | Function |
 | --- | --- | --- |
-| Left stick | Tab / Shift+Tab | Move focus |
-| Left stick up or down | Up / down | Move between rows or fields |
-| D-pad left or right | Left / right | Change the selected value or message |
-| A | Enter | Open or select |
+| Left stick in four directions | Tab / Shift+Tab between fields, Up / Down between vertically aligned fields | Move focus to the adjacent field in the direction of the stick. Keyboard Tab follows field order. |
+| D-pad left or right | Left / Right | Change the value or message in the highlighted field |
+| D-pad up or down | Up / Down in a list | Navigate or scroll within the highlighted list or history |
+| A | Enter | Activate an action, open details or open the keypad for a highlighted numeric field |
 | Y | Ctrl+Enter | Primary action |
 | X | Space | Secondary action |
 | B | Esc | Cancel, close or go back |
 | LB / RB | Q / E | Previous or next page when available |
+
+**Directional focus, revised option A.** Apply this rule across LFSO. Move the left stick up, down, left or right to highlight the nearest available field in that direction on the screen. For example, right moves to the field immediately to the right. If there is no such field, keep focus in place. Skip hidden, disabled and read-only controls. Do not wrap focus to another row or follow the tab order with the stick.
+
+**Field changes.** Highlighting a field selects it immediately. Use the D-pad inside that field without pressing A. Treat a selector and its arrows as one field. Each change takes effect immediately in the current form and remains set when focus moves away. Update the control hint to match the highlighted field. Moving focus must never change a value or submit a transaction. Use U06 for review and acceptance.
+
+**Lists and messages.** Treat each scrollable list as one field. Use D-pad up and down to move through its entries and scroll at the visible edge. Keep focus in the list at the first and last entries. Use the stick to leave the list. Preserve the selected entry and scroll position when reading messages. Apply the same rule to loan history and payment history. With the keyboard, Tab and Shift+Tab can leave a list. Keep mouse controls available.
 
 **U07 — Shared keypad.** Use the reusable keypad for controller entry in numeric fields. Keyboard users type directly. Omit the horizontal help bar. Reserve space for validation. When the amount exceeds the maximum, display the maximum in red and disable Accept. Do not show the amount over the limit. Do not move controls when validity changes.
 
@@ -239,7 +245,7 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 | U10 | Select collateral | Open the same screen from New cash loan (U09) and Refinance loan (U16). Use the same layout, labels, selection controls and navigation. Apply R07 when refinancing. Show eligible equipment, selection state and resale values. Show the item count, combined resale value, credit effect, percentage and resulting value. Explain the limit. Keep the layout stable as the count changes. |
 | U11 | Review cash loan, layout D | Show available cash + loan amount = cash after loan. Align three sections below it. Group payment dates, frequency and payment amount together. Group rate, total interest, early repayment fee and total repayment together. Summarize collateral as in K04. Show credit effects next to the relevant values. |
 | U12 | Review messages | Keep one message bar. Use K05 for excess collateral. Show default risk and collateral restrictions when applicable. Put the message control, Accept loan and Back in the control row. |
-| U13 | Loans, layout A | Order loans from oldest to newest. Show up to five before scrolling. Keep the headings fixed. Open details by selecting a row. Show the loan type and ID, frequency, next due date, annual rate, next payment and balance. Omit the generic reminder that rates are fixed. |
+| U13 | Loans, layout A | Order loans from oldest to newest. Show up to five before scrolling. Keep the headings fixed. Use the D-pad to highlight a loan within the list. Press A to open its details. Show the loan type and ID, frequency, next due date, annual rate, next payment and balance. Omit the generic reminder that rates are fixed. |
 | U14 | Loan details and refinancing | Show the selected loan and its refinancing options. Apply R01–R10. Explain why an action is unavailable. Show the cash fee, replacement terms and credit consequence before acceptance. Use U16–U18 for refinancing settings. Use the U20 confirmation dialog for the final review. Use U22 for the Loan details layout and eligibility states. |
 
 **U15 — Credit notice.** Communicate that refinancing counts as a new loan, preserves payment history and can reduce the score at month-end. Do not predict a specific point loss. Show this message first in the U20 confirmation dialog.
@@ -287,7 +293,7 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 - **Unavailable.** Keep the panel in place. Show an amber lock and the word Unavailable. Disable Refinance loan. Replace unavailable terms and fees with dashes. Use U04 to explain the actual reason. If the loan needs a higher rating, show the current score, required rating and score, and points needed under R01–R03. Do not promise an offer if another restriction applies. The credit thresholds remain provisional.
 - **Current loan, right.** Show payment status, time to payoff, payments remaining, final payment date, **Collateral** with a count such as **2 items**, annual rate, early repayment fee, **Remaining interest** and **Total remaining repayment**. Use the message area to explain the total. For example, a loan balance of $50,000 plus $6,736 in remaining interest gives $56,736 in total remaining payments. Count each charge once. Keep the internal payment calculations. Omit the separate amortization screen.
 - **Savings.** Show the effect of an early payment during repayment. Use Net Loan Cost under U18 for refinancing.
-- **Controls.** Use Y for Refinance loan, X for Make a payment and B for Back. Use the D-pad to change messages. Keep the other actions available when only refinancing is unavailable.
+- **Controls.** Use Y for Refinance loan, X for Make a payment and B for Back. Use the D-pad to change messages when the message bar has focus. Keep the other actions available when only refinancing is unavailable.
 
 ### Repayment
 
@@ -297,7 +303,7 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 - **Payment details, left.** Show payment status, payment amount, full payoff amount, early repayment fee and total payment today.
 - **Loan comparison, right.** Use the same dark header band as U16. Compare **Current loan** and **After payment** for payments remaining, final payment date and remaining interest. Show time saved and interest saved below. Use green for interest saved.
 - **Messages.** Explain the next scheduled payment for an extra payment. For a full payoff on a secured loan, show “Full payment closes the loan and releases all collateral.” Apply this message only when the loan has collateral.
-- **Controls.** Use the left stick to move focus and the D-pad to change messages. A edits the amount. Y opens **Review payment**. X fills the payoff amount or restores the previous amount. B goes back. Only a separate confirmation can authorize a payment. See U24.
+- **Controls.** Use the left stick to move between the amount and the message bar. Use the D-pad to change messages when the bar has focus. A opens the keypad for the highlighted amount. Y opens **Review payment**. X fills the payoff amount or restores the previous amount. B goes back. Only a separate confirmation can authorize a payment. See U24.
 
 **Example check.** For the equipment loan in U18, assume no overdue or accrued interest. A $10,000 payment leaves $40,000 in principal and $108,466 in cash. The payment count falls from 12 to 10. The final payment moves from October to April of Year 6. Interest falls from $6,736 to $4,270. Full payoff today leaves $68,466 in cash. Apply D03 if interest is due.
 
@@ -315,7 +321,7 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 
 ### Credit details
 
-**U25 — Interactive layout B.** Use the overview credit gauge and the current terms for new loans. Show the next rating, its threshold and the points needed to reach it. Keep the five credit factors visible on the left. Use **Debt-to-asset ratio** for the second factor. Show the selected factor on the right. Use the left stick to select a factor, the D-pad to change messages and B to return.
+**U25 — Interactive layout B.** Use the overview credit gauge and the current terms for new loans. Show the next rating, its threshold and the points needed to reach it. Keep the five credit factors visible on the left. Use **Debt-to-asset ratio** for the second factor. Show the selected factor on the right. Use the left stick to highlight a factor and display its details immediately. Move right into a scrollable history if available. Use D-pad up and down to scroll. Move the stick to the message bar to change messages with D-pad left and right. Keep the selected factor visible. Use B to return.
 
 **Points contributed.** Show the points that each factor adds to the overall credit score. Multiply its weight by its fraction of the maximum and by the 550 points available above the base of 300. Use the unrounded factor values. Add the contributions to 300 and round only the final score. Use the last completed calculation under CR02. Changing the selection must not recalculate the score.
 
@@ -348,6 +354,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Overview A with the overdue bar from B. Current status B without a score border. | U08 |
 | Use one Select collateral screen for cash loans and refinancing. | U10, R07 |
 | Separate cash and purchase flows. Replace the comparison table with one estimate. | L01, U09 |
+| Directional focus A. The left stick moves between fields. The D-pad works inside the highlighted field. Changes persist when focus moves. | U03, U04, U06, Control reference |
 | Controller symbols B and shared keypad A with the revised control rows. | U03, U07 |
 | Cash loan review D with the single notification bar. | U04, U11, U12 |
 | Loans A with five visible loans, oldest first. | U13 |
@@ -382,6 +389,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Payment confirmation (U24) | Test simultaneous confirmations, loss of permission and month-end changes. Verify one debit and one collateral release on full payoff. Cancel without a debit. | Check initial focus on Back and preservation of input. Measure dialog open and close time, duplicate requests and idle traffic. |
 | Repayment (U23) | Change the cash or loan on another client during review. Recheck permissions, balance and cash before acceptance. Reject stale or duplicate payments. Release collateral only after confirmed payoff. | Check input focus, message changes and switching to full payoff. Measure time to update the preview on the longest term. Check for idle calculations and network traffic. |
 | Loan details (U22) | Check the selected farm, loan, permissions and eligibility after a concurrent payment or rating change. Verify the disabled action and the same updated totals on each client. | Check focus and layout in both states. Check that the total matches the remaining payments after rounding. Measure time to open with the longest term. Check for idle traffic and repeated calculations. |
+| Directional focus | Verify that focus, scrolling and message position remain local to each player. Test two players on the same farm. Verify that a server update preserves valid selections and cannot cause a purchase or payment. | Check all four directions, screen edges, disabled controls, long histories, messages and return from review. Check that focus movement and scrolling produce no network requests. Measure frame time during held input and at idle. |
 | Menu and controls | Test permission loss, farm changes, focus, scrolling, cancellation and stale replies. Test a server without a display. | Check scaling, localization, input bindings, controller-only use and repeated opening. Check for idle traffic and retained handlers. |
 
 **V02 — Evidence.** Compare identical workloads against the previous build or a baseline without LFSO. Measure CPU use, memory growth, frame time, server update time, network traffic and save duration. Record results in the [test record](../qa/verification.md). A calculation test or visual preview cannot establish in-game compatibility. Live multiplayer and performance verification remain pending.
@@ -405,7 +413,7 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 | O02 | Confirm credit weights, score bands, rate and collateral tables, and the initial score distribution. The provisional calculation can produce a fair starting score. Confirm the poor-credit target against actual new-game combinations. |
 | O03 | Verify cash and loan menu choices, asset initialization order, currency precision, equipment identity, ownership and every sale or trade route in FS25. |
 | O04 | Confirm the excess collateral trigger, final payment and recovery parameters, and any default handling for unavailable assets. Preserve the approved equipment-only boundary. |
-| O05 | Resolve the opening balance for the first year and navigation for long payment histories. Verify U16–U25 in the game. Resolve selector and message focus on screens that contain both. |
+| O05 | Resolve the opening balance for the first year. Verify U16–U25 and directional focus in the game. |
 | O06 | Define the combined maintenance and used market module. Paid inspections were identified as a gameplay concern. No paid inspection requirement is approved. |
 | O07 | Earlier scope included leases, renewals, repair and paint finance, trade-ins, down payments, cash back, positive balance interest and land price adjustments. These need explicit scope and design decisions before development. |
 | O08 | Verify direct purchase integration, treatment of buildings across parcel boundaries, release test limits and remaining implementation gaps. Keep technical results separate from player rules. |
