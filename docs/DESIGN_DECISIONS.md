@@ -106,33 +106,37 @@ This is the master record for LFSO. Read it before planning, changing or testing
 | CR06 | Use a lenient decline for recent borrowing. One agreement receives 100% for this factor. Additional agreements initially reduce the factor to 90%, then 80%. R08 covers refinancing. |
 | CR07 | Show how the score affects new rates and the collateral limit. Show other relevant effects as features are added. Keep each explanation close to the affected value. |
 
-### Provisional credit calibration
+### Credit calculation
 
-Use these values to reproduce earlier calculations. They are balance test inputs. They do not establish a universal starting score or a final lending table.
+**Approved — CR08.** Retain the five factor weights and calculation methods below. Use the farm's initialized values under S04 and the latest completed score under CR02.
 
-| Factor | Weight | Working method |
+| Factor | Weight | Method |
 | --- | --- | --- |
 | Payment history | 40% | Start at 50. Add one point per month covered by a timely payment. Add 2 for normal completion. Subtract 10 per missed due date and 20 more at default. Limit the factor to 0–100. |
 | Debt-to-asset ratio | 30% | Divide total debt by total asset value. Use the debt-to-asset ratio curve below. Count each asset and each debt once. |
 | History length | 15% | Divide credited months by 120. Limit the result to 100%. |
-| Credit mix | 5% | Add 25 percentage points per distinct type. The working model retains completed types. |
+| Credit mix | 5% | Add 25 percentage points per distinct type. Keep each type after repayment. |
 | Recent agreements | 10% | Count agreements opened in the last 12 months. Zero or one gives 100%. Deduct 10 points each for agreements 2–6, then 5 each, down to zero. |
 
-For debt-to-asset ratios of 0.00, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90 and 1.00 or more, the working factor values are 100, 100, 95, 85, 75, 60, 45, 30, 15, 5 and 0. Interpolate between points. Use zero for debt with no positive assets.
+For debt-to-asset ratios of 0.00, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90 and 1.00 or more, the factor values are 100, 100, 95, 85, 75, 60, 45, 30, 15, 5 and 0. Interpolate between points. Use zero for debt with no positive assets.
 
 Multiply each factor on a 0–100 scale by its weight. Add the results. Multiply the sum by 5.5, add 300 and round to the nearest integer.
 
-| Score | Working rating | Annual rate on a new loan |
-| --- | --- | --- |
-| 300–579 | Poor | 10% |
-| 580–669 | Fair | 8% |
-| 670–739 | Good | 6% |
-| 740–799 | Very good | 5% |
-| 800–850 | Exceptional | 4% |
+### Lending rules
+
+**Approved — CR09.** Use the same rating for the annual interest rate and the collateral limit on new loans and refinancing. Apply the limit to the combined resale value of eligible selected equipment under K03. Each increase in rating adds five percentage points to the limit. Keep the agreed rate on existing loans under L02. See First use for the separate starting loan terms.
+
+| Score | Rating | Annual interest rate | Collateral limit |
+| --- | --- | --- | --- |
+| 300–579 | Poor | 8% | 75% |
+| 580–669 | Fair | 7% | 80% |
+| 670–739 | Good | 6% | 85% |
+| 740–799 | Very good | 5% | 90% |
+| 800–850 | Exceptional | 4% | 95% |
 
 For the working asset calculation, include cash, owned farmland, buildings and saleable owned equipment. Exclude leased property, goods in storage and livestock.
 
-The percentage of resale value that counts as collateral has a separate schedule. A preview showed 80% at a score of 678 and 90% at 740. The early flat 75% calculation is superseded. Confirm all thresholds before implementation.
+For $100,000 of eligible equipment, a score of 678 gives a 6% rate and $85,000 in collateral. A score of 740 gives a 5% rate and $90,000 in collateral.
 
 ## Collateral
 
@@ -142,13 +146,13 @@ The percentage of resale value that counts as collateral has a separate schedule
 | --- | --- |
 | K01 | For the first implementation, only eligible owned vehicles and equipment can secure a loan or be repossessed. Exclude land, buildings, livestock and stored goods. A land or building loan still uses eligible equipment as collateral. |
 | K02 | Include buildings in the value of owned farmland for farm valuation. Count a building once. Never repossess a building separately. Parcel boundaries and equipment security are separate issues. |
-| K03 | Add the resale values of selected items. Apply the percentage allowed by the current credit score. Keep full resale value, adjusted collateral value and loan principal distinct. |
+| K03 | Add the resale values of selected items. Apply the collateral limit in CR09. Keep full resale value, adjusted collateral value and loan principal distinct. |
 | K04 | Show the number of items and the maximum available loan on the cash loan screen. Show resale value and the percentage in the collateral window. Show the adjusted collateral value on the review screen. |
 | K05 | Warn the player about excess collateral. Keep the selection available. Use one general statement with the amount. Omit item-specific advice. |
 
 **Working controls** — Check ownership, identity, eligibility, resale value and other pledges at acceptance. An item may secure only one agreement at a time. Block its sale or trade while pledged. Release it on payoff. Use full resale value for farm assets. Use the credit percentage only for collateral. Depreciation does not change an accepted loan. The proposed K05 trigger checks whether removing at least one item would still cover the loan. The precise trigger is open.
 
-**Example** — Eight items have a combined resale value of $297,252. At 80%, the displayed collateral value is $237,802. For a $50,000 loan, show “The collateral value exceeds the loan by $187,802.”
+**Example** — Eight items have a combined resale value of $297,252. At a score of 678, apply 85%. With whole-dollar display, the collateral value is $252,664. For a $50,000 loan, show “The collateral value exceeds the loan by $202,664.”
 
 ## Payments and default
 
@@ -290,7 +294,7 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 **U22 — Revised layout A with repayment summary B.** Open the selected agreement from Loans. Identify the type and loan ID. Use U19 for the loan balance, payment with its frequency, next due date and available cash. Show cash after refinancing on U16.
 
 - **Refinancing, left.** When available, show how credit affects the rate, the permitted terms and payment frequencies, and the R05 fee calculation. Use the current rating for the offer.
-- **Unavailable.** Keep the panel in place. Show an amber lock and the word Unavailable. Disable Refinance loan. Replace unavailable terms and fees with dashes. Use U04 to explain the actual reason. If the loan needs a higher rating, show the current score, required rating and score, and points needed under R01–R03. Do not promise an offer if another restriction applies. The credit thresholds remain provisional.
+- **Unavailable.** Keep the panel in place. Show an amber lock and the word Unavailable. Disable Refinance loan. Replace unavailable terms and fees with dashes. Use U04 to explain the actual reason. If the loan needs a higher rating, show the current score, required rating and score, and points needed under R01–R03. Do not promise an offer if another restriction applies. Use the thresholds in CR09.
 - **Current loan, right.** Show payment status, time to payoff, payments remaining, final payment date, **Collateral** with a count such as **2 items**, annual rate, early repayment fee, **Remaining interest** and **Total remaining repayment**. Use the message area to explain the total. For example, a loan balance of $50,000 plus $6,736 in remaining interest gives $56,736 in total remaining payments. Count each charge once. Keep the internal payment calculations. Omit the separate amortization screen.
 - **Savings.** Show the effect of an early payment during repayment. Use Net Loan Cost under U18 for refinancing.
 - **Controls.** Use Y for Refinance loan, X for Make a payment and B for Back. Use the D-pad to change messages when the message bar has focus. Keep the other actions available when only refinancing is unavailable.
@@ -333,17 +337,17 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 
 **Credit history length, layout B.** Use one continuous progress bar from 0 to 10 years. Include the 36 months from CR04 in the farm's earned history. Show the full duration and its contribution. Omit any separate starting balance, start marker or split between prior and subsequent years. Advance the history at month-end. Label the scale **Points accrued** and mark the current contribution on the bar.
 
-**Points accrued markers.** Show one tick per year. Label 0, 5 and 10 years with their corresponding credit points. Under the working calibration, show **0.00**, **41.25** and **82.50**. Place the current value above the bar at the position for the credited months. Show the full duration beside the panel heading. Show points per year, time to maximum, points still available and points contributed. Under the provisional 15% weight, 68 months contribute 46.75 of 82.50 points. The remaining 52 months can add 35.75 points.
+**Points accrued markers.** Show one tick per year. Label 0, 5 and 10 years with their corresponding credit points. Under CR08, show **0.00**, **41.25** and **82.50**. Place the current value above the bar at the position for the credited months. Show the full duration beside the panel heading. Show points per year, time to maximum, points still available and points contributed. Under the 15% weight, 68 months contribute 46.75 of 82.50 points. The remaining 52 months can add 35.75 points.
 
 **Debt-to-asset ratio.** Display total debt divided by total asset value as a decimal ratio, for example **0.40**. Keep the factor weight as a percentage. Use the unrounded ratio in the score calculation.
 
 **Credit mix, layout B.** Show one row per loan type. Use the columns **Loan type**, **Credit** and **Points earned**. Show **Earned** or **Not earned** with the status symbol. Show the actual points for each type. Show zero for an unused type. Keep **Loan types used** and **Points contributed** below the rows. The first message reads “You earn points once per loan type. You keep the points after you pay off the loan.” Use the last completed farm calculation under CR02.
 
-**Credit mix example.** With the provisional weight of 5%, the maximum is 27.5 points. Each distinct type earns 6.875 points. Three types contribute 20.625 points. Show **6.88** points for each earned type, **0.00** for each unused type and **20.63 of 27.50** for this example. The displayed rows sum to 20.64. Use the unrounded values for the total.
+**Credit mix example.** With the 5% weight, the maximum is 27.5 points. Each distinct type earns 6.875 points. Three types contribute 20.625 points. Show **6.88** points for each earned type, **0.00** for each unused type and **20.63 of 27.50** for this example. The displayed rows sum to 20.64. Use the unrounded values for the total.
 
-**Recent agreements.** Show the number of agreements opened in the last 12 months and a table of agreement counts and total credit points lost. Show the full table without scrolling. Put counts 0–1 through 8 on the left and 9 through 16+ on the right. Highlight the current count and label it **Your farm**. Keep **Points contributed** below the table. With the working values, the first agreement costs no points. Each agreement from 2 through 6 costs 5.50 points. Each agreement from 7 through 16 costs 2.75 points. The maximum loss is 55.00 points. Round each cumulative loss after calculation. For 3 agreements, highlight **11.00** points lost and show **44.00 of 55.00** points contributed. Use the same calculation as CR06.
+**Recent agreements.** Show the number of agreements opened in the last 12 months and a table of agreement counts and total credit points lost. Show the full table without scrolling. Put counts 0–1 through 8 on the left and 9 through 16+ on the right. Highlight the current count and label it **Your farm**. Keep **Points contributed** below the table. Under CR08, the first agreement costs no points. Each agreement from 2 through 6 costs 5.50 points. Each agreement from 7 through 16 costs 2.75 points. The maximum loss is 55.00 points. Round each cumulative loss after calculation. For 3 agreements, highlight **11.00** points lost and show **44.00 of 55.00** points contributed. Use the same calculation as CR06.
 
-**Example check.** Show the weight and credit points in the list. Show the contribution and its maximum in the detail panel. Under the provisional calibration, the five contributions are 136.40, 123.75, 46.75, 27.50 and 44.00. The sum is 378.40. With the base of 300 the displayed score is 678. Total debt of $315,396 divided by $788,490 in assets gives 0.40. Show **123.75 of 165.00** for this factor.
+**Example check.** Show the weight and credit points in the list. Show the contribution and its maximum in the detail panel. Under CR08, the five contributions are 136.40, 123.75, 46.75, 27.50 and 44.00. The sum is 378.40. With the base of 300 the displayed score is 678. Total debt of $315,396 divided by $788,490 in assets gives 0.40. Show **123.75 of 165.00** for this factor.
 
 ### Approval references
 
@@ -361,7 +365,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Loan details A with revised panels, unavailable state and repayment summary B. | U14, U22 |
 | Revised repayment C with the shared comparison band and collateral wording. | U23 |
 | Payment confirmation B for extra payments and full payoff. | U24 |
-| Interactive credit details B with a contribution to the overall score for each factor. | CR01–CR07, U25 |
+| Interactive credit details B with a contribution to the overall score for each factor. | CR01–CR09, U25 |
 | Credit history length B with yearly ticks, point labels at 0, 5 and 10 years and a marker for the current contribution. | CR04, U25 |
 | Credit mix B with lifetime status and points earned for each loan type. | CR05, U25 |
 | Show credit points to two decimal places and the overall credit score as a whole number. Keep full precision for calculations. | CR02, U25 |
@@ -377,6 +381,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Area | Multiplayer check | Performance and regression check |
 | --- | --- | --- |
 | Initialization and saves | Start a new farm, load an existing farm, join late, reload and reconnect. Check that each client sees the same initial score for the same farm. No duplicate funds, resets or loan charges. | Verify one initial calculation per farm after assets load. Measure load and save duration, memory and record count. Test invalid data and interrupted saves. |
+| Lending rules (CR08, CR09, K03) | Compare client previews and server quotes at scores 300, 579, 580, 669, 670, 739, 740, 799, 800 and 850. Recheck both terms at acceptance. Verify that a rating change leaves existing loans intact. | Check the limit and the first amount above it for each rating. Verify that reading the rating uses the existing farm score and causes no extra inventory scans or network requests. |
 | Shared collateral screen (U10) | Test entry from both loan types. Confirm that canceling a selection leaves the current pledge intact. Check changes to ownership by another manager. | Compare control order and layout in both flows. Check repeated opening, asset scans and network traffic on large farms. |
 | Loans and collateral | Race offers on the same item. Change its price or owner. Reject stale and unauthorized requests. Check separate farms. | Measure quote time, asset scans and transferred bytes as the inventory grows. |
 | Month-end | Join or save across a month boundary. Apply each payment, score change and eligibility change once. | Measure peak server time and client frame time as farm and loan counts increase. |
@@ -410,7 +415,7 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 | ID | Follow-up |
 | --- | --- |
 | O01 | L06 is settled. Verify type-specific term selection, three-digit requests and R06 boundaries in the game. Confirm save and reload, agreement identity, final settlement and performance on a dedicated server. |
-| O02 | Confirm credit weights, score bands, rates and collateral tables. Verify initial scores against the actual debt and assets for new-game combinations under S04. |
+| O02 | Verify initial scores against actual debt and assets under S04. Test CR08 and CR09 in the game. |
 | O03 | Verify cash and loan menu choices, asset initialization order, currency precision, equipment identity, ownership and every sale or trade route in FS25. |
 | O04 | Confirm the excess collateral trigger, final payment and recovery parameters, and any default handling for unavailable assets. Preserve the approved equipment-only boundary. |
 | O05 | Verify U16–U25 and directional focus in the game. |
@@ -432,6 +437,7 @@ The initial record groups earlier proposals, alternatives and changes by subject
 | Separate starting contribution and points gained since the game began | CR04 and U25. Display one earned credit history from 0 to 10 years. |
 | Static point rules in the Payment history panel | U25. Show the current year's events and a single opening carryover. |
 | Factor score out of 100 in Credit details | U25. Show the points each factor contributes to the overall score. |
+| Flat collateral limit and earlier lending examples | CR09. Apply the approved rates and limits by rating to new loans and refinancing. The limit rises from 75% to 95% in five percentage point steps. |
 | A fixed starting score, a required Poor rating or immediate credit changes | S04 and CR01–CR03. Calculate the score from the initialized farm, then update it at month-end. |
 | Fixed collateral percentage or general property seizure | K01–K04. Use credit-based limits and eligible equipment only. |
 | Purpose and budget fields on cash loans, side-by-side offers and term buttons | U09. Separate borrowing from financing. Show the selected estimate. |
