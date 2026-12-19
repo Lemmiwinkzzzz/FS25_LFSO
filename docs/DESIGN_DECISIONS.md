@@ -62,7 +62,7 @@ This is the master record for LFSO. Read it before planning, changing or testing
 | S01 | First use in an existing save | Start with a clean finance record. Clear prior standard loan debt. Treat existing leased equipment as owned. Preserve farm cash and property. Do not import old loan or lease agreements. |
 | S02 | New farm with a starting loan | Use the selected starting debt as one LFSO cash loan. Preserve the starting cash. Do not credit the loan amount twice. Stop standard loan charges. |
 | S03 | New farm without a starting loan | Create no debt. Give no credit mix points for a loan that does not exist. |
-| S04 | Initial credit | Wait for the starting farm, cash, property, equipment and debt to finish loading. Calculate the initial score once. Count a starting loan in the cash credit category. Its successful payments build credit. |
+| S04 | Initial credit | Wait for the starting farm, cash, property, equipment and debt to finish loading. Calculate the initial score once using all five factors in CR03. Use the actual starting debt and total farm assets for the debt-to-asset ratio. Count a starting loan in the cash credit category. Its successful payments build credit. |
 | S05 | Reload or reconnect | Restore the saved state. Do not repeat initialization, grant cash again or recreate an agreement. |
 
 **Provisional** — The working starting loan uses 5 years, 6% annual interest and monthly payments, without pledged equipment. These are starting terms only. See R07 for refinancing.
@@ -98,7 +98,7 @@ This is the master record for LFSO. Read it before planning, changing or testing
 
 | ID | Decision |
 | --- | --- |
-| CR01 | Use a farm score from 300 to 850. Display the score out of 850, a color and a text rating. The design target is limited access to favorable loans at the start. Calculate the result from the initialized farm. Do not assume that all farms start at 500. |
+| CR01 | Use a farm score from 300 to 850. Display the score out of 850, a color and a text rating. Use the score calculated under S04 to assign the starting rating. Do not force a starting rating or apply a separate starting score limit. |
 | CR02 | After S04, record credit events during the month. Process payments, apply events and update the score once at month-end. Preserve pending events across saves. Use the last completed score between updates. |
 | CR03 | Use five factors. Payment history, debt-to-asset ratio, credit history length, credit mix and recent agreements all contribute. |
 | CR04 | Initialize the farm with 3 years of credit history already earned. Count all months on the same scale from 0 to 10 years. Give full credit for length at 10 years. |
@@ -376,7 +376,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 
 | Area | Multiplayer check | Performance and regression check |
 | --- | --- | --- |
-| Initialization and saves | Start a new farm, load an existing farm, join late, reload and reconnect. No duplicate funds, resets or loan charges. | Measure load and save duration, memory and record count. Test invalid data and interrupted saves. |
+| Initialization and saves | Start a new farm, load an existing farm, join late, reload and reconnect. Check that each client sees the same initial score for the same farm. No duplicate funds, resets or loan charges. | Verify one initial calculation per farm after assets load. Measure load and save duration, memory and record count. Test invalid data and interrupted saves. |
 | Shared collateral screen (U10) | Test entry from both loan types. Confirm that canceling a selection leaves the current pledge intact. Check changes to ownership by another manager. | Compare control order and layout in both flows. Check repeated opening, asset scans and network traffic on large farms. |
 | Loans and collateral | Race offers on the same item. Change its price or owner. Reject stale and unauthorized requests. Check separate farms. | Measure quote time, asset scans and transferred bytes as the inventory grows. |
 | Month-end | Join or save across a month boundary. Apply each payment, score change and eligibility change once. | Measure peak server time and client frame time as farm and loan counts increase. |
@@ -410,7 +410,7 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 | ID | Follow-up |
 | --- | --- |
 | O01 | L06 is settled. Verify type-specific term selection, three-digit requests and R06 boundaries in the game. Confirm save and reload, agreement identity, final settlement and performance on a dedicated server. |
-| O02 | Confirm credit weights, score bands, rate and collateral tables, and the initial score distribution. The provisional calculation can produce a fair starting score. Confirm the poor-credit target against actual new-game combinations. |
+| O02 | Confirm credit weights, score bands, rates and collateral tables. Verify initial scores against the actual debt and assets for new-game combinations under S04. |
 | O03 | Verify cash and loan menu choices, asset initialization order, currency precision, equipment identity, ownership and every sale or trade route in FS25. |
 | O04 | Confirm the excess collateral trigger, final payment and recovery parameters, and any default handling for unavailable assets. Preserve the approved equipment-only boundary. |
 | O05 | Verify U16–U25 and directional focus in the game. |
@@ -432,7 +432,7 @@ The initial record groups earlier proposals, alternatives and changes by subject
 | Separate starting contribution and points gained since the game began | CR04 and U25. Display one earned credit history from 0 to 10 years. |
 | Static point rules in the Payment history panel | U25. Show the current year's events and a single opening carryover. |
 | Factor score out of 100 in Credit details | U25. Show the points each factor contributes to the overall score. |
-| A single assumed starting score or immediate credit changes | S04 and CR01–CR02. Calculate after initialization, then at month-end. |
+| A fixed starting score, a required Poor rating or immediate credit changes | S04 and CR01–CR03. Calculate the score from the initialized farm, then update it at month-end. |
 | Fixed collateral percentage or general property seizure | K01–K04. Use credit-based limits and eligible equipment only. |
 | Purpose and budget fields on cash loans, side-by-side offers and term buttons | U09. Separate borrowing from financing. Show the selected estimate. |
 | Individual item rows on the loan review and multiple notification bars | U04 and U11–U12. Use summary values and one message area. |
