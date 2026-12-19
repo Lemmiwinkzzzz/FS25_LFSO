@@ -159,15 +159,18 @@ For $100,000 of eligible equipment, a score of 678 gives a 6% rate and $85,000 i
 
 **Approved** — D01. Process scheduled payments at month-end on the selected payment dates. Insufficient funds can lead to missed payments, overdue debt and default. Allow catch-up, extra payments and full payoff. Limit repossession to K01. Keep an unpaid balance after recovery at zero interest.
 
+**Approved — D04.** A loan enters default at the end of the third month after the first missed payment if the overdue amount remains unpaid. Apply the same deadline to monthly, quarterly and annual payments. Allow the player to pay the overdue amount in full before default. Full payment of the overdue amount clears the deadline. Under CR08, count missed payments only on scheduled due dates. Apply the default penalty once.
+
+**Example.** If the farm misses a payment at the end of January, the default deadline is the end of April. Check the deadline even if the next scheduled payment is due next January.
+
 **Working rules for balance tests**
 
-Calculate interest on the unpaid principal. Keep unbilled interest until the next due date or payoff. Use no separate late fee in the working model.
+Calculate interest on the unpaid principal. Keep unbilled interest until the next due date or payoff. Use no separate late fee in the working model. Show overdue debt separately from the next scheduled amount.
 
 | ID | Event | Working result |
 | --- | --- | --- |
 | D02 | Payment due | Process due agreements in order. Collect the full amount if cash covers it. Otherwise retain the cash and record a miss. Count due dates, including quarterly and annual dates. |
 | D03 | Payment received | Apply interest first, then overdue principal, then extra principal. Avoid interest on overdue interest. Reduce the remaining term after an extra payment. Include accrued interest in a full payoff. |
-| D04 | Past due | Show overdue debt separately from the next scheduled amount. A full catch-up clears the consecutive miss count. The working threshold is three consecutive missed due dates. |
 | D05 | Default | Stop scheduled collection and freeze interest. Recover pledged items in order until the debt is covered. Pause if removal is unsafe. Check occupants, attachments and loads. Never substitute unpledged assets. |
 | D06 | Settlement | Apply confirmed proceeds once. Return surplus cash and release remaining pledges. Retain any shortfall as interest-free debt. Allow manual payment. Block new borrowing while default debt remains. |
 
@@ -388,6 +391,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Month-end | Join or save across a month boundary. Apply each payment, score change and eligibility change once. | Measure peak server time and client frame time as farm and loan counts increase. |
 | Payment frequency (L07) | Check new loans and refinancing on the host, a remote client and a dedicated server. Reject annual payments for a 12-month term at quote and acceptance. Accept two annual payments for an eligible 24-month term. Verify the saved interval after reconnecting. | Check the interval against the selected term without generating a full payment schedule. Measure selector response time and network traffic. |
 | Refinancing settings (U16–U18) | Compare the same quote on host and client. Change the balance on another client. Check that the review rejects stale figures. | Check equal and different payment frequencies, both signs and zero. Measure frame time and network traffic during selector changes and while idle. |
+| Default deadline (D04) | Verify the same deadline on a dedicated server and all clients for each payment frequency. Test a year change, save, reload, late join and full payment before default. Check that the server applies the default penalty once. | Check the deadline during the existing month-end loan calculation. Measure month-end time and network traffic with multiple overdue loans. Check that deadline tests require no extra inventory scans. |
 | Refinance and recovery | Race acceptance, payoff and recovery. Recheck cash, authorization, eligibility and pledges. Verify rollback, surplus and shortfall. | Check transaction time, message count and repeated attempts. Do not poll for new offers. |
 | Refinancing confirmation (U20, U21) | Open and cancel without a transaction. Check repeated input, loss of permission and changes to the loan by a second manager. Verify both counts on the host and client for the same selection. Apply R10 once for a valid acceptance. | Check the order of the two counts, input focus, held buttons, repeated opening, frame time and idle traffic. Keep the selected terms when the dialog closes. |
 | Annual payment history (U25) | Verify current-year events per farm after joining, saving, reloading and changing years. Check for a single Carryover row on all clients, including first use. Verify that no simulated payments enter the event list. Reconcile simultaneous payments and limits with the month-end total. Confirm that the net change excludes the carryover and resets at the start of each year. | Measure the largest farm's event data size, network traffic, year change and list navigation. Test access to every event with all input methods. |
@@ -419,7 +423,7 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 | O01 | L06 is settled. Verify type-specific term selection, three-digit requests and R06 boundaries in the game. Confirm save and reload, agreement identity, final settlement and performance on a dedicated server. |
 | O02 | Verify initial scores against actual debt and assets under S04. Test CR08 and CR09 in the game. |
 | O03 | Verify cash and loan menu choices, asset initialization order, currency precision, equipment identity, ownership and every sale or trade route in FS25. |
-| O04 | Confirm the excess collateral trigger, final payment and recovery parameters, and any default handling for unavailable assets. Preserve the approved equipment-only boundary. |
+| O04 | Confirm when to retry collection of overdue payments, the excess collateral trigger, final payment and recovery parameters, and any default handling for unavailable assets. Preserve the approved equipment-only boundary. |
 | O05 | Verify U16–U25 and directional focus in the game. |
 | O06 | Define the combined maintenance and used market module. Paid inspections were identified as a gameplay concern. No paid inspection requirement is approved. |
 | O07 | Earlier scope included leases, renewals, repair and paint finance, trade-ins, down payments, cash back, positive balance interest and land price adjustments. These need explicit scope and design decisions before development. |
@@ -434,6 +438,7 @@ The initial record groups earlier proposals, alternatives and changes by subject
 | Separate downloads, then selectable modules with at least one enabled | P01–P03. One download. All included modules run together. |
 | Independent used market and maintenance modules | P03. One combined module. |
 | Standard financial processing alongside LFSO | P04 and S01–S05. Replace the standard system. Preserve the new-game starting choice. |
+| Default after three consecutive missed due dates | D04 (option B). Apply the same three-month deadline to every payment frequency. |
 | Annual payments for every term | L07 (option C). Require at least two scheduled payments for new loans and refinancing. |
 | One term list for all purposes | L03 and L06. Use the approved schedule for each loan type (option B). Retain the original type on refinancing. |
 | Percentage for the debt-to-asset ratio and one deduction for recent agreements | U25. Show a decimal ratio and a table of cumulative points lost by agreement count. |
