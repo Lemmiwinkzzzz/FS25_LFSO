@@ -64,8 +64,7 @@ This is the master record for LFSO. Read it before planning, changing or testing
 | S03 | New farm without a starting loan | Create no debt. Give no credit mix points for a loan that does not exist. |
 | S04 | Initial credit | Wait for the starting farm, cash, property, equipment and debt to finish loading. Calculate the initial score once using all five factors in CR03. Use the actual starting debt and total farm assets for the debt-to-asset ratio. Count a starting loan in the cash credit category. Its successful payments build credit. |
 | S05 | Reload or reconnect | Restore the saved state. Do not repeat initialization, grant cash again or recreate an agreement. |
-
-**Provisional** — The working starting loan uses 5 years, 6% annual interest and monthly payments, without pledged equipment. These are starting terms only. See R07 for refinancing.
+| S06 | Starting loan terms (option C) | Count the starting principal, the cash credit type and one recent agreement in S04. Use the initial rating to select the fixed annual rate from CR09. Calculate monthly payments over 5 years (60 months). The first payment is due the next month. No collateral is required at the start. Later credit changes do not change this rate. Apply R07 if the player refinances. |
 
 ## Loan terms
 
@@ -124,7 +123,7 @@ Multiply each factor on a 0–100 scale by its weight. Add the results. Multiply
 
 ### Lending rules
 
-**Approved — CR09.** Use the same rating for the annual interest rate and the collateral limit on new loans and refinancing. Apply the limit to the combined resale value of eligible selected equipment under K03. Each increase in rating adds five percentage points to the limit. Keep the agreed rate on existing loans under L02. See First use for the separate starting loan terms.
+**Approved — CR09.** Use the same rating for the annual interest rate and the collateral limit on new loans and refinancing. Apply the limit to the combined resale value of eligible selected equipment under K03. Each increase in rating adds five percentage points to the limit. Keep the agreed rate on existing loans under L02. Use the same rates for starting loans under S06. The collateral limit applies to a starting loan only when the player refinances.
 
 | Score | Rating | Annual interest rate | Collateral limit |
 | --- | --- | --- | --- |
@@ -380,7 +379,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 
 | Area | Multiplayer check | Performance and regression check |
 | --- | --- | --- |
-| Initialization and saves | Start a new farm, load an existing farm, join late, reload and reconnect. Check that each client sees the same initial score for the same farm. No duplicate funds, resets or loan charges. | Verify one initial calculation per farm after assets load. Measure load and save duration, memory and record count. Test invalid data and interrupted saves. |
+| Initialization and saves | Start a new farm, load an existing farm, join late, reload and reconnect. Check that the server and all clients show the same initial score, rate, payment and first due date for each farm. Verify that a reload preserves the fixed rate. Check for duplicate funds, agreements and charges. | Verify one initial score calculation per farm after assets and debt load. Use that score to set the rate without a second asset scan. Measure load and save duration, memory and record count. Test invalid data and interrupted saves. |
 | Lending rules (CR08, CR09, K03) | Compare client previews and server quotes at scores 300, 579, 580, 669, 670, 739, 740, 799, 800 and 850. Recheck both terms at acceptance. Verify that a rating change leaves existing loans intact. | Check the limit and the first amount above it for each rating. Verify that reading the rating uses the existing farm score and causes no extra inventory scans or network requests. |
 | Shared collateral screen (U10) | Test entry from both loan types. Confirm that canceling a selection leaves the current pledge intact. Check changes to ownership by another manager. | Compare control order and layout in both flows. Check repeated opening, asset scans and network traffic on large farms. |
 | Loans and collateral | Race offers on the same item. Change its price or owner. Reject stale and unauthorized requests. Check separate farms. | Measure quote time, asset scans and transferred bytes as the inventory grows. |
@@ -438,6 +437,7 @@ The initial record groups earlier proposals, alternatives and changes by subject
 | Static point rules in the Payment history panel | U25. Show the current year's events and a single opening carryover. |
 | Factor score out of 100 in Credit details | U25. Show the points each factor contributes to the overall score. |
 | Flat collateral limit and earlier lending examples | CR09. Apply the approved rates and limits by rating to new loans and refinancing. The limit rises from 75% to 95% in five percentage point steps. |
+| Flat 6% rate for starting loans | S04, S06 and CR09. Use the initial farm rating to set the fixed rate. |
 | A fixed starting score, a required Poor rating or immediate credit changes | S04 and CR01–CR03. Calculate the score from the initialized farm, then update it at month-end. |
 | Fixed collateral percentage or general property seizure | K01–K04. Use credit-based limits and eligible equipment only. |
 | Purpose and budget fields on cash loans, side-by-side offers and term buttons | U09. Separate borrowing from financing. Show the selected estimate. |
