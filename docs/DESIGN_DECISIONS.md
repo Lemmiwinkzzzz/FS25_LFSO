@@ -89,7 +89,9 @@ This is the master record for LFSO. Read it before planning, changing or testing
 
 **Technical proposal** — Keep one agreement for its full term. Accept up to three decimal digits in the month field of a quote request. Use one term table for the menu and server. Validate the type and duration on the server at quotation and acceptance. A three-digit field can represent 999. The longest permitted term is 240 months, for land only. Keep the payment interval and message size limits unchanged.
 
-**Provisional** — The working payment frequencies are monthly, quarterly and annual. The frequency belongs to the agreement and can change at refinancing. The first payment falls one payment interval after acceptance. Use equal scheduled payments and adjust the final payment to clear the balance.
+**Approved — L07.** For new loans and refinancing, offer monthly and quarterly payments for all terms in L06. Offer annual payments only for terms of 2 years or more. Each agreement must have at least two scheduled payments when the player accepts it. This rule does not restrict early repayment under L04. For refinancing, use the new term allowed by R06. Starting loans keep monthly payments under S06 until refinancing.
+
+**Provisional** — The first payment falls one payment interval after acceptance. Use equal scheduled payments and adjust the final payment to clear the balance.
 
 ## Credit
 
@@ -384,6 +386,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Shared collateral screen (U10) | Test entry from both loan types. Confirm that canceling a selection leaves the current pledge intact. Check changes to ownership by another manager. | Compare control order and layout in both flows. Check repeated opening, asset scans and network traffic on large farms. |
 | Loans and collateral | Race offers on the same item. Change its price or owner. Reject stale and unauthorized requests. Check separate farms. | Measure quote time, asset scans and transferred bytes as the inventory grows. |
 | Month-end | Join or save across a month boundary. Apply each payment, score change and eligibility change once. | Measure peak server time and client frame time as farm and loan counts increase. |
+| Payment frequency (L07) | Check new loans and refinancing on the host, a remote client and a dedicated server. Reject annual payments for a 12-month term at quote and acceptance. Accept two annual payments for an eligible 24-month term. Verify the saved interval after reconnecting. | Check the interval against the selected term without generating a full payment schedule. Measure selector response time and network traffic. |
 | Refinancing settings (U16–U18) | Compare the same quote on host and client. Change the balance on another client. Check that the review rejects stale figures. | Check equal and different payment frequencies, both signs and zero. Measure frame time and network traffic during selector changes and while idle. |
 | Refinance and recovery | Race acceptance, payoff and recovery. Recheck cash, authorization, eligibility and pledges. Verify rollback, surplus and shortfall. | Check transaction time, message count and repeated attempts. Do not poll for new offers. |
 | Refinancing confirmation (U20, U21) | Open and cancel without a transaction. Check repeated input, loss of permission and changes to the loan by a second manager. Verify both counts on the host and client for the same selection. Apply R10 once for a valid acceptance. | Check the order of the two counts, input focus, held buttons, repeated opening, frame time and idle traffic. Keep the selected terms when the dialog closes. |
@@ -431,6 +434,7 @@ The initial record groups earlier proposals, alternatives and changes by subject
 | Separate downloads, then selectable modules with at least one enabled | P01–P03. One download. All included modules run together. |
 | Independent used market and maintenance modules | P03. One combined module. |
 | Standard financial processing alongside LFSO | P04 and S01–S05. Replace the standard system. Preserve the new-game starting choice. |
+| Annual payments for every term | L07 (option C). Require at least two scheduled payments for new loans and refinancing. |
 | One term list for all purposes | L03 and L06. Use the approved schedule for each loan type (option B). Retain the original type on refinancing. |
 | Percentage for the debt-to-asset ratio and one deduction for recent agreements | U25. Show a decimal ratio and a table of cumulative points lost by agreement count. |
 | Separate starting contribution and points gained since the game began | CR04 and U25. Display one earned credit history from 0 to 10 years. |
