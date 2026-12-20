@@ -177,7 +177,13 @@ When a payment clears an installment, use the original due date of the next olde
 
 Allow the player to set a manual sale order during loan creation on U10, including before the first loan review. Use the same control for refinancing. Allow an authorized player to change the order from Loan details (U22) until default. Changing the order alone must preserve the collateral and loan terms.
 
-At default, the server uses the last accepted order without waiting for a player. In manual order, sell items in the sequence the player saved. In either mode, stop when the debt is paid or no collateral remains. Return surplus proceeds to the farm. Release the remaining collateral when the debt is paid. Apply D01 to any shortfall.
+At default, the server records the last accepted sale mode and any manual order. Apply the order at the D09 deadline without waiting for a player. In manual order, sell items in the sequence the player saved. In either mode, stop when the debt is paid or no collateral remains. Return surplus proceeds to the farm. Release the remaining collateral when the debt is paid. Apply D01 to any shortfall.
+
+**Approved — D09. Escrow and repossession notice.** When a default triggers a collateral sale, place the affected collateral in escrow. Alert the farm to the pending repossession. Identify the loan, equipment and deadline. Give the farm the full following game month to prepare the equipment. Keep the default date and the credit penalty under D04. Do not sell the equipment at the time of the notice.
+
+At the end of the following game month, the server enforces repossession under D08. A driver, an active worker, an attachment or a load does not postpone the deadline or change the sale order. No player confirmation is required. Apply K01. Keep equipment outside the loan's collateral separate. Apply sale proceeds only once.
+
+**Example.** A January installment remains unpaid after the final collection attempt at the end of April. The loan enters default and the farm receives the notice at the end of April. The farm has May to prepare the equipment. Repossession takes place at the end of May.
 
 **Working rules for balance tests**
 
@@ -186,7 +192,7 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 | ID | Event | Working result |
 | --- | --- | --- |
 | D03 | Payment received | Apply interest first, then overdue principal, then extra principal. Avoid interest on overdue interest. Reduce the remaining term after an extra payment. Include accrued interest in a full payoff. |
-| D05 | Default | Stop scheduled collection and freeze interest. Apply D08. Pause if removal is unsafe. Check occupants, attachments and loads. Never take equipment outside the loan’s collateral. |
+| D05 | Default | Stop scheduled collection and freeze interest. Apply D08 and D09. Never take equipment outside the loan’s collateral. |
 | D06 | Settlement | Allow manual payment of any shortfall. Block new borrowing while default debt remains. |
 
 ## Refinancing
@@ -420,6 +426,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Default deadline (D04) | Verify the same deadline on a dedicated server and all clients for each payment frequency. Verify that paying January in March moves the deadline from April to May when February remains unpaid. Test partial payment, a year change, save, reload, late join and full payment before default. Check that the server applies the default penalty once. | Check the deadline during the existing month-end loan calculation. Measure month-end time and network traffic with multiple overdue loans. Check that deadline tests require no extra inventory scans. |
 | Collateral list controls (U10) | Move one item from the last position to the first across a scroll boundary and back. Verify that the highlight follows the item, even with identical equipment names. Check the saved order on a second client. Check cancellation and concurrent edits. | Test repeated LB and RB presses, Q and E, and mouse dragging. Switch input modes and verify handle visibility, focus and column alignment. Measure frame time and traffic during reordering. Check that moving a row requires no new inventory scan. |
 | Collateral sale order (D08) | Test both modes at creation and refinancing. Save, reload and join late. Test concurrent edits, lost permissions, a payment during editing and default with all managers offline. Reject stale changes and changes after default. Verify the order, proceeds, surplus and release on every client. | Measure editing and settlement with a large selection. Verify that manual reordering requires no inventory scan per input. Test automatic selection when one item, multiple items or all items are required. Check for idle network traffic and duplicate sales. |
+| Escrow and forced repossession (D09) | Test the notice and the same deadline on the host, remote clients and a dedicated server. Test a year change, late join, reload and no farm manager online. Verify driver and passenger exit, worker shutdown, detachment and cargo handling. Check that unrelated equipment remains on the farm. Verify one default penalty, one removal and one credit per sale. | Measure server time and network traffic at notice and repossession. Test multiple farms at the same deadline. Verify that the server saves the deadline and checks it during month-end processing without continuous inventory scans. |
 | Refinance and recovery | Race acceptance, payoff and recovery. Recheck cash, authorization, eligibility and pledges. Verify rollback, surplus and shortfall. | Check transaction time, message count and repeated attempts. Do not poll for new offers. |
 | Refinancing confirmation (U20, U21) | Open and cancel without a transaction. Check repeated input, loss of permission and changes to the loan by a second manager. Verify both counts on the host and client for the same selection. Apply R10 once for a valid acceptance. | Check the order of the two counts, input focus, held buttons, repeated opening, frame time and idle traffic. Keep the selected terms when the dialog closes. |
 | Annual payment history (U25) | Verify current-year events per farm after joining, saving, reloading and changing years. Check for a single Carryover row on all clients, including first use. Verify that no simulated payments enter the event list. Reconcile simultaneous payments and limits with the month-end total. Confirm that the net change excludes the carryover and resets at the start of each year. | Measure the largest farm's event data size, network traffic, year change and list navigation. Test access to every event with all input methods. |
@@ -451,7 +458,7 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 | O01 | L06 is settled. Verify type-specific term selection, three-digit requests and R06 boundaries in the game. Confirm save and reload, agreement identity, final settlement and performance on a dedicated server. |
 | O02 | Verify initial scores against actual debt and assets under S04. Test CR08 and CR09 in the game. |
 | O03 | Verify cash and loan menu choices, asset initialization order, currency precision, equipment identity, ownership and every sale or trade route in FS25. |
-| O04 | Confirm final payment and recovery parameters and default handling for unavailable assets. Preserve the approved equipment-only boundary. |
+| O04 | Confirm final payment and recovery parameters, payments during escrow and treatment of cargo left at repossession. Verify forced removal under D09. Define how to handle missing equipment or a failed removal without duplicate proceeds. Preserve the approved equipment-only boundary. |
 | O05 | Verify U16–U25 and directional focus in the game. |
 | O06 | Define the combined maintenance and used market module. Paid inspections were identified as a gameplay concern. No paid inspection requirement is approved. |
 | O07 | Earlier scope included leases, renewals, repair and paint finance, trade-ins, down payments, cash back, positive balance interest and land price adjustments. These need explicit scope and design decisions before development. |
@@ -471,6 +478,7 @@ The initial record groups earlier proposals, alternatives and changes by subject
 | Require cash for all overdue and current installments together | D02 (option B). Collect each complete installment in order of due date, oldest first. |
 | Retry only on scheduled due dates | D07 (option B). Retry at each month-end through the default deadline. |
 | Keep the first deadline until all arrears clear or restart the period on payment | D04 (option B). Count three months from the original due date of the oldest unpaid installment. |
+| Immediate sale at default or delay while equipment is in use | D09. Issue a notice at default. Repossess at the end of the following game month regardless of use. |
 | Default after three consecutive missed due dates | D04 (option B). Apply the same three-month deadline to every payment frequency. |
 | Annual payments for every term | L07 (option C). Require at least two scheduled payments for new loans and refinancing. |
 | One term list for all purposes | L03 and L06. Use the approved schedule for each loan type (option B). Retain the original type on refinancing. |
