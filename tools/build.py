@@ -36,7 +36,13 @@ def package_files():
     frame = ET.parse(menu).getroot()
     if frame.tag != "GUI" or frame.find(".//*[@id='lfsoBody']") is None:
         raise ValueError("Check the LFSO menu frame.")
-    return [descriptor, icon, menu] + [ROOT / name for name in scripts]
+    scale = ROOT / "gui" / "creditScale.dds"
+    data = scale.read_bytes()
+    if (len(data) != 128 + 256 * 128 * 4 or data[:4] != b"DDS "
+            or struct.unpack_from("<II", data, 12) != (128, 256)):
+        raise ValueError("Check the LFSO credit scale.")
+
+    return [descriptor, icon, menu, scale] + [ROOT / name for name in scripts]
 
 
 def build(files):

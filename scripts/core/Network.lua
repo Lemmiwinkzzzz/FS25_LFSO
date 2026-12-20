@@ -80,7 +80,7 @@ function LFSOCommands.decode(s)
             if #i > 6 or #args.indices >= 128 then return end
             args.indices[#args.indices+1] = tonumber(i)
         end
-    elseif (op ~= "view" and op ~= "edit" and op ~= "accept" and op ~= "close") or fields ~= "" then
+    elseif (op ~= "view" and op ~= "report" and op ~= "edit" and op ~= "accept" and op ~= "close") or fields ~= "" then
         return
     end
     return tonumber(token),op,args

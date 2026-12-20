@@ -8,7 +8,18 @@ local function remove(list,entry)
     end
 end
 
-TabbedMenuFrameElement = {onFrameOpen=noop,onFrameClose=noop}
+TabbedMenuFrameElement = {onFrameOpen=noop,onFrameClose=noop,setMenuButtonInfoDirty=noop,
+    setMenuButtonInfo=function(frame,buttons) frame.buttons=buttons end}
+Overlay={new=function(file)
+    assert(file=="gui/creditScale.dds")
+    return {setPosition=noop,setDimension=noop,render=noop,delete=function() fixture.deleted=true end}
+end}
+Input={KEY_backspace=8,KEY_tab=9,MOUSE_BUTTON_LEFT=1}
+GS_INPUT_HELP_MODE_GAMEPAD=2
+g_inputBinding.getInputHelpMode=function() return fixture.gamepad and 2 or 1 end
+for _,key in ipairs({"CANCEL","ACTIVATE","ACCEPT","BACK","AXIS_LEFT_RIGHT","AXIS_UP_DOWN","PAGE_NEXT","PAGE_PREV"}) do
+    InputAction["MENU_"..key]="MENU_"..key
+end
 function TabbedMenuFrameElement.new(_,mt)
     return setmetatable({elements={},setTitle=function(f,s) f.title=s end,
         delete=function(f) f.deleted=true end},mt)
@@ -72,8 +83,10 @@ function pager:updatePageMapping()
     assert(#self.elements==#self.pages)
     for i,page in ipairs(self.pages) do assert(page.element==self.elements[i]) end
 end
-local menu={pagingElement=pager,pageFrames={},pageTypeControllers={},pageTabs={}}
+local menu={inputEvent=no,pagingElement=pager,pageFrames={},pageTypeControllers={},pageTabs={}}
 g_inGameMenu=menu
+local function nativeAction(gui,action,value) return menu:inputEvent(action,value,false) end
+g_gui.onMenuInput=nativeAction
 for _,name in ipairs({"map","calendar","general"}) do
     local tab={name=name}
     pager:addElement(tab)
@@ -106,59 +119,200 @@ function fixture:verify()
     LFSOMenu.install()
     assert(self.loads==1 and #menu.pageFrames==4)
     self.open=true
+    menu.currentPage=p
     p:onFrameOpen()
     local P=LFSOPanel
-    assert(P.frame==p and P.visible and P.data and p.lfsoRow2.lfsoValue)
-    local seq=LFSORuntime.core.sequence
-    for i=1,120 do
+    assert(P.frame==p and P.visible and P.data and p.page=="home")
+    local function draw()
         p.lfsoBody:draw()
-        p.lfsoRow1:draw()
-        p.lfsoApply:draw()
+        for _,r in ipairs(p.ui.draws) do
+            assert(r.x>=0 and r.y>=0 and r.x+r.w<=1381 and r.y+(r.h or r.size)<=760,"draw bounds")
+        end
+        for _,f in ipairs(p.ui.fields) do
+            assert(p.ui:at(f.x+f.w/2,f.y+f.h/2)==f,"hit targets overlap")
+        end
     end
+    local function input(key,value)
+        assert(menu:inputEvent(InputAction["MENU_"..key],value or 1,false),key)
+        draw()
+    end
+    local function click(id)
+        local f=assert(p.ui.byId[id],id)
+        local x,y=(f.x+f.w/2)/1380,1-(f.y+f.h/2)/760
+        p:mouseEvent(x,y,true,false,1,false)
+        p:mouseEvent(x,y,false,true,1,false)
+        draw()
+    end
+    local seq=LFSORuntime.core.sequence
+    for i=1,120 do draw() end
     assert(LFSORuntime.core.sequence==seq,"Drawing made extra requests")
     P:action(InputAction.LFSO_OPEN)
     assert(P.visible)
-    p.lfsoRow2:click()
-    p.lfsoApply:click()
-    assert(P.screen=="detail" and p.lfsoApply.lfsoCaption=="Review payoff")
-    p.lfsoApply:click()
-    assert(P.screen=="confirm")
-    p.lfsoBack:click()
-    p.lfsoBack:click()
-    p.lfsoApply:click()
-    assert(P.screen=="new")
-    p.lfsoRow2:click()
-    p.lfsoMore:click()
+    click("loansLink")
+    click("loan1")
+    assert(p.page=="detail")
+    input("ACTIVATE")
+    assert(p.page=="payment" and p.focus=="pay")
+    local staleReview=p.buttons[1].callback
+    input("CANCEL")
+    staleReview()
+    assert(p.page=="confirm" and P.pay==100000)
+    input("BACK")
+    assert(p.page=="payment")
+    input("ACTIVATE")
+    assert(P.pay==P.loan.amount)
+    input("CANCEL")
+    input("BACK")
+    input("ACTIVATE")
+    assert(P.pay==100000)
+    input("BACK")
+    input("BACK")
+    input("BACK")
+    assert(p.page=="home")
+    click("creditLink")
+    assert(p.page=="credit" and P.data.credit.snapshot.history==50)
+    seq=LFSORuntime.core.sequence
+    for i=1,5 do
+        click("factor"..i)
+        assert(p.factor==i and LFSORuntime.core.sequence==seq)
+    end
+    input("BACK")
+    input("CANCEL")
+    assert(p.page=="new" and not p.primary)
+    input("ACCEPT")
+    assert(not p.pad)
+    for n in ("10000"):gmatch(".") do assert(p:keyEvent(string.byte(n),0,0,true,false)) end
+    assert(P.amount==1000000 and not p.pad)
+    input("AXIS_UP_DOWN",-1)
+    assert(p.focus=="term")
+    input("AXIS_LEFT_RIGHT",1)
     assert(P.term==3)
-    p.lfsoLess:click()
+    input("AXIS_LEFT_RIGHT",-1)
     assert(P.term==2)
-    p.lfsoRow7:click()
-    p.lfsoApply:click()
+    input("AXIS_UP_DOWN",1)
+    assert(p.focus=="amount")
+    fixture.gamepad=true
+    local function stick(action,value,analog)
+        assert(g_gui:onMenuInput(InputAction["MENU_AXIS_"..action],value,0,analog))
+        draw()
+    end
+    stick("UP_DOWN",-1,true)
+    assert(p.focus=="term")
+    stick("LEFT_RIGHT",1,true)
+    assert(P.term==2)
+    stick("LEFT_RIGHT",1,false)
+    assert(P.term==3)
+    stick("LEFT_RIGHT",-1,false)
+    stick("UP_DOWN",1,true)
+    assert(p.focus=="amount")
+    input("ACCEPT")
+    assert(p.pad and p.pad.maximum==0 and p.pad:valid())
+    input("AXIS_LEFT_RIGHT",1)
+    input("ACCEPT")
+    assert(p.pad.value==200 and P.amount==1000000)
+    input("ACTIVATE")
+    assert(not p.pad:valid())
+    input("CANCEL")
+    assert(p.pad)
+    input("BACK")
+    assert(not p.pad and P.amount==1000000)
+    input("ACTIVATE")
+    assert(p.page=="collateral")
+    input("ACCEPT")
     assert(#P.selected==1)
-    p.lfsoRow6:click()
-    p.lfsoApply:click()
-    assert(P.screen=="offer" and P.offer.amount==1000000)
+    input("CANCEL")
+    assert(p.page=="new" and p.primary)
+    assert(LFSORuntime.core.sequence==seq,"Draft edits made requests")
+    input("CANCEL")
+    assert(p.page=="offer" and P.offer.amount==1000000)
     P:rebind()
-    assert(P.frame==p and P.offer and p.lfsoApply.lfsoCaption=="Accept loan")
-    p.lfsoBack:click()
-    assert(P.screen=="new" and #P.selected==1 and P.amount==1000000)
-    p.lfsoBack:click()
-    assert(P.screen=="home" and #P.data.loans==1)
-    for i=1,17 do P.rows[#P.rows+1]={a="Test",b=tostring(i)} end
-    p:refresh()
-    p.lfsoNext:click()
-    assert(P.index==9 and p.lfsoRow1.lfsoValue=="6")
-    p.lfsoNext:click()
-    assert(P.index==17 and not p.lfsoRow5.visible)
-    p.lfsoPrev:click()
-    assert(P.index==9)
+    assert(P.frame==p and P.offer and p.primaryText=="Accept loan")
+    input("BACK")
+    assert(p.page=="new" and #P.selected==1 and P.amount==1000000)
+    input("BACK")
+    assert(p.page=="home" and #P.data.loans==1)
+    click("loansLink")
+    click("loan1")
+    input("ACTIVATE")
+    input("ACCEPT")
+    assert(p.pad and p.pad.payment)
+    for i=1,9 do p.pad:enter(9) end
+    input("CANCEL")
+    assert(p.pad and not p.pad:valid() and not p.ui.byId.acceptPad)
+    local balance=P.data.cash
+    P:receive({refresh=true})
+    assert(p.page=="home" and not p.pad and P.data.cash==balance and #P.data.loans==1)
+    -- Exercise scroll and order changes on a client view with more rows than fit.
+    local d=P.data
+    local model=d.loans[1]
+    for i=2,8 do
+        local loan=LFSOCore.unpack(LFSOCore.pack(model))
+        loan.id=i
+        d.loans[i]=loan
+        d.items[i]={key="tool"..i,name="Tool "..i,value=10000000+i,lock=0}
+    end
+    P:receive(d)
+    click("loansLink")
+    assert(p.ui.byId.loan5 and not p.ui.byId.loan6)
+    p:mouseEvent(1341/1380,1-618/760,true,false,1,false)
+    assert(p.focus=="loan8" and p.offset==4)
+    p:mouseEvent(1341/1380,1-246/760,true,false,1,false)
+    assert(p.focus=="loan1" and p.offset==1)
+    for i=1,6 do input("AXIS_UP_DOWN",-1) end
+    assert(p.focus=="loan7" and p.offset==3 and not p.ui.byId.loan2)
+    input("ACCEPT")
+    assert(P.loan.id==7)
+    input("BACK")
+    input("CANCEL")
+    input("ACTIVATE")
+    for i=1,7 do input("AXIS_UP_DOWN",-1) end
+    input("ACCEPT")
+    assert(P.selected[1]==8 and p.focus=="asset8")
+    for i=1,7 do input("PAGE_PREV") end
+    assert(P.order[1]==8 and p.focus=="asset1" and P.selected[1]==8)
+    input("ACCEPT")
+    assert(P.order[1]==8 and #P.selected==0)
+    input("BACK")
+    assert(P.order[1]==1 and p.page=="new")
+    input("BACK")
+    model.remaining=60
+    click("loansLink")
+    click("loan1")
+    input("CANCEL")
+    assert(p.page=="new" and P.loan and #P.selected==0)
+    input("ACTIVATE")
+    input("ACCEPT")
+    input("AXIS_UP_DOWN",-1)
+    input("ACCEPT")
+    input("CANCEL")
+    assert(p.primary and p.page=="new")
+    local quote={replace=1,items={"tractor","tool2"},step=3,term=24,fee=200000,amount=model.amount,
+        payment=400000,netCost=-50000,totalInterest=50000,rate=5,due=3,resale=20000001,cap=16000000,kind="cash"}
+    p.underlay=p.ui.draws
+    P:receive({farm=1,offer=quote,token=d.token})
+    draw()
+    assert(p.page=="offer" and p.focus=="back" and p.primaryText=="Accept refinancing")
+    P:receive({farm=1,edit=true,token=d.token})
+    assert(p.page=="new" and #P.selected==2)
+    model.items,model.state,model.deadline={"tractor"},"settling",d.month+1
+    P:receive(d)
+    assert(p.messages[1][1]=="Loan in default" and p.messages[1][3])
+    input("CANCEL")
+    assert(p.page=="recovery" and p.messages[1][1]=="Risk of cargo loss")
+    input("CANCEL")
+    assert(p.page=="confirm" and p.focus=="back")
+    input("ACCEPT")
+    assert(p.page=="recovery" and P.data.cash==balance)
+    P:receive({refresh=true})
+    assert(p.page=="home" and #P.data.loans==1 and #P.data.items==1)
+    fixture.gamepad=false
     p:onFrameClose()
-    assert(not P.visible and not P.data and not p.lfsoRow1.lfsoCaption)
+    assert(not P.visible and not P.data and not p.ui and menu.inputEvent==no)
     assert(not LFSORuntime.core.sessions[LFSOFarm])
     local permission=g_currentMission.getHasPlayerPermission
     g_currentMission.getHasPlayerPermission=no
     p:onFrameOpen()
-    assert(p.note=="Farm manager permission required" and not p.lfsoApply.visible and not P.data)
+    assert(P.note=="Farm manager permission required" and not p.primary and not P.data)
     p:onFrameClose()
     g_currentMission.getHasPlayerPermission=permission
     -- A late server reply must not repopulate a closed tab.
@@ -167,16 +321,21 @@ function fixture:verify()
     local conn = {sendEvent=function(_,e) requests[#requests+1]=e.payload end}
     g_client,g_server = {getServerConnection=function() return conn end},nil
     p:onFrameOpen()
-    assert(P.waiting and not p.lfsoApply.visible and requests[1]=="0|view|")
+    assert(P.waiting and not p.primary and requests[1]=="0|view|")
     p:onFrameClose()
     assert(requests[2]=="0|close|")
     P:receive({farm=1,token=42,items={},loans={},score=620,cash=0,month=1})
-    assert(P.data==nil and p.totals==nil)
+    assert(P.data==nil and p.ui==nil)
     p:onFrameOpen()
     P:receive({farm=1,token=43,items={},loans={},score=620,cash=0,month=1})
-    assert(P.data.score==620 and p.totals.count==0)
+    assert(P.data.score==620 and P.data.overview.count==0)
+    click("loansLink")
+    assert(not p.ui.byId.loan1 and p.page=="loans")
+    input("CANCEL")
+    input("ACTIVATE")
+    assert(p.page=="collateral" and not p.ui.byId.asset1)
     P:receive({refresh=true})
-    assert(P.waiting and not p.lfsoApply.visible and not p.totals)
+    assert(P.waiting and not p.primary and not P.data)
     p:onFrameClose()
     g_server,g_client=server,client
     self.open=false
@@ -185,6 +344,7 @@ function fixture:closed()
     assert(#menu.pageFrames==3 and menu.pageFrames[1].name=="map")
     assert(not menu.lfsoFarmSystems and not pager.idPageHash.lfsoFarmSystems)
     assert(not g_gui.frames.lfsoFarmSystems and not LFSOMenu.instance)
+    assert(fixture.deleted and g_gui.onMenuInput==nativeAction)
     assert(fixture.loads==1,"Dedicated server registered a page")
     print("PASS: first tab, controls, navigation, access, idle requests, cleanup and headless startup")
 end

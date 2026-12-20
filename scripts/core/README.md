@@ -10,7 +10,9 @@ The server resolves each request to the sender's farm. Only a farm manager can r
 
 ## Game menu
 
-The client loads the LFSO frame on mission start. It registers the frame in position one and keeps the tab list and the page list in the same order. The other pages retain their relative order. A dedicated server loads no menu. The frame and field shortcut share the finance panel. The frame uses native buttons and displays up to eight rows. Drawing never requests farm data. Leaving the frame clears the view.
+The client loads the LFSO frame on mission start. It registers the frame in position one and keeps the tab list and the page list in the same order. The other pages retain their relative order. A dedicated server loads no menu. The frame and field shortcut share the finance panel. The frame uses native footer actions. The loan list shows five rows. The equipment list shows six. The frame builds draw commands and mouse targets on input or data changes. Drawing never requests farm data. Leaving the frame clears the view and restores the menu input handler.
+
+The GUI input callback passes the analog flag to the active page. Verify the flag with each controller. If the game omits it, the page uses the same contextual axes for focus and field changes. Check the game menu before and after each test. The field shortcut keeps the compact keyboard panel.
 
 ## Client
 

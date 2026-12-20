@@ -1,205 +1,213 @@
--- Native game menu page. Finance and the field shortcut share one client view.
-LFSOMenu = {}
-local M, panel = LFSOMenu, LFSOPanel
-local directory = g_currentModDirectory
-local pageName = "lfsoFarmSystems"
-local pageSize = 8
+-- The frame owns menu input only while the finance page is active.
+LFSOMenu={}
+local M,P,V=LFSOMenu,LFSOPanel,LFSOViews
+local directory,pageName=g_currentModDirectory,"lfsoFarmSystems"
 local frameMT
-local adjustments = {message=true,item=true,move=true,term=true,step=true,inc=true,amount=true,partial=true}
-local actions = {
-    new="Set loan terms",detail="View agreement",quote="Review offer",
-    accept="Accept loan",partial="Review payment",catchup="Review payment",
-    payoff="Review payoff",confirm="Confirm payment",item="Select collateral",
-    recovery="View repossession",refinance="Refinance loan",order="Change order",saveorder="Save order"
-}
-local sections = {home="Overview",new="Loan application",offer="Review offer",
-                  detail="Agreement",confirm="Review payment",order="Sale order",recovery="Repossession"}
-
 function M:getMainElementSize() return self.lfsoContent.size end
 function M:getMainElementPosition() return self.lfsoContent.absPosition end
 
-function M:onFrameOpen()
-    M:superClass().onFrameOpen(self)
-    if panel.visible then panel:toggle(false) end
-    panel:toggle(true,self)
+local function gamepad()
+    return GS_INPUT_HELP_MODE_GAMEPAD~=nil and g_inputBinding.getInputHelpMode
+        and g_inputBinding:getInputHelpMode()==GS_INPUT_HELP_MODE_GAMEPAD
 end
-
-function M:onFrameClose()
-    if panel.frame == self then panel:toggle(false) end
-    M:superClass().onFrameClose(self)
+local function active(self)
+    return P.visible and P.frame==self and self.ui and P.data and not P.waiting
+        and P.data.farm==g_currentMission:getFarmId()
 end
-
-local function bind(button,caption,value,enabled,selected)
-    button.lfsoCaption,button.lfsoValue = caption,value
-    button.lfsoEnabled,button.lfsoSelected = enabled,selected
-    button:setVisible(caption ~= nil)
-    button:setDisabled(not enabled)
-end
-
--- Rebuild labels only on input and server responses. Never query game assets while drawing.
 function M:refresh()
-    local active = panel.frame == self and panel.visible
-    local waiting = active and panel.waiting
-    local ready = active and not waiting and panel.data ~= nil
-    local count = ready and #panel.rows or 0
-    local index = ready and panel.index or 1
-    local offset = math.floor((index-1)/pageSize)*pageSize
-    self.offset = offset
-    self.section = ready and sections[panel.screen] or "Farm finance"
-    self.caption = waiting and "Waiting for server" or (active and panel.heading or "Finance unavailable")
-    self.note = not waiting and active and panel.note or ""
-    if not active then self.note = "Select the tab again to request access." end
-    self.range = count > pageSize and string.format("%d - %d   /   %d",offset+1,math.min(offset+pageSize,count),count) or ""
-    for i=1,pageSize do
-        local row = i+offset <= count and panel.rows[i+offset] or nil
-        bind(self["lfsoRow"..i],row and row.a,row and row.b,row ~= nil,index == i+offset)
+    if P.frame~=self then
+        self.ui,self.pad,self.lastData,self.typed,self.drag=nil,nil,nil,nil,nil
+        self.primary,self.secondary,self.messages,self.underlay=nil,nil,nil,nil
+        self.priorChecked,self.priorOrder,self.pressed,self.ctrl=nil,nil,nil,nil
+        self.lastScreen,self.page,self.focus,self.buttonState=nil,nil,nil,nil
+        return
     end
-    local row = ready and panel.rows[index] or nil
-    local op = row and row.op
-    self.selection = row and row.a or ""
-    self.value = row and row.b or ""
-    self.sideTitle,self.hint = "SELECTION",""
-    self.totals = nil
-    if ready and panel.screen == "home" then
-        local summary = panel.data.overview
-        if count <= 5 then self.totals = summary end
-        if op == "new" then
-            self.sideTitle = "AVAILABLE EQUIPMENT"
-            self.selection = summary.available
-            self.value = summary.count == 1 and "1 eligible item" or summary.count.." eligible items"
-            self.hint = "Collateral limit    "..LFSOFinance.rating(panel.data.score).limit.."% of resale value"
-        elseif op == "detail" then
-            local loan = row.ref
-            self.sideTitle = "OUTSTANDING BALANCE"
-            self.selection = panel.money(loan.amount)
-            self.value = loan.state == "active" and "Instalment    "..panel.money(loan.payment) or "Interest frozen"
-            self.hint = "Overdue    "..panel.money(loan.state == "active" and loan.past or loan.amount)
-        end
-    elseif op == "accept" then
-        local q = panel.offer
-        self.sideTitle = "TOTAL REPAYMENT"
-        self.selection = panel.money(q.amount+q.totalInterest)
-        self.value = math.floor(q.term/q.step).." scheduled payments"
-        self.hint = "Principal    "..panel.money(q.amount)
+    self.gamepad=gamepad()
+    V.build(self)
+    local key=table.concat({self.page or "",self.primaryText or "",self.secondaryText or "",
+        self.primary and "on" or "off",self.pad and "pad" or "form",P.waiting and "busy" or ""},"|")
+    if key==self.buttonState then return end
+    self.buttonState=key
+    local buttons={}
+    local function add(input,text,cmd,disabled)
+        buttons[#buttons+1]={inputAction=input,text=text,disabled=disabled,showWhenPaused=true,
+            callback=cmd and function()
+                if self.buttonState==key then self:handle(cmd) end
+            end or nil}
     end
-    local adjust = adjustments[op]
-    local action = actions[op]
-    local less,more = "Decrease","Increase"
-    if op == "item" or op == "move" then
-        less,more = "Move up","Move down"
-        if op=="item" and panel.checked[row.ref] then action="Remove collateral" end
-    elseif op == "message" then
-        less,more = "Previous","Next"
-    elseif op == "accept" and panel.offer.replace then
-        action = "Accept refinancing"
-    elseif op == "quote" then action = row.a end
-    bind(self.lfsoPrev,count > pageSize and "Previous" or nil,nil,offset > 0)
-    bind(self.lfsoNext,count > pageSize and "Next" or nil,nil,offset+pageSize < count)
-    bind(self.lfsoLess,adjust and less or nil,nil,adjust)
-    bind(self.lfsoMore,adjust and more or nil,nil,adjust)
-    bind(self.lfsoApply,action,nil,action ~= nil,true)
-    bind(self.lfsoBack,ready and panel.screen ~= "home" and "Back" or nil,nil,ready)
-end
-
-local function available(self)
-    return panel.frame == self and panel.data and not panel.waiting
-end
-
-function M:selectRow(index)
-    if not available(self) or not panel.rows[index] then return end
-    panel.index = index
-    self:refresh()
-end
-
-for i=1,pageSize do
-    local slot = i
-    M["choose"..slot] = function(self) self:selectRow(self.offset+slot) end
-end
-
-function M:previousRows() self:selectRow(self.offset-pageSize+1) end
-function M:nextRows() self:selectRow(self.offset+pageSize+1) end
-
-local function navigate(self,key)
-    if not available(self) then return end
-    panel:navigate(key)
-    self:refresh()
-end
-function M:decrease() navigate(self,InputAction.LFSO_LEFT) end
-function M:increase() navigate(self,InputAction.LFSO_RIGHT) end
-function M:applyChoice()
-    if self.lfsoApply.lfsoEnabled then navigate(self,InputAction.LFSO_SELECT) end
-end
-function M:returnToList()
-    if panel.screen ~= "home" then navigate(self,InputAction.LFSO_BACK) end
-end
-
--- Use native control bounds for the layout, focus and pointer hit areas.
-local function label(x,y,h,width,s,right)
-    if not s or s == "" then return end
-    local w = getTextWidth(h,s)
-    setTextAlignment(right and RenderText.ALIGN_RIGHT or RenderText.ALIGN_LEFT)
-    renderText(x,y,w > width and h*width/w or h,s)
+    if not self.pad then
+        if self.primaryText then add(InputAction.MENU_CANCEL,self.primaryText,"primary",not self.primary) end
+        if self.secondaryText then add(InputAction.MENU_ACTIVATE,self.secondaryText,"secondary",not self.secondary) end
+        if active(self) and self.page~="home" then add(InputAction.MENU_BACK,"Back","back")
+        else add(InputAction.MENU_BACK,"Back") end
+    end
+    self:setMenuButtonInfo(buttons)
+    self:setMenuButtonInfoDirty()
 end
 
 function M:drawBody(body)
-    local x,y,w,h = body.absPosition[1],body.absPosition[2],body.absSize[1],body.absSize[2]
-    drawFilledRect(x,y+h*0.858,w,h*0.142,0.014,0.063,0.066,0.96)
-    drawFilledRect(x,y+h*0.858,w*0.005,h*0.142,1,0.59,0.09,1)
-    drawFilledRect(x+w*0.681,y+h*0.156,w*0.319,h*0.683,0.014,0.063,0.066,0.96)
-    setTextColor(1,0.74,0.34,1)
-    label(x+w*0.02,y+h*0.917,h*0.037,w*0.26,self.section)
-    label(x+w*0.702,y+h*0.759,h*0.024,w*0.27,self.sideTitle)
-    setTextColor(1,1,1,1)
-    label(x+w*0.979,y+h*0.917,h*0.035,w*0.67,self.caption,true)
-    label(x+w*0.702,y+h*0.690,h*0.036,w*0.27,self.selection)
-    label(x+w*0.702,y+h*0.615,h*0.032,w*0.27,self.value)
-    label(x+w*0.702,y+h*0.555,h*0.025,w*0.27,self.hint)
-    label(x+w*0.298,y+h*0.087,h*0.026,w*0.25,self.range)
-    if self.totals then
-        drawFilledRect(x,y+h*0.156,w*0.330,h*0.204,0.034,0.105,0.115,0.96)
-        drawFilledRect(x+w*0.338,y+h*0.156,w*0.330,h*0.204,0.034,0.105,0.115,0.96)
-        setTextColor(0.71,0.89,0.83,1)
-        label(x+w*0.018,y+h*0.294,h*0.023,w*0.29,"TOTAL DEBT")
-        label(x+w*0.356,y+h*0.294,h*0.023,w*0.29,"OVERDUE")
-        setTextColor(1,1,1,1)
-        label(x+w*0.018,y+h*0.207,h*0.045,w*0.29,self.totals.balance)
-        label(x+w*0.356,y+h*0.207,h*0.045,w*0.29,self.totals.overdue)
+    if self.ui and P.frame==self then
+        self.ui:draw(body,self.pad and "key"..self.pad.key or self.focus,self.scaleImage)
     end
-    setTextColor(1,0.82,0.52,1)
-    if panel.critical and self.note ~= "" then
-        drawFilledRect(x,y,w,h*0.051,0.19,0.035,0.032,1)
-        setTextColor(1,0.58,0.51,1)
-    end
-    label(x+w*0.01,y+h*0.012,h*0.026,w*0.98,self.note)
-    setTextColor(1,1,1,1)
-    setTextAlignment(RenderText.ALIGN_LEFT)
+end
+local function setFocus(m,id)
+    if m.focus~=id then m.typed=nil end
+    m.focus=id
+    local k=id and id:match("^factor(%d)$")
+    if k then m.factor=tonumber(k) end
+end
+function M:handle(cmd,dx,dy)
+    if not active(self) then return false end
+    self.gamepad=gamepad()
+    local f=self.ui.byId[self.focus]
+    local pad=self.pad
+    if pad then
+        if cmd=="press" then pad:enter(pad.key)
+        elseif cmd=="primary" then V.acceptAmount(self)
+        elseif cmd=="secondary" then pad:erase()
+        elseif cmd=="back" then self.pad=nil
+        elseif cmd=="axis" then pad:move(dx,dy) end
+    elseif cmd=="focus" or cmd=="axis" then
+        if cmd=="axis" and f and f.adjust and dx~=0 then f.adjust(dx)
+        elseif cmd=="axis" and f and f.scroll and dy~=0 then f.scroll(dy)
+        elseif cmd=="focus" or not self.gamepad or self.analog==nil then
+            local target=self.ui:neighbor(self.focus,dx,dy)
+            if self.focus=="history" and dx<0 then target=self.ui.byId.factor1 end
+            if not target then return true end
+            setFocus(self,target.id)
+        end
+    elseif cmd=="tab" then
+        local list=self.ui.fields
+        for i,v in ipairs(list) do
+            if v==f then
+                local j=i+dx
+                while f.group and list[j] and list[j].group==f.group do j=j+dx end
+                if list[j] then setFocus(self,(list[j].group and list[j].current) or list[j].id) end
+                break
+            end
+        end
+    elseif cmd=="page" then
+        if not V.page(self,dx) then return false end
+    elseif cmd=="back" then
+        if self.page=="home" then return false end
+        V.back(self)
+    elseif cmd=="press" then
+        if f and f.run then f.run() end
+    elseif cmd=="primary" or cmd=="secondary" then
+        if self[cmd] then self[cmd]() end
+    else return false end
+    self:refresh()
+    return true
 end
 
-function M:drawControl(button)
-    if not button.lfsoCaption then return end
-    local x,y,w,h = button.absPosition[1],button.absPosition[2],button.absSize[1],button.absSize[2]
-    local hot = button.lfsoEnabled and (button:getIsFocused() or button:getIsHighlighted())
-    if hot then
-        drawFilledRect(x,y,w,h,0.11,0.39,0.33,1)
-    elseif button.lfsoSelected then
-        drawFilledRect(x,y,w,h,0.046,0.25,0.21,1)
-    elseif button.lfsoEnabled and not button.lfsoValue then
-        drawFilledRect(x,y,w,h,0.075,0.18,0.19,1)
-    else
-        drawFilledRect(x,y,w,h,0.021,0.070,0.080,0.95)
+function M:keyEvent(unicode,sym,modifier,isDown,used)
+    if not active(self) or used then return used or false end
+    if Input.MOD_LCTRL and bit32 then self.ctrl=bit32.band(modifier,Input.MOD_LCTRL)~=0 end
+    if not isDown then return false end
+    if self.pad then return true end
+    if sym==Input.KEY_tab and sym~=nil then
+        local reverse=Input.MOD_LSHIFT and bit32 and bit32.band(modifier,Input.MOD_LSHIFT)~=0
+        return self:handle("tab",reverse and -1 or 1)
     end
-    if button.lfsoSelected then drawFilledRect(x,y,h*0.045,h,1,0.64,0.14,1) end
-    setTextColor(1,1,1,button.lfsoEnabled and 1 or 0.45)
-    if button.lfsoValue then
-        label(x+w*0.025,y+h*0.34,h*0.34,w*0.49,button.lfsoCaption)
-        setTextColor(0.81,0.93,0.90,1)
-        label(x+w*0.975,y+h*0.34,h*0.32,w*0.425,button.lfsoValue,true)
-    else
-        setTextAlignment(RenderText.ALIGN_CENTER)
-        renderText(x+w*0.5,y+h*0.34,h*0.34,button.lfsoCaption)
+    local digit=unicode and unicode>=48 and unicode<=57 and unicode-48
+    if digit or sym==Input.KEY_backspace then
+        if V.typeDigit(self,digit) then self:refresh() return true end
     end
-    setTextColor(1,1,1,1)
-    setTextAlignment(RenderText.ALIGN_LEFT)
+    return false
+end
+
+function M:mouseEvent(x,y,down,up,button,used)
+    if not active(self) or used then return used or false end
+    local b=self.lfsoBody
+    local px=(x-b.absPosition[1])*1380/b.absSize[1]
+    local py=(1-(y-b.absPosition[2])/b.absSize[2])*760
+    if px<0 or px>1380 or py<0 or py>760 then
+        if up then self.pressed,self.drag=nil,nil end
+        return false
+    end
+    local track=self.ui.track
+    if track and px>=track.x-7 and px<=track.x+14 and py>=track.y and py<=track.y+track.h then
+        if down and button==Input.MOUSE_BUTTON_LEFT then
+            self.pressed,self.drag,self.typed=nil,nil,nil
+            track.jump((py-track.y)/track.h)
+            self:refresh()
+        elseif up then self.pressed,self.drag=nil,nil end
+        return true
+    end
+    local f=self.ui:at(px,py)
+    if button==Input.MOUSE_BUTTON_LEFT then
+        if down then
+            self.pressed=f and f.id
+            if f and f.drag and px>=110 and px<146 then self.drag=f.asset end
+        elseif up then
+            local old=self.pressed
+            self.pressed=nil
+            if self.drag then
+                if f and f.asset then
+                    table.insert(P.order,f.asset,table.remove(P.order,self.drag))
+                    self.asset=f.asset
+                    setFocus(self,f.id)
+                    P:build()
+                end
+                self.drag=nil
+            elseif f and old==f.id then
+                if not self.pad then setFocus(self,f.id) end
+                if f.run then f.run()
+                elseif f.adjust then f.adjust(px<(f.split or f.x+f.w/2) and -1 or 1) end
+            end
+            self:refresh()
+        end
+    end
+    return true
+end
+
+function M:route(action,value)
+    if not active(self) then return false end
+    local a=InputAction
+    if action==a.MENU_AXIS_UP_DOWN or action==a.MENU_AXIS_LEFT_RIGHT then
+        if math.abs(value)<0.5 then return true end
+        local direction=value>0 and 1 or -1
+        local horizontal=action==a.MENU_AXIS_LEFT_RIGHT
+        local cmd=self.analog and not self.pad and "focus" or "axis"
+        self:handle(cmd,horizontal and direction or 0,horizontal and 0 or -direction)
+        if FocusManager and FocusManager.lockFocusInput then
+            FocusManager:lockFocusInput(action,175,value)
+        end
+        return true
+    end
+    if action==a.MENU_ACCEPT then return self:handle(self.ctrl and not gamepad() and "primary" or "press") end
+    if action==a.MENU_CANCEL then return self:handle("primary") end
+    if action==a.MENU_ACTIVATE then return self:handle("secondary") end
+    if action==a.MENU_BACK then return self:handle("back") end
+    if action==a.MENU_PAGE_PREV then return self:handle("page",-1) end
+    if action==a.MENU_PAGE_NEXT then return self:handle("page",1) end
+    return false
+end
+
+function M:onFrameOpen()
+    M:superClass().onFrameOpen(self)
+    if P.visible then P:toggle(false) end
+    local menu=M.menu
+    if not self.routeInput then
+        local original=menu.inputEvent
+        self.previousInput=original
+        self.routeInput=function(owner,action,value,used)
+            if not used and owner.currentPage==self and self:route(action,value) then return true end
+            return original(owner,action,value,used)
+        end
+        menu.inputEvent=self.routeInput
+    end
+    P:toggle(true,self)
+end
+
+local function unhook(menu,frame)
+    if frame.routeInput and menu.inputEvent==frame.routeInput then menu.inputEvent=frame.previousInput end
+    frame.previousInput,frame.routeInput,frame.pressed=nil,nil,nil
+end
+function M:onFrameClose()
+    unhook(M.menu,self)
+    if P.frame==self then P:toggle(false) end
+    M:superClass().onFrameClose(self)
 end
 
 local function moveFirst(list,entry)
@@ -223,7 +231,8 @@ end
 local function attach(menu,frame)
     local pager = menu.pagingElement
     local root = assert(g_gui:loadGui(directory.."gui/LFSOMenu.xml",pageName,frame,true),"Menu XML unavailable")
-    assert(frame.lfsoBody and frame.lfsoApply and frame.lfsoRow8,"Incomplete LFSO controls")
+    assert(frame.lfsoBody,"Incomplete LFSO controls")
+    frame.scaleImage=Overlay.new(directory.."gui/creditScale.dds",0,0,1,1)
     root.title = "LFSO"
     frame:setTitle("LFSO")
     menu[pageName] = frame
@@ -245,8 +254,13 @@ end
 function M.uninstall()
     local menu,frame = M.menu,M.instance
     if not frame then return end
+    unhook(menu,frame)
+    if g_gui and frame.axisHook and g_gui.onMenuInput==frame.axisHook then
+        g_gui.onMenuInput=frame.originalMenuInput
+    end
+    if frame.scaleImage then frame.scaleImage:delete() frame.scaleImage=nil end
     M.menu,M.instance = nil,nil
-    if panel.frame == frame then panel:toggle(false) end
+    if P.frame == frame then P:toggle(false) end
     local pager = menu.pagingElement
     if menu[pageName] == frame then menu[pageName] = nil end
     if menu.pageTypeControllers and menu.pageTypeControllers[M] == frame then menu:unregisterPage(M) end
@@ -277,6 +291,23 @@ function M.install()
     local frame = TabbedMenuFrameElement.new(nil,frameMT)
     M.menu,M.instance = menu,frame
     local previous = FocusManager and FocusManager.currentGui
+    -- Gui registers this callback on entry to a menu context. Its normal
+    -- two-argument forwarding loses the distinction between stick and D-pad.
+    -- Preserve the action event metadata only for this active frame.
+    local forward=g_gui.onMenuInput
+    if forward then
+        frame.originalMenuInput=forward
+        frame.axisHook=function(owner,action,value,state,isAnalog,...)
+            if menu.currentPage~=frame or P.frame~=frame then
+                return forward(owner,action,value,state,isAnalog,...)
+            end
+            frame.analog=isAnalog
+            local result=forward(owner,action,value,state,isAnalog,...)
+            frame.analog=nil
+            return result
+        end
+        g_gui.onMenuInput=frame.axisHook
+    end
     local ok,err = pcall(attach,menu,frame)
     if not ok then
         print("LFSO menu unavailable: "..tostring(err))

@@ -17,7 +17,7 @@ local function tick(f,cash,sell)
     return F.advance(f,f.month+1,cash or 0,assets,sell or noSale)
 end
 local function reload(f)
-    return S.prepare(C.unpack(C.pack({version=2,farms={f}}))).farms[1]
+    return S.prepare(C.unpack(C.pack({version=3,farms={f}}))).farms[1]
 end
 for _,case in ipairs({{300,8,75},{579,8,75},{580,7,80},{669,7,80},{670,6,85},
                        {739,6,85},{740,5,90},{799,5,90},{800,4,95},{850,4,95}}) do
@@ -74,14 +74,14 @@ assert(tick(f,9000000)<0 and #f.loans==0)
 -- Advance a rating twice. A rating drop cancels the unused offer permanently
 -- until the farm reaches a new high.
 f,l=open(1)
-f.history=100
+f.history,f.carry=100,100
 tick(f,9000000)
 assert(l.eligible)
 local highest=l.highest
 f.history=0
 tick(f,9000000)
 assert(not l.eligible and l.highest==highest)
-f.history=100
+f.history,f.carry=100,100
 tick(f,9000000)
 assert(not l.eligible and l.highest==highest)
 -- Two managers receive the same offer. Only one can commit.
@@ -106,7 +106,7 @@ view=send(a,view,"order",{id=1,indices={2,1}})
 assert(l.items[1]=="b" and l.items[2]=="a")
 local args={id=1,indices={2},term=36,step=3}
 assert(not send(a,view,"refinance",args).offer)
-f.history=100
+f.history,f.carry=100,100
 tick(f,9000000)
 assert(l.eligible and l.highest==740)
 local function quote(peer) return send(peer,send(peer),"refinance",args) end
@@ -167,3 +167,39 @@ assert(game.money==before+inv.b.value-frozen and scans==2 and #f.loans==0)
 S.period(data,game,6)
 assert(scans==2 and game.money==before+inv.b.value-frozen)
 print("PASS: confirmed missing equipment, incomplete fleet and single recovery credit")
+
+-- Posted history stays fixed until month-end, even for a local host.
+f,l=open(1)
+data.farms[1]=f
+local initial=send(a)
+local report=send(a,initial,"report")
+assert(report.credit.carry==50 and #report.credit.rows==0)
+assert(not report.credit.snapshot.mix.cash and report.credit.snapshot.debt==0)
+assert(send(b,report,"report").error)
+assert(send(a,initial,"report").error)
+for i=1,12 do tick(f,9000000) end
+assert(not report.credit.snapshot.mix.cash and #report.credit.rows==0)
+assert(f.year==1 and f.carry==50 and #f.historyRows==12 and f.history==62)
+f=reload(f)
+tick(f,9000000)
+assert(f.year==2 and f.carry==62 and #f.historyRows==1 and f.historyRows[1].month==1)
+local prior=f.report.debt
+assert(F.pay(f,l.id,F.balance(f.loans[1]),9000000))
+f=reload(f)
+assert(f.report.debt==prior and f.report.history==63 and f.pending==2 and #f.events==1)
+tick(f)
+assert(f.report.debt==0 and f.report.mix.cash and f.report.history==65 and #f.historyRows==2)
+assert(f.historyRows[2].event=="Paid in full" and #f.events==0)
+local values=F.points({history=62,assets=78849000,debt=31539600,age=68,recent=3,
+    mix={cash=true,land=true,equipment=true,building=true}})
+for i,n in ipairs({136.40,123.75,46.75,27.50,44.00}) do assert(math.abs(values[i]-n)<1e-7) end
+local legacy=F.new(0,0,0)
+legacy.report,legacy.carry,legacy.events,legacy.historyRows=nil,nil,nil,nil
+legacy.pending=2
+local migrated=S.prepare({version=2,farms={legacy}})
+assert(migrated.version==3 and not legacy.report and legacy.events[1].change==2)
+tick(legacy)
+assert(legacy.report.history==52 and #legacy.historyRows==1)
+legacy.historyRows[1].change=99
+assert(not pcall(S.prepare,migrated))
+print("PASS: five factors, posted history, carryover, migration, deferred payoff and report isolation")

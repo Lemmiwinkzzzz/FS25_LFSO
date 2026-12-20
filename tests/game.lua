@@ -122,7 +122,10 @@ local function transmit(cmd)
 end
 local view=transmit("0|view|")
 assert(view.farm==2 and view.items[1].key=="plow" and #view.loans==0)
-local q=transmit(view.token.."|quote|cash,7500000,0,36,3|1")
+local credit=transmit(view.token.."|report|")
+assert(credit.farm==2 and credit.credit.snapshot.history==50 and credit.credit.snapshot.debt==0)
+assert(not credit.items and not credit.loans and not LFSOCommands.decode("0|report|1"))
+local q=transmit(credit.token.."|quote|cash,7500000,0,36,3|1")
 assert(q.offer.cap==8000000)
 farms[2].userIdToPlayer[2].isFarmManager=false
 assert(transmit(q.token.."|accept|").error and farms[2].cash==100000)

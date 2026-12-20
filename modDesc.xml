@@ -2,7 +2,7 @@
 <modDesc descVersion="114">
     <!-- https://github.com/Lemmiwinkzzzz/FS25_LFSO -->
     <author>Lemmiwinkzzzz</author>
-    <version>0.3.0.0</version>
+    <version>0.4.0.0</version>
     <title>
         <en>Lemmi's Farm Systems Overhaul (LFSO)</en>
     </title>
@@ -19,6 +19,8 @@
         <sourceFile filename="scripts/modules/finance/Farm.lua"/>
         <sourceFile filename="scripts/core/Network.lua"/>
         <sourceFile filename="scripts/modules/finance/Panel.lua"/>
+        <sourceFile filename="scripts/core/Controls.lua"/>
+        <sourceFile filename="scripts/modules/finance/Views.lua"/>
         <sourceFile filename="scripts/core/Menu.lua"/>
         <sourceFile filename="scripts/core/Runtime.lua"/>
     </extraSourceFiles>

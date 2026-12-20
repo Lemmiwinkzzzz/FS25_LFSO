@@ -18,3 +18,11 @@ Collect complete installments in date order. Retry each month. Keep the original
 Use the confirmed equipment resale value. Do not credit cargo. Stop after clearing the debt. Release unused collateral and return excess proceeds. Keep a shortfall at zero interest. A failed removal stops the sequence for that month. A confirmed missing ID yields zero proceeds. Exclude carriers with unsupported animal or object storage from new collateral.
 
 The game adapter uses vehicle deletion for driver exit, AI shutdown and detachment. Test these operations with connected clients, passengers, attached tools, filled equipment and farm changes before release. The simulated vehicle checks do not verify engine cleanup.
+
+## Credit report and loan screens
+
+CR02 and U25 use a saved copy of the last score inputs. The server sends the report on request. The client calculates point labels from those inputs. A new view clears the cached report. Version 3 stores pending events separately from the current finance year. Each new year retains only the prior closing history value. An explicit adjustment records the effect of a history limit.
+
+U07 and U09 allow an amount before collateral. The controller keypad can save an uncovered loan amount as a draft. It blocks a payment above the available cash or payoff. The server checks every payment again. U10 uses the same list for new loans and refinancing. The item sequence changes only on a move.
+
+U20 and U24 put Back in focus when the confirmation opens. U26 displays the cargo warning first. A pending repossession requires a full payoff. U08 puts default information first in the overview message bar.

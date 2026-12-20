@@ -18,3 +18,7 @@ Use disposable saves. Repeat with single-player, a player host and a dedicated s
 | First menu tab | Check that LFSO appears first. Select all original pages. Close and reopen the menu. Check the selected page, names, icons and controller focus. |
 | Menu and shortcut | Open each view in turn. Switch tabs with an offer open. Confirm that closing a view never accepts an offer. Verify one farm request per opening and no requests while idle. |
 | Repeated panel and session changes | Verify controls on foot and inside a vehicle. Check keyboard conflicts and input rebinding. No stale callbacks or duplicate events. |
+| Input and focus | Test analog stick, D-pad, keyboard, mouse and rebinding. Change fields without changing their values. Check tab order, controller glyphs, keypad and footer at different interface scales. |
+| Loan and equipment lists | Use eight rows. Scroll beyond the first page. Move one item repeatedly. Check mouse drag, sale order, retained focus and unchanged selection. |
+| Payment and refinancing dialogs | Open, cancel, reopen and confirm. Check the fee, payment change, sale order, available cash and loan balance. One press must never open and accept a dialog. |
+| Report and server refresh | Change a loan from a second client during numeric entry. Reject stale actions. Compare all five factors after month-end. Verify carryover against the game calendar. |

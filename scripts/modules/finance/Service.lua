@@ -1,8 +1,8 @@
 LFSOService = {id="finance"}
 local S, F = LFSOService, LFSOFinance
 function S.prepare(data)
-    if not data then return {version=2,farms={}} end
-    assert((data.version == 1 or data.version == 2) and type(data.farms) == "table")
+    if not data then return {version=3,farms={}} end
+    assert((data.version == 1 or data.version == 2 or data.version == 3) and type(data.farms) == "table")
     for id,f in pairs(data.farms) do
         assert(type(id) == "number" and f.score >= 300 and f.score <= 850 and f.month >= 0)
         assert(f.history >= 0 and f.history <= 100 and f.age >= 36 and f.age <= 120)
@@ -41,9 +41,23 @@ function S.prepare(data)
             last = l.id
         end
         for key in pairs(f.pledged) do assert(seen[key]) end
-        F.score(f,0)
+        if data.version < 3 and not f.historyRows then
+            f.year = math.floor(math.max(0,f.month-1)/12)+1
+            f.carry,f.historyRows,f.events = f.history,{},{}
+            if f.pending ~= 0 then f.events[1]={event="Prior transactions",change=f.pending} end
+            -- The prior build saved the score but not its underlying asset value.
+            -- Wait for the next scheduled calculation before showing a breakdown.
+        end
+        local sum,pending = f.carry,0
+        for _,e in ipairs(f.historyRows) do sum=sum+e.change end
+        for _,e in ipairs(f.events) do pending=pending+e.change end
+        assert(sum == f.history and pending == f.pending,"Invalid payment history")
+        if f.report then
+            assert(f.report.history == f.history and f.report.age == f.age)
+            F.points(f.report)
+        end
     end
-    data.version = 2
+    data.version = 3
     return data
 end
 
@@ -81,11 +95,13 @@ end
 local function summary(f,game,id,session,message)
     local result = {score=f.score, month=f.month, cash=game:cash(id), loans={}, items={}, message=message or ""}
     for _,l in ipairs(f.loans) do
-        local remaining,total
+        local remaining
         if l.eligible and l.state == "active" and #l.arrears == 0 then
-            remaining,total = F.remaining(l,f.month)
+            remaining = F.remaining(l,f.month)
         end
-        result.loans[#result.loans+1] = {remaining=remaining,total=total,deadline=l.deadline,
+        result.loans[#result.loans+1] = {remaining=remaining,
+            billed=l.interest,deadline=l.deadline,highest=l.highest,
+            principal=l.principal,accrual=l.accrual,maturity=l.maturity,
             oldest=l.arrears[1] and l.arrears[1].month, id=l.id, kind=l.kind, due=l.due, step=l.step,
             amount=F.balance(l), payment=l.payment, past=l.past+l.interest,
             missed=l.missed, state=l.state, rate=l.rate, items=l.items}
@@ -107,13 +123,27 @@ function S.request(data,game,id,session,old,op,args)
     local function view(message) return summary(f,game,id,session,message) end
     -- Stage the ledger until the game accepts the cash change. No view or quote clones it.
     local function stage()
-        return LFSOCore.unpack(LFSOCore.pack(f))
+        -- Only month-end updates the posted statement. Transactions append to
+        -- pending events, which must stay isolated until the cash post succeeds.
+        local state={}
+        for k,v in pairs(f) do
+            if k~="report" and k~="historyRows" then state[k]=v end
+        end
+        local copy=LFSOCore.unpack(LFSOCore.pack(state))
+        copy.report,copy.historyRows=f.report,f.historyRows
+        return copy
     end
     local function commit(copy,delta)
         game:post(id,delta)
         data.farms[id],f = copy,copy
     end
     if op == "view" then return view() end
+    if op == "report" then
+        session.items = old.items
+        local report={snapshot=f.report,year=f.year,carry=f.carry,rows=f.historyRows}
+        -- A local host receives a Lua table directly. Keep the view independent.
+        return {credit=LFSOCore.unpack(LFSOCore.pack(report))}
+    end
     if op == "edit" and old.offer and old.items then
         session.items = old.items
         return {edit=true}

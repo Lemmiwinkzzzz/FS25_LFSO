@@ -42,26 +42,81 @@ function F.balance(l)
     return l.principal + l.interest + round(l.accrual / 1200)
 end
 
-function F.score(f, assets)
-    local debt, recent, mix = 0, 0, 0
-    for _,l in ipairs(f.loans) do debt = debt + F.balance(l) end
-    for _,month in ipairs(f.opened) do
-        if month > f.month - 12 then recent = recent + 1 end
+function F.nextRating(score)
+    for _,band in ipairs(ratings) do
+        if score < band.min then return band end
     end
-    for kind in pairs(F.durations) do if f.mix[kind] then mix = mix + 25 end end
-    local ratio = debt == 0 and 0 or (assets <= 0 and 10 or min(10, debt * 10 / assets))
+end
+
+function F.recentLoss(n)
+    return min(100,10*min(5,max(0,n-1))+5*max(0,n-6))
+end
+
+-- Raw integer inputs are the saved and transmitted snapshot. The client can
+-- derive display values without recomputing a score or reading the live farm.
+local function contributions(snapshot)
+    local debt,assets = snapshot.debt,snapshot.assets
+    local ratio = debt == 0 and 0 or (assets <= 0 and 10 or min(10,debt*10/assets))
     local i = floor(ratio)
     local leverage = 0
     if i < 10 then
-        leverage = debtCurve[i+1] + (ratio-i) * (debtCurve[i+2]-debtCurve[i+1])
+        leverage = debtCurve[i+1] + (ratio-i)*(debtCurve[i+2]-debtCurve[i+1])
     end
-    local activity = 100 - 10 * min(5, max(0, recent-1)) - 5 * max(0, recent-6)
-    local weighted = 0.40*f.history + 0.30*leverage + 0.15*min(100,f.age*100/120)
-                   + 0.05*mix + 0.10*max(0,activity)
-    return round(300 + weighted * 5.5 + 1e-10)
+    local kinds=snapshot.mix
+    local mix=(kinds.cash and 1 or 0)+(kinds.equipment and 1 or 0)
+        +(kinds.land and 1 or 0)+(kinds.building and 1 or 0)
+    return 2.2*snapshot.history,1.65*leverage,82.5*min(120,snapshot.age)/120,
+        6.875*mix,55-0.55*F.recentLoss(snapshot.recent)
 end
 
-local function terms(amount, annual, months, step)
+function F.points(snapshot)
+    return {contributions(snapshot)}
+end
+
+function F.score(f, assets, save)
+    local debt,recent = 0,#f.opened
+    for i=1,#f.loans do debt = debt+F.balance(f.loans[i]) end
+    for i=1,recent do
+        if f.opened[i]>f.month-12 then break end
+        recent=recent-1
+    end
+    local snap = save and (f.report or {}) or {}
+    snap.history,snap.age,snap.recent = f.history,f.age,recent
+    snap.assets,snap.debt = assets,debt
+    snap.mix = snap.mix or {}
+    local mix,source=snap.mix,f.mix
+    mix.cash,mix.equipment,mix.land,mix.building=source.cash,source.equipment,source.land,source.building
+    if save then f.report = snap end
+    local history,ratio,age,mix,activity = contributions(snap)
+    return round(300+history+ratio+age+mix+activity+1e-10)
+end
+
+local function record(f,l,event,change)
+    f.pending = f.pending+change
+    f.events[#f.events+1] = {loan=l.id,event=event,change=change}
+end
+
+local function finishHistory(f)
+    local year = floor((f.month-1)/12)+1
+    if f.year ~= year then
+        f.year,f.carry,f.historyRows = year,f.history,{}
+    end
+    for i=1,#f.events do
+        local e=f.events[i]
+        f.events[i]=nil
+        e.month = (f.month-1)%12+1
+        f.historyRows[#f.historyRows+1] = e
+    end
+    local raw = f.history+f.pending
+    f.history = min(100,max(0,raw))
+    if raw ~= f.history then
+        f.historyRows[#f.historyRows+1] = {
+            month=(f.month-1)%12+1,event="History limit",change=f.history-raw}
+    end
+    f.pending = 0
+end
+
+function F.terms(amount, annual, months, step)
     local n, r = months / step, annual * step / 1200
     local instalment = max(1,round(amount * r / (1 - (1+r)^(-n))))
     local balance, total = amount, 0
@@ -102,17 +157,17 @@ end
 function F.new(month, assets, startingDebt)
     assert(valid(month, 10000000) and valid(startingDebt, 1000000000000))
     local f = {month=month, age=36, history=50, pending=0, revision=1, nextId=1,
-               mix={}, opened={}, loans={}, pledged={}}
+               mix={}, opened={}, loans={}, pledged={}, events={}, year=1, carry=50, historyRows={}}
     if startingDebt > 0 then
         insert(f, {kind="cash", amount=startingDebt, rate=0, term=60, step=1,
             due=month+1, payment=0, items={}})
     end
-    f.score = F.score(f, assets)
+    f.score = F.score(f, assets,true)
     local loan = f.loans[1]
     if loan then
         local rating = F.rating(f.score)
         loan.rate,loan.highest = rating.rate,rating.min
-        loan.payment = terms(startingDebt,loan.rate,60,1)
+        loan.payment = F.terms(startingDebt,loan.rate,60,1)
     end
     return f
 end
@@ -171,7 +226,7 @@ function F.quote(f, req, inventory)
     if req.amount > cap then return nil,"Insufficient collateral" end
     local annual = F.rating(f.score).rate
     local fee = old and 100000+round(req.amount/50) or 0
-    local payment, interest = terms(req.amount,annual,req.term,req.step)
+    local payment, interest = F.terms(req.amount,annual,req.term,req.step)
     return {kind=req.kind, amount=req.amount, cost=req.cost, term=req.term, step=req.step,
         due=f.month+req.step, rate=annual, payment=payment, totalInterest=interest,
         replace=req.replace, fee=fee, resale=value, netCost=old and (req.amount+interest+fee-cost) or 0,
@@ -203,7 +258,7 @@ end
 
 local function close(f,l)
     release(f,l)
-    if l.state == "active" then f.pending = f.pending + 2 end
+    if l.state == "active" then record(f,l,"Paid in full",2) end
     l.state = "closed"
 end
 
@@ -283,7 +338,7 @@ local function billDue(f,l,month,cash)
     -- The normal payment path never allocates an overdue record.
     if not l.arrears[1] and cash >= amount then
         l.principal = l.principal-capital
-        f.pending = f.pending+l.step
+        record(f,l,"On time",l.step)
         if l.principal == 0 then close(f,l) end
         return amount
     end
@@ -301,12 +356,12 @@ local function collect(f,l,cash)
         if #l.arrears == 1 and bill.principal == l.principal then amount = F.balance(l) end
         if amount > cash-paid then break end
         paid = paid+amount
-        if bill.month == f.month then f.pending = f.pending+l.step end
+        if bill.month == f.month then record(f,l,"On time",l.step) end
         apply(f,l,amount)
     end
     l.missed = #l.arrears
     if l.missed > 0 then
-        if l.arrears[l.missed].month == f.month then f.pending = f.pending-10 end
+        if l.arrears[l.missed].month == f.month then record(f,l,"Missed payment",-10) end
         if f.month >= l.arrears[1].month+3 then
             -- Capitalize all remaining charges once. No further interest accrues.
             l.principal,l.accrual,l.interest,l.past = F.balance(l),0,0,0
@@ -317,7 +372,7 @@ local function collect(f,l,cash)
             else
                 l.state = "shortfall"
             end
-            f.pending = f.pending-20
+            record(f,l,"Default",-20)
         end
     end
     return paid
@@ -341,10 +396,10 @@ function F.advance(f,month,cash,assets,sell)
     end
     compact(f)
     while f.opened[1] and month-f.opened[1] >= 12 do table.remove(f.opened,1) end
-    f.history = min(100,max(0,f.history+f.pending))
-    f.pending, f.age = 0,min(120,f.age+1)
+    finishHistory(f)
+    f.age = min(120,f.age+1)
     local previous = F.rating(f.score).min
-    f.score = F.score(f,assets()+cash+delta)
+    f.score = F.score(f,assets()+cash+delta,true)
     local rating = F.rating(f.score).min
     if previous ~= rating then
         for _,l in ipairs(f.loans) do

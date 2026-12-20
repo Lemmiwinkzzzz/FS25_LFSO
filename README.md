@@ -2,7 +2,7 @@
 
 # Lemmi's Farm Systems Overhaul (LFSO)
 
-**PC · Development build 0.3.0.0 · Lemmiwinkzzzz**
+**PC · Development build 0.4.0.0 · Lemmiwinkzzzz**
 
 [Download the LFSO test package](FS25_LFSO.zip) · [Design decisions](docs/DESIGN_DECISIONS.md) · [Verification](qa/verification.md)
 
@@ -10,17 +10,21 @@
 
 ## Test scope
 
-The core and finance module run together. The build includes cash loans, credit scoring, collateral order, payment collection, refinancing and default recovery. The menu uses development controls. The final layouts, controller keypad, detailed credit report and direct purchase financing remain incomplete. Live game, multiplayer and performance verification is pending.
+The core and finance module run together. The build includes cash loans, credit scoring, collateral order, payment collection, refinancing and default recovery. The first menu tab includes the overview, loan list, credit report, shared collateral list and controller keypad. Direct purchase financing remains disabled. Live game, multiplayer and performance checks are pending.
 
 Install the intact `FS25_LFSO.zip` in the mods folder. Enable LFSO on a test save. Use the same package on the server and each client.
 
 - Open the first LFSO tab or press Left Alt + F in the field.
 - Select **New cash loan**. Set the amount, term and payment frequency. Select equipment. Move a row to change sale order. Review the loan before acceptance.
-- Open an agreement to make a payment, change the sale order or check refinancing eligibility. Review the fee and net cost before acceptance.
+- Open **Loans** to see five agreements at a time, oldest first. Open an agreement to make a payment, change the sale order or check refinancing. Check the fee and net loan cost before acceptance.
+- Open **Credit report** to check the five factors. It uses the last completed calculation. Pending events appear after month-end.
+- Use the left stick to move focus. Use the D-pad to change a selection or scroll a list. Use LB and RB to move equipment in the sale order. Type amounts directly on a keyboard. On a controller, press A on an amount to open the keypad. Y accepts the amount. A separate confirmation is required for a transaction.
 - For a default, read the first message. Open the loan and select **View repossession** if a sale is pending. Unload and detach marked equipment. Full payment before the deadline cancels repossession.
 - In the field panel, use Up and Down to select a row. Use Left and Right to adjust it. Use Enter to activate and Backspace to return. In the menu, use the corresponding buttons.
 
-Older development saves with overdue loans lack the original installment dates. This build rejects those records. Use a new test save.
+The earliest test saves lack installment dates. The build rejects these records if a loan is overdue. Saves from 0.3.0.0 retain the last score. The first detailed report for those saves becomes available at the next month-end.
+
+The test build uses 12-month finance years from LFSO initialization and numbered payment months. Alignment with the game calendar is pending. Input uses whole currency units. The ledger retains cents. Verify precision and input bindings in FS25.
 
 ## Development
 
@@ -32,6 +36,6 @@ python3 tools/build.py
 python3 tools/build.py --check
 ```
 
-The ZIP includes the descriptor, icon, menu layout and registered Lua files. Design records and tests stay outside the download.
+The ZIP includes the descriptor, icon, credit scale, menu layout and registered Lua files. Design records and tests stay outside the download.
 
 See the [core](scripts/core/README.md) and [finance](scripts/modules/finance/README.md) notes.

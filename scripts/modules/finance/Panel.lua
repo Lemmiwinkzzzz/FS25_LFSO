@@ -43,7 +43,8 @@ function P:toggle(on,frame)
     self.frame = on and frame or nil
     if not on and self.visible and (g_server or g_client) then LFSORuntime:send(0,"close") end
     self.visible = on
-    self.token,self.names = 0,nil
+    self.token,self.names,self.prices = 0,nil,nil
+    self.checked,self.order,self.terms,self.amount,self.pay=nil,nil,nil,nil,nil
     self.rows,self.selected,self.data,self.loan,self.offer,self.waiting = {},{},nil,nil,nil,false
     self.index = 1
     self.heading,self.note,self.screen = nil,nil,nil
@@ -72,6 +73,10 @@ function P:receive(data)
 end
 function P:readView(data)
     if not self.visible then return end
+    if data.refresh or data.error or data.farm ~= g_currentMission:getFarmId() then
+        self.names,self.prices,self.checked,self.order,self.selected=nil,nil,nil,nil,{}
+        self.amount,self.pay,self.terms=nil,nil,nil
+    end
     if data.refresh then
         self.data,self.offer,self.loan,self.rows = nil,nil,nil,{}
         self:send("view")
@@ -82,6 +87,12 @@ function P:readView(data)
     if data.error or data.farm ~= g_currentMission:getFarmId() then
         self.data,self.offer,self.loan,self.names = nil,nil,nil,nil
         self.rows,self.heading,self.note = {},"Finance unavailable",data.error or "Farm changed"
+        return
+    end
+    if data.credit then
+        if not self.data then return end
+        self.data.credit = data.credit
+        self.screen,self.index = "credit",1
         return
     end
     if data.edit then
@@ -113,7 +124,7 @@ function P:readView(data)
     self.index = 1
     self:build()
 end
-local function beginDraft(self,loan)
+function P:beginDraft(loan)
     self.loan,self.offer,self.selected = loan,nil,{}
     self.screen,self.index,self.step,self.inc = "new",1,1,3
     self.amount = loan and loan.amount or 1000000
@@ -334,8 +345,8 @@ function P:navigate(action)
         elseif op == "partial" and action ~= a.LFSO_SELECT then
             self.pay = math.min(self.loan.amount,math.max(100,self.pay+change*inc))
         elseif action ~= a.LFSO_SELECT then return
-        elseif op == "new" then beginDraft(self,nil)
-        elseif op == "refinance" then beginDraft(self,self.loan)
+        elseif op == "new" then self:beginDraft(nil)
+        elseif op == "refinance" then self:beginDraft(self.loan)
         elseif op == "recovery" then self.screen,self.index = "recovery",1
         elseif op == "order" then
             self.order,self.screen,self.index = {},"order",1
