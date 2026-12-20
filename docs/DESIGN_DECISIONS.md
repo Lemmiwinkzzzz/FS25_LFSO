@@ -344,7 +344,7 @@ Show the loan, the D09 deadline and the affected collateral. Explain the full pa
 
 Use two separate panels on the right. Show the repossession date, estimated sale proceeds and estimated cash returned in the upper panel. Show available cash, the full payoff amount and cash after payoff in the lower panel. **Pay in full** opens U24 directly from U26. Use Y, Ctrl+Enter or the on-screen action. Use the full balance without an amount entry step. Apply D10 only after confirmation. Return to U26 on cancellation if the sale is still pending.
 
-On each new visit, show **Risk of cargo loss** first in the existing bottom message bar (U04). Use “Detach the marked equipment and park it separately. Unload all cargo before repossession to avoid losing it.” Keep the warning in the message sequence. The other messages explain the deadline, full payment and credit penalty. The warning does not decide the outcome for cargo left on equipment (O04).
+On each new visit, show **Risk of cargo loss** first in the existing bottom message bar (U04). Use “Ensure all marked equipment is unattached and all cargo is unloaded to avoid unintended losses.” Keep the warning in the message sequence. The other messages explain the deadline, full payment and credit penalty. The warning does not decide the outcome for cargo left on equipment (O04).
 
 ### Repayment
 
