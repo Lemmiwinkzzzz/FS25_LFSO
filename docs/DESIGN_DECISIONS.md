@@ -480,6 +480,13 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 - The loan calculation uses one step per scheduled payment when creating a quote. Measure the longest schedule under concurrent requests. Keep the month-end operation independent of the total term length.
 - These results cover the simulation only. The changes are outside the game package. Refinancing and live multiplayer tests remain pending.
 
+### Development check for 0.4.1.0
+
+- P08, U06 and U20–U24. Simulations checked a second manager, outdated offers, changed cash, cancellation and loss of access. A new review is required if the balance changes.
+- U07–U13 and U26. The menu and field shortcut share the loan review check. The simulation checked both input methods, the equipment order and the final debit after early repayment.
+- U25. Calendar tests covered January carryover and conversion of retained events. Check the period, latitude and year against the game before release.
+- The [verification record](../qa/verification.md) gives the results and limits. The checks do not change any approved rule.
+
 ## Open items
 
 **Open** — The following items require confirmation or test evidence. Record each result under its corresponding ID.

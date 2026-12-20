@@ -70,6 +70,7 @@ function S.initialize(data,game,id,month,fresh)
     assert(type(fresh) == "boolean","Unknown save type")
     local principal = game:opening(id,fresh)
     local f = F.new(month,game:assets(id)+game:cash(id),principal)
+    if game.calendar then F.anchor(f,game:calendar()) end
     game:finishOpening(id,fresh)
     data.farms[id] = f
 end
@@ -92,8 +93,36 @@ function S.period(data,game,month)
     end
 end
 
-local function summary(f,game,id,session,message)
-    local result = {score=f.score, month=f.month, cash=game:cash(id), loans={}, items={}, message=message or ""}
+-- A batch lasts only through one server dispatch. Never reuse a valuation on
+-- a later request. The sorted rows contain no live vehicle references.
+local function equipment(f,game,id,batch,inventory)
+    local cached=batch and batch[id]
+    if cached and cached.revision==f.revision then return cached.items end
+    local items={}
+    for key,item in pairs(inventory or game:inventory(id)) do
+        items[#items+1]={key=key,name=item.name,value=item.value,lock=f.pledged[key] or 0}
+    end
+    table.sort(items,function(a,b)
+        if a.value~=b.value then return a.value<b.value end
+        return a.key<b.key
+    end)
+    if batch then batch[id]={items=items,revision=f.revision} end
+    return items
+end
+
+local function copyTable(t)
+    local result={}
+    for k,v in pairs(t) do
+        result[k]=type(v)=="table" and copyTable(v) or v
+    end
+    return result
+end
+
+local function summary(f,game,id,session,message,batch,inventory)
+    local result = {score=f.score, month=f.month, cash=game:cash(id), loans={}, message=message or ""}
+    if f.period then
+        result.year,result.period=f.year,f.period
+    end
     for _,l in ipairs(f.loans) do
         local remaining
         if l.eligible and l.state == "active" and #l.arrears == 0 then
@@ -104,34 +133,37 @@ local function summary(f,game,id,session,message)
             principal=l.principal,accrual=l.accrual,maturity=l.maturity,
             oldest=l.arrears[1] and l.arrears[1].month, id=l.id, kind=l.kind, due=l.due, step=l.step,
             amount=F.balance(l), payment=l.payment, past=l.past+l.interest,
-            missed=l.missed, state=l.state, rate=l.rate, items=l.items}
+            missed=l.missed, state=l.state, rate=l.rate, items=copyTable(l.items)}
     end
-    for key,item in pairs(game:inventory(id)) do
-        result.items[#result.items+1] = {key=key, name=item.name, value=item.value, lock=f.pledged[key] or 0}
-    end
-    table.sort(result.items,function(a,b)
-        if a.value ~= b.value then return a.value < b.value end
-        return a.key < b.key
-    end)
-    session.items = result.items
+    session.items=equipment(f,game,id,batch,inventory)
+    session.cash=result.cash
+    result.items=session.items
     return result
 end
 
 -- The client selects server-issued item indices. It cannot supply an item value.
-function S.request(data,game,id,session,old,op,args)
+function S.request(data,game,id,session,old,op,args,batch)
     local f = data.farms[id]
-    local function view(message) return summary(f,game,id,session,message) end
+    local inventory
+    local function view(message) return summary(f,game,id,session,message,batch,inventory) end
+    local function revise(message)
+        local reply=view(message)
+        reply.reviewAgain=true
+        return reply
+    end
+    if old then session.cash=old.cash end
     -- Stage the ledger until the game accepts the cash change. No view or quote clones it.
     local function stage()
         -- Only month-end updates the posted statement. Transactions append to
         -- pending events, which must stay isolated until the cash post succeeds.
         local state={}
         for k,v in pairs(f) do
-            if k~="report" and k~="historyRows" then state[k]=v end
+            if k~="report" and k~="historyRows" then
+                state[k]=type(v)=="table" and copyTable(v) or v
+            end
         end
-        local copy=LFSOCore.unpack(LFSOCore.pack(state))
-        copy.report,copy.historyRows=f.report,f.historyRows
-        return copy
+        state.report,state.historyRows=f.report,f.historyRows
+        return state
     end
     local function commit(copy,delta)
         game:post(id,delta)
@@ -142,7 +174,7 @@ function S.request(data,game,id,session,old,op,args)
         session.items = old.items
         local report={snapshot=f.report,year=f.year,carry=f.carry,rows=f.historyRows}
         -- A local host receives a Lua table directly. Keep the view independent.
-        return {credit=LFSOCore.unpack(LFSOCore.pack(report))}
+        return {credit=copyTable(report)}
     end
     if op == "edit" and old.offer and old.items then
         session.items = old.items
@@ -173,16 +205,29 @@ function S.request(data,game,id,session,old,op,args)
             if not old.items[i] then return view("Invalid item") end
             req.items[#req.items+1] = old.items[i].key
         end
-        local q,reason = F.quote(f,req,game:inventory(id))
-        if not q then return view(reason) end
+        inventory=game:inventory(id)
+        local q,reason = F.quote(f,req,inventory)
+        if not q then return revise(reason) end
         session.offer,session.items = q,old.items
-        return {offer=q, month=f.month}
+        session.cash=game:cash(id)
+        return {offer=q,month=f.month,cash=session.cash}
+    end
+    -- The reviewed cash balance belongs to the server session. An unrelated
+    -- expense or receipt must cause a new review, never an automatic retry.
+    if op=="pay" or (op=="accept" and old.offer) then
+        local cash=game:cash(id)
+        if old.cash~=cash then
+            local needed=op=="pay" and args.amount or old.offer.fee
+            return revise(needed>0 and cash<needed and "Insufficient cash. Review the amount again."
+                or "Cash changed. Review the new balance before confirming.")
+        end
     end
     if op == "accept" and old.offer then
         local offer = old.offer
         local copy = stage()
-        local l,reason = F.accept(copy,offer,game:inventory(id),game:cash(id))
-        if not l then return view(reason) end
+        inventory=game:inventory(id)
+        local l,reason = F.accept(copy,offer,inventory,old.cash)
+        if not l then return revise(reason) end
         if offer.replace then
             commit(copy,-offer.fee)
             return view("Loan "..l.id.." refinanced")
@@ -192,7 +237,7 @@ function S.request(data,game,id,session,old,op,args)
     end
     if op == "pay" then
         local copy = stage()
-        local ok,reason = F.pay(copy,args.id,args.amount,game:cash(id))
+        local ok,reason = F.pay(copy,args.id,args.amount,old.cash)
         if not ok then return view(reason) end
         commit(copy,-args.amount)
         return view("Payment recorded")

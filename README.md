@@ -2,7 +2,7 @@
 
 # Lemmi's Farm Systems Overhaul (LFSO)
 
-**PC · Development build 0.4.0.0 · Lemmiwinkzzzz**
+**PC · Development build 0.4.1.0 · Lemmiwinkzzzz**
 
 [Download the LFSO test package](FS25_LFSO.zip) · [Design decisions](docs/DESIGN_DECISIONS.md) · [Verification](qa/verification.md)
 
@@ -19,12 +19,13 @@ Install the intact `FS25_LFSO.zip` in the mods folder. Enable LFSO on a test sav
 - Open **Loans** to see five agreements at a time, oldest first. Open an agreement to make a payment, change the sale order or check refinancing. Check the fee and net loan cost before acceptance.
 - Open **Credit report** to check the five factors. It uses the last completed calculation. Pending events appear after month-end.
 - Use the left stick to move focus. Use the D-pad to change a selection or scroll a list. Use LB and RB to move equipment in the sale order. Type amounts directly on a keyboard. On a controller, press A on an amount to open the keypad. Y accepts the amount. A separate confirmation is required for a transaction.
+- If cash or collateral changes during review, check the updated amounts and confirm again. The server cancels the old offer.
 - For a default, read the first message. Open the loan and select **View repossession** if a sale is pending. Unload and detach marked equipment. Full payment before the deadline cancels repossession.
 - In the field panel, use Up and Down to select a row. Use Left and Right to adjust it. Use Enter to activate and Backspace to return. In the menu, use the corresponding buttons.
 
 The earliest test saves lack installment dates. The build rejects these records if a loan is overdue. Saves from 0.3.0.0 retain the last score. The first detailed report for those saves becomes available at the next month-end.
 
-The test build uses 12-month finance years from LFSO initialization and numbered payment months. Alignment with the game calendar is pending. Input uses whole currency units. The ledger retains cents. Verify precision and input bindings in FS25.
+The server supplies payment dates when the calendar is available. Otherwise the menu shows relative dates. Check the year change in FS25. Input uses whole currency units. The ledger retains cents. Verify precision and input bindings in FS25.
 
 ## Development
 

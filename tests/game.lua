@@ -85,6 +85,7 @@ end
 local menuFixture=dofile("tests/menu.lua")
 local data=start()
 menuFixture:verify()
+dofile("tests/review.lua")(menuFixture,farms,vehicle,vehicles,tractor)
 assert(farms[1].loan==0 and farms[1].cash==100000 and data[1].score==596 and data[2].score==655)
 assert(G:assets(2)==15000000 and not G:inventory(1).plow)
 ChangeLoanEvent:run()

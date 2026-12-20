@@ -22,6 +22,19 @@ function G:authorize(peer)
     if player and player.isFarmManager == true and self:exists(owner.farmId) then return owner.farmId end
 end
 
+-- Read the server calendar only. A missing year leaves dates relative.
+function G:calendar()
+    local env=g_currentMission.environment
+    local year,period=env.currentYear,env.currentPeriod
+    if type(year)~="number" or year<0 or year~=math.floor(year)
+        or type(period)~="number" or period<1 or period>12 or period~=math.floor(period) then return end
+    local latitude=env.daylight and env.daylight.latitude
+    if type(latitude)~="number" then return end
+    -- Convert the March or September start to a January-based statement.
+    local index=period-1+(latitude<0 and 8 or 2)
+    return year+math.floor(index/12),index%12+1
+end
+
 function G:cash(id) return cents(farm(id):getBalance()) end
 function G:post(id,delta)
     g_currentMission:addMoney(delta/100,id,MoneyType.LOAN,true,true)

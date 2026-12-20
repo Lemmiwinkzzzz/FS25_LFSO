@@ -41,8 +41,14 @@ end
 function P:toggle(on,frame)
     local previous = self.frame
     self.frame = on and frame or nil
-    if not on and self.visible and (g_server or g_client) then LFSORuntime:send(0,"close") end
+    if not on and self.visible and (g_server or g_client) then LFSORuntime:send(self.openId or 0,"close") end
     self.visible = on
+    self.openId=nil
+    if on and not g_server then
+        self.nextOpen=(self.nextOpen or 0)%999999999+1
+        self.openId=self.nextOpen
+    end
+    self.selectionRank,self.resale,self.reloading=nil,nil,nil
     self.token,self.names,self.prices = 0,nil,nil
     self.checked,self.order,self.terms,self.amount,self.pay=nil,nil,nil,nil,nil
     self.rows,self.selected,self.data,self.loan,self.offer,self.waiting = {},{},nil,nil,nil,false
@@ -65,22 +71,98 @@ end
 function P:send(op,s)
     self.waiting = true
     if self.frame then self.frame:refresh() end
-    LFSORuntime:send(self.token,op,s)
+    LFSORuntime:send(op=="view" and (self.openId or 0) or self.token,op,s)
 end
 function P:receive(data)
+    if not self.visible then return end
+    -- An earlier tab may still have a reply in flight when the menu reopens.
+    if self.openId and data.openId~=self.openId then return end
+    if data.changed and (self.waiting or data.changed~=self.token) then return end
+    if data.itemsFrom then
+        if data.itemsFrom~=self.token or not self.data or self.data.farm~=data.farm then
+            self:send("view")
+            return
+        end
+        data.items=self.data.items
+    end
     self:readView(data)
     if self.frame then self.frame:refresh() end
 end
-function P:readView(data)
-    if not self.visible then return end
-    if data.refresh or data.error or data.farm ~= g_currentMission:getFarmId() then
-        self.names,self.prices,self.checked,self.order,self.selected=nil,nil,nil,nil,{}
-        self.amount,self.pay,self.terms=nil,nil,nil
+
+-- Preserve the player's order by permanent ID. Append newly eligible items in
+-- server price order. An ID which disappeared cannot transfer its check mark.
+local function remap(before,after,order,checked,loan)
+    local map,list,marks={}, {}, {}
+    for i,item in ipairs(after) do
+        if item.lock==0 or (loan and item.lock==loan.id) then map[item.key]=i end
     end
+    for _,i in ipairs(order) do
+        local key=before[i].key
+        local pos=map[key]
+        if pos then
+            list[#list+1]=pos
+            marks[pos]=checked[i]
+            map[key]=nil
+        end
+    end
+    for i,item in ipairs(after) do
+        if map[item.key] then list[#list+1]=i end
+    end
+    return list,marks
+end
+
+local function restoreDraft(self,prior,screen,loan)
+    local m,d=self.frame,self.data
+    local old=loan and F.find(d,loan.id)
+    local editingPayment=d.changed and m and m.page=="payment"
+    if (screen=="confirm" or editingPayment) and old and old.state==loan.state then
+        self.loan=old
+        self.pay=old.state=="settling" and old.amount or math.min(old.amount,self.pay)
+        if old.state=="active" and old.past==0 then
+            old.monthsLeft,old.total,old.paymentCount=F.remaining(old,d.month)
+        end
+        self.screen=old.state=="settling" and "recovery" or "detail"
+        if m and old.state~="settling" then
+            m.lastData,m.lastScreen,m.page,m.focus=d,"detail","payment","pay"
+            m.msg,m.pad,m.typed,m.underlay=1,nil,nil,nil
+        end
+        return
+    end
+    if (screen~="new" and screen~="offer") or d.blocked then return end
+    if loan and (not old or not old.remaining or old.remaining+24<F.durations[old.kind][1]) then return end
+    local term,step,amount,order,checked=self.terms[self.term],self.step,self.amount,self.order,self.checked
+    local editing=m and m.page=="collateral"
+    local key=editing and order[m.asset] and prior.items[order[m.asset]].key
+    self:beginDraft(old)
+    if old then
+        old.monthsLeft,old.total,old.paymentCount=F.remaining(old,d.month)
+    else self.amount=amount end
+    for i,v in ipairs(self.terms) do if v==term then self.term=i end end
+    self.step=self.terms[self.term]==12 and math.min(step,2) or step
+    self.order,self.checked=remap(prior.items,d.items,order,checked,old)
+    if editing then
+        m.priorOrder,m.priorChecked=remap(prior.items,d.items,m.priorOrder,m.priorChecked,old)
+        m.asset=1
+        for i,index in ipairs(self.order) do if d.items[index].key==key then m.asset=i end end
+        m.focus="asset"..m.asset
+    end
+    if m and (editing or m.page=="new") then
+        m.lastData,m.lastScreen,m.drag,m.pressed,m.msg=d,"new",nil,nil,1
+    end
+end
+
+function P:readView(data)
     if data.refresh then
-        self.data,self.offer,self.loan,self.rows = nil,nil,nil,{}
+        self.reloading=true
         self:send("view")
         return
+    end
+    local prior,screen,loan=self.data,self.screen,self.loan
+    local update=data.changed or data.reviewAgain or self.reloading
+    self.reloading=nil
+    if data.error or data.farm ~= g_currentMission:getFarmId() then
+        self.names,self.prices,self.checked,self.order,self.selected=nil,nil,nil,nil,{}
+        self.amount,self.pay,self.terms,self.selectionRank,self.resale=nil,nil,nil,nil,nil
     end
     self.waiting,self.token = false,data.token
     self.critical = false
@@ -103,15 +185,20 @@ function P:readView(data)
     end
     if data.offer and not self.data then return end
     if data.offer then
+        if data.cash then self.data.cash=data.cash end
+        self.data.message=nil
         self.offer,self.screen = data.offer,"offer"
     else
         self.data,self.loan,self.offer,self.screen = data,nil,nil,"home"
-        self.names,self.prices,self.messageIndex = {},{},1
-        local available, count, balance, overdue = 0,0,0,0
-        for i,item in ipairs(data.items) do
-            self.names[item.key],self.prices[item.key] = item.name.."  ["..i.."]",item.value
-            if item.lock == 0 then
-                available,count = available+item.value,count+1
+        self.messageIndex=1
+        local available,count,balance,overdue=0,0,0,0
+        if prior and prior.items==data.items and data.itemsFrom then
+            available,count=prior.overview.resale,prior.overview.count
+        else
+            self.names,self.prices={},{}
+            for _,item in ipairs(data.items) do
+                self.names[item.key],self.prices[item.key]=item.name,item.value
+                if item.lock==0 then available,count=available+item.value,count+1 end
             end
         end
         for _,loan in ipairs(data.loans) do
@@ -119,10 +206,24 @@ function P:readView(data)
             balance = balance+loan.amount
             overdue = overdue+(loan.state == "active" and loan.past or loan.amount)
         end
-        data.overview = {available=money(available),count=count,balance=money(balance),overdue=money(overdue)}
+        data.overview = {resale=available,available=money(available),count=count,balance=money(balance),overdue=money(overdue)}
+        if update and prior and prior.farm==data.farm then
+            if screen=="offer" and not data.reviewAgain then
+                data.message="Loan details changed. Review the updated terms."
+            end
+            restoreDraft(self,prior,screen,loan)
+        end
+        if self.screen=="home" then
+            self.order,self.checked,self.terms,self.amount,self.pay=nil,nil,nil,nil,nil
+            self.selected,self.selectionRank,self.resale={},nil,nil
+        end
     end
     self.index = 1
     self:build()
+    if self.frame and self.frame.pad and self.screen=="new" then
+        self.frame.pad.maximum=F.capacity(self.data.score,self.resale)
+        self.frame.pad.cash=self.data.cash
+    end
 end
 function P:beginDraft(loan)
     self.loan,self.offer,self.selected = loan,nil,{}
@@ -156,7 +257,27 @@ local function pendingNotice(l,d)
     return prefix.."Pay "..money(l.amount).." before the end of this month to stop repossession."
 end
 
+function P:canReview()
+    local fee=self.loan and 100000+math.floor(self.amount/50+.5) or 0
+    return self.amount>=100 and self.amount<=1000000000000
+        and self.amount<=F.capacity(self.data.score,self.resale)
+        and (not self.loan or self.data.cash>=fee)
+end
+
 function P:build()
+    if self.screen=="new" then
+        self.selected,self.selectionRank,self.resale={},{},0
+        for _,i in ipairs(self.order) do
+            if self.checked[i] then
+                self.selected[#self.selected+1]=i
+                self.selectionRank[i]=#self.selected
+                self.resale=self.resale+self.data.items[i].value
+            end
+        end
+    end
+    -- Only the field shortcut displays the compact rows. The game menu
+    -- operates on the draft directly and draws only visible equipment.
+    if self.frame then return end
     local rows,d = {},self.data
     local function row(a,b,op,ref) rows[#rows+1]={a=a,b=b or "",op=op,ref=ref} end
     self.note,self.critical = "",false
@@ -196,16 +317,8 @@ function P:build()
         row("Messages",self.messageIndex.." / "..#notices,"message",notices)
     elseif self.screen == "new" then
         local term = self.terms[self.term]
-        local value = 0
-        self.selected = {}
-        for _,i in ipairs(self.order) do
-            if self.checked[i] then
-                self.selected[#self.selected+1] = i
-                value = value+d.items[i].value
-            end
-        end
-        local cap = F.capacity(d.score,value)
-        local covered = self.amount <= cap
+        local cap = F.capacity(d.score,self.resale)
+        local covered = self:canReview()
         local maximum = #self.selected == 0 and "—" or money(cap)
         self.heading = (self.loan and "Refinance loan #"..self.loan.id or "New cash loan").."    |    Max Available Loan  "..maximum
         row("Credit score  "..d.score.." / 850",rating.rate.."% interest   /   "..rating.limit.."% collateral limit")
@@ -219,18 +332,22 @@ function P:build()
             row(pos.."   "..mark..self.names[d.items[i].key],money(d.items[i].value),"item",i)
         end
         if #self.selected == 0 then self.note = "Collateral required. Select equipment before review."
-        elseif not covered then self.note,self.critical = "Insufficient collateral. Reduce the amount or select more equipment.",true
+        elseif self.amount>cap then self.note,self.critical = "Insufficient collateral. Reduce the amount or select more equipment.",true
+        elseif not covered then self.note,self.critical = "Insufficient cash for the refinancing fee.",true
         else self.note = "Sale order runs from top to bottom. Move a row to change its position." end
     elseif self.screen == "offer" then
         local q = self.offer
         self.heading = "Review   /   "..q.kind.."     |     Annual interest rate  "..q.rate.."%"
-        row(q.replace and "Accept refinancing" or "Accept loan",money(q.amount),"accept")
+        local funded=not q.replace or d.cash>=q.fee
+        row(q.replace and "Accept refinancing" or "Accept loan",money(q.amount),funded and "accept" or nil)
         if q.replace then
-            row("Current payment",schedule(self.loan.payment,self.loan.step))
+            row("Current payment",schedule(F.nextPayment(self.loan,d.month),self.loan.step))
             row("Refinancing fee",money(q.fee))
             row("Cash after refinancing",money(d.cash-q.fee))
             row("Net Loan Cost",(q.netCost>0 and "+" or "")..money(q.netCost))
             self.note = "Refinancing adds one agreement and keeps your payment history. Your score can decrease at month-end."
+            if q.excess then row("Collateral above loan",money(q.cap-q.amount)) end
+            if not funded then self.note,self.critical="Insufficient cash for the refinancing fee.",true end
         else
             row("Cash after loan",money(d.cash+q.amount))
             if q.excess then self.note = "The collateral value exceeds the loan by "..money(q.cap-q.amount).."." end
@@ -285,7 +402,7 @@ function P:build()
             end
             row("Annual interest rate",l.rate.."%")
             if l.state == "active" then
-                row("Regular payment",schedule(l.payment,l.step))
+                row("Next payment",schedule(l.past>0 and l.past or F.nextPayment(l,d.month),l.step))
                 row("Next due",l.due > d.month and "In "..months(l.due-d.month) or "Overdue")
                 if l.oldest then row("Months until default",tostring(l.oldest+3-d.month)) end
                 if l.remaining and l.remaining+24 >= F.durations[l.kind][1] and not d.blocked then
@@ -319,64 +436,70 @@ function P:navigate(action)
     else
         local entry = self.rows[self.index]
         if not entry then return end
-        local op = entry.op
-        local change = action == a.LFSO_LEFT and -1 or 1
-        local inc = increments[self.inc or 3]
-        if op == "message" then
-            self.messageIndex = cycle(self.messageIndex,change,entry.ref)
-        elseif (op == "item" or op == "move") and action ~= a.LFSO_SELECT then
-            for pos,i in ipairs(self.order) do
-                if i == entry.ref then
-                    local other = pos+change
-                    if self.order[other] then
-                        self.order[pos],self.order[other] = self.order[other],i
-                        self.index = self.index+change
-                    end
-                    break
-                end
-            end
-        elseif op == "term" then
-            self.term = cycle(self.term,change,self.terms)
-            if self.terms[self.term]==12 then self.step = math.min(2,self.step) end
-        elseif op == "step" then
-            self.step = cycle(self.step,change,self.terms[self.term]==12 and {1,3} or steps)
-        elseif op == "inc" then self.inc = cycle(self.inc,change,increments)
-        elseif op == "amount" then self.amount = math.max(100,math.min(1000000000000,self.amount+change*inc))
-        elseif op == "partial" and action ~= a.LFSO_SELECT then
-            self.pay = math.min(self.loan.amount,math.max(100,self.pay+change*inc))
-        elseif action ~= a.LFSO_SELECT then return
-        elseif op == "new" then self:beginDraft(nil)
-        elseif op == "refinance" then self:beginDraft(self.loan)
-        elseif op == "recovery" then self.screen,self.index = "recovery",1
-        elseif op == "order" then
-            self.order,self.screen,self.index = {},"order",1
-            for i in ipairs(self.loan.items) do self.order[i]=i end
-        elseif op == "saveorder" then
-            self:send("order",self.loan.id.."|"..table.concat(self.order,","))
-            return
-        elseif op == "detail" then
-            self.loan,self.inc,self.index,self.screen = entry.ref,3,1,"detail"
-            self.pay = math.min(100000,entry.ref.amount)
-        elseif op == "item" then
-            if self.checked[entry.ref] or #self.selected < 128 then
-                self.checked[entry.ref] = not self.checked[entry.ref]
-            end
-        elseif op == "quote" then
-            local term,step = self.terms[self.term],steps[self.step]
-            local fields = self.loan and {self.loan.id,term,step} or {"cash",self.amount,0,term,step}
-            self:send(self.loan and "refinance" or "quote",table.concat(fields,",").."|"..table.concat(self.selected,","))
-            return
-        elseif op == "accept" then self:send("accept") return
-        elseif op == "payoff" or op == "catchup" or op == "partial" then
-            if op == "payoff" then self.pay = self.loan.amount end
-            if op == "catchup" then self.pay = self.loan.past end
-            self.index,self.screen = 1,"confirm"
-        elseif op == "confirm" then
-            self:send("pay",self.loan.id..","..self.pay)
-            return
-        end
+        return self:execute(entry.op,entry.ref,action)
     end
     self:build()
+end
+
+function P:execute(op,ref,action)
+    local a=InputAction
+    local change = action == a.LFSO_LEFT and -1 or 1
+    local inc = increments[self.inc or 3]
+    if op == "message" then
+        self.messageIndex = cycle(self.messageIndex,change,ref)
+    elseif (op == "item" or op == "move") and action ~= a.LFSO_SELECT then
+        for pos,i in ipairs(self.order) do
+            if i == ref then
+                local other = pos+change
+                if self.order[other] then
+                    self.order[pos],self.order[other] = self.order[other],i
+                    self.index = self.index+change
+                end
+                break
+            end
+        end
+    elseif op == "term" then
+        self.term = cycle(self.term,change,self.terms)
+        if self.terms[self.term]==12 then self.step = math.min(2,self.step) end
+    elseif op == "step" then
+        self.step = cycle(self.step,change,self.terms[self.term]==12 and {1,3} or steps)
+    elseif op == "inc" then self.inc = cycle(self.inc,change,increments)
+    elseif op == "amount" then self.amount = math.max(100,math.min(1000000000000,self.amount+change*inc))
+    elseif op == "partial" and action ~= a.LFSO_SELECT then
+        self.pay = math.min(self.loan.amount,math.max(100,self.pay+change*inc))
+    elseif action ~= a.LFSO_SELECT then return
+    elseif op == "new" then self:beginDraft(nil)
+    elseif op == "refinance" then self:beginDraft(self.loan)
+    elseif op == "recovery" then self.screen,self.index = "recovery",1
+    elseif op == "order" then
+        self.order,self.screen,self.index = {},"order",1
+        for i in ipairs(self.loan.items) do self.order[i]=i end
+    elseif op == "saveorder" then
+        self:send("order",self.loan.id.."|"..table.concat(self.order,","))
+        return
+    elseif op == "detail" then
+        self.loan,self.inc,self.index,self.screen = ref,3,1,"detail"
+        self.pay = math.min(100000,ref.amount)
+    elseif op == "item" then
+        if self.checked[ref] or #self.selected < 128 then
+            self.checked[ref] = not self.checked[ref]
+        end
+    elseif op == "quote" then
+        if not self:canReview() then return end
+        local term,step = self.terms[self.term],steps[self.step]
+        local fields = self.loan and {self.loan.id,term,step} or {"cash",self.amount,0,term,step}
+        self:send(self.loan and "refinance" or "quote",table.concat(fields,",").."|"..table.concat(self.selected,","))
+        return
+    elseif op == "accept" then self:send("accept") return
+    elseif op == "payoff" or op == "catchup" or op == "partial" then
+        if op == "payoff" then self.pay = self.loan.amount end
+        if op == "catchup" then self.pay = self.loan.past end
+        self.index,self.screen = 1,"confirm"
+    elseif op == "confirm" then
+        self:send("pay",self.loan.id..","..self.pay)
+        return
+    end
+    if not self.frame or op=="item" then self:build() end
 end
 
 local function label(x,y,size,text,right)

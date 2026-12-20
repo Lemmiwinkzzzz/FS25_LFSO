@@ -92,7 +92,7 @@ end
 
 -- A request references exactly one view issued for this connection and farm.
 -- The server derives the farm from the connection on every request.
-function C:request(peer,id,token,op,args)
+function C:request(peer,id,token,op,args,batch)
     local module = self.modules[id]
     if not module or self.failed or self.busy then return {error="Service unavailable"} end
     local farm = self.adapter:authorize(peer)
@@ -112,7 +112,7 @@ function C:request(peer,id,token,op,args)
     local session = {id=id, farm=farm, token=self.sequence}
     self.sessions[peer] = session
     self.busy = true
-    local ok, reply = pcall(module.request,state,self.adapter,farm,session,old,op,args)
+    local ok, reply = pcall(module.request,state,self.adapter,farm,session,old,op,args,batch)
     self.busy = false
     if not ok then
         self.failed = true

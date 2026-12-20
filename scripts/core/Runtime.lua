@@ -5,34 +5,77 @@ local function send(peer,data)
     if peer == G then
         LFSOPanel:receive(data)
     else
-        peer:sendEvent(LFSOEvent.new(LFSOCore.pack(data)))
+        local payload=LFSOCore.pack(data)
+        if #payload>1048576 then
+            payload=LFSOCore.pack({error="View too large",openId=data.openId})
+        end
+        peer:sendEvent(LFSOEvent.new(payload))
     end
 end
 
-function R:invalidate()
+local function unchanged(a,b)
+    if not a or #a~=#b then return false end
+    for i,v in ipairs(a) do
+        local w=b[i]
+        if v.key~=w.key or v.name~=w.name or v.value~=w.value or v.lock~=w.lock then return false end
+    end
+    return true
+end
+
+-- A refresh replaces the previous token. Reuse equipment only when the client
+-- has the exact base view and the sorted rows match, including lock ownership.
+local function respond(c,peer,old,reply,openId,update)
+    local current=c.sessions[peer]
+    if current and reply.token==current.token then
+        current.openId=openId
+        if old and old.farm==current.farm then
+            if update then reply.changed=old.token end
+            if reply.items and unchanged(old.items,reply.items) then
+                reply.items,reply.itemsFrom=nil,old.token
+            end
+        end
+    end
+    reply.openId=openId
+    send(peer,reply)
+end
+
+function R:invalidate(batch)
     local c,refresh = self.core,{}
+    batch=batch or {}
     for peer,v in pairs(c.sessions) do
         if G:authorize(peer) ~= v.farm then
             c.sessions[peer] = nil
+            send(peer,{error="Farm access changed",openId=v.openId})
         elseif v.revision ~= S.revision(c.data.modules.finance,v.farm) then
-            c.sessions[peer] = nil
             refresh[#refresh+1] = peer
         end
     end
-    for _,peer in ipairs(refresh) do send(peer,{refresh=true}) end
+    for _,peer in ipairs(refresh) do
+        local old=c.sessions[peer]
+        if old then
+            local view=c:request(peer,"finance",0,"view",nil,batch)
+            respond(c,peer,old,view,old.openId,true)
+        end
+    end
 end
 
 function R:dispatch(peer,s)
-    if not self.core then return send(peer,{error="Finance unavailable"}) end
     local token,op,args = LFSOCommands.decode(s)
-    if not token then return send(peer,{error="Invalid command"}) end
+    local old=self.core and self.core.sessions[peer]
+    local openId=op=="view" and token or old and old.openId
+    if not self.core then return send(peer,{error="Finance unavailable",openId=openId}) end
+    if not token then return send(peer,{error="Invalid command",openId=openId}) end
     if op == "close" then
-        self.core.sessions[peer] = nil
+        if old and (token==0 or old.openId==token) then self.core.sessions[peer]=nil end
         return
     end
-    local reply = self.core:request(peer,"finance",token,op,args)
-    send(peer,reply)
-    if op == "accept" or op == "pay" or op == "order" then self:invalidate() end
+    local batch={}
+    local reply=self.core:request(peer,"finance",token,op,args,batch)
+    if reply.error and old and token~=old.token and op~="view" and self.core.sessions[peer]==old then
+        reply.refresh=true
+    end
+    respond(self.core,peer,op~="view" and old or nil,reply,openId,false)
+    if op=="accept" or op=="pay" or op=="order" then self:invalidate(batch) end
 end
 
 function R:send(token,op,fields)
@@ -48,7 +91,12 @@ function R:permissionsChanged()
     -- A permission or connection change can retire an outstanding quote.
     if self.core then
         for peer,v in pairs(self.core.sessions) do
-            if G:authorize(peer) ~= v.farm then self.core.sessions[peer] = nil end
+            if G:authorize(peer) ~= v.farm then
+                self.core.sessions[peer]=nil
+                if peer~=G and g_currentMission.userManager:getUserIdByConnection(peer)~=nil then
+                    send(peer,{error="Farm access changed",openId=v.openId})
+                end
+            end
         end
     end
     if LFSOPanel.visible and LFSOPanel.data and G:authorize(G) ~= LFSOPanel.data.farm then
@@ -75,6 +123,12 @@ function R:period()
         G.values = G:totals(false)
         S.period(data,G,data.month+elapsed)
         data.period,data.month = now,data.month+elapsed
+        local year,period=G:calendar()
+        if year then
+            for _,f in pairs(data.farms) do
+                if not f.period then LFSOFinance.anchor(f,year,period) end
+            end
+        end
     end)
     G.values,c.busy = nil,false
     if not ok then
@@ -130,6 +184,7 @@ function R:start()
     G.values,G.leases = nil,nil
     self.core,G.core = c,c
     self:period()
+    for _,f in pairs(data.farms) do LFSOFinance.anchor(f,G:calendar()) end
     g_messageCenter:subscribe(MessageType.PERIOD_CHANGED,self.period,self)
     g_messageCenter:subscribe(MessageType.FARM_CREATED,self.created,self)
     g_messageCenter:subscribe(MessageType.FARM_DELETED,self.deleted,self)

@@ -20,11 +20,12 @@ function M:refresh()
         self.primary,self.secondary,self.messages,self.underlay=nil,nil,nil,nil
         self.priorChecked,self.priorOrder,self.pressed,self.ctrl=nil,nil,nil,nil
         self.lastScreen,self.page,self.focus,self.buttonState=nil,nil,nil,nil
+        self.fromLoans,self.equipment,self.modal,self.prevPay=nil,nil,nil,nil
         return
     end
     self.gamepad=gamepad()
     V.build(self)
-    local key=table.concat({self.page or "",self.primaryText or "",self.secondaryText or "",
+    local key=table.concat({self.page or "",self.primaryText or "",self.secondaryText or "",self.selectLabel or "",
         self.primary and "on" or "off",self.pad and "pad" or "form",P.waiting and "busy" or ""},"|")
     if key==self.buttonState then return end
     self.buttonState=key
@@ -35,7 +36,8 @@ function M:refresh()
                 if self.buttonState==key then self:handle(cmd) end
             end or nil}
     end
-    if not self.pad then
+    if not self.pad and not self.modal then
+        if self.selectLabel then add(InputAction.MENU_ACCEPT,self.selectLabel,"press") end
         if self.primaryText then add(InputAction.MENU_CANCEL,self.primaryText,"primary",not self.primary) end
         if self.secondaryText then add(InputAction.MENU_ACTIVATE,self.secondaryText,"secondary",not self.secondary) end
         if active(self) and self.page~="home" then add(InputAction.MENU_BACK,"Back","back")

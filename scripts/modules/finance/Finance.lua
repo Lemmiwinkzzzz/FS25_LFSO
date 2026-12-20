@@ -96,22 +96,45 @@ local function record(f,l,event,change)
     f.events[#f.events+1] = {loan=l.id,event=event,change=change}
 end
 
+-- Anchor an older statement once. Retain events from this game year only.
+-- Values before the retained rows belong in Carryover, including limit adjustments.
+function F.anchor(f,year,period)
+    if not year or not period or (f.period==period and f.year==year) then return end
+    local rows,carry={},f.history
+    local last=f.period or (f.month-1)%12+1
+    for _,e in ipairs(f.historyRows) do
+        local mapped=period-(last-e.month)
+        if mapped>=1 and mapped<=period then
+            e.month=mapped
+            rows[#rows+1]=e
+            carry=carry-e.change
+        end
+    end
+    f.period,f.year,f.carry,f.historyRows=period,year,carry,rows
+end
+
 local function finishHistory(f)
+    local period=(f.month-1)%12+1
     local year = floor((f.month-1)/12)+1
+    if f.period then
+        period=f.period%12+1
+        year=f.year+(period==1 and 1 or 0)
+        f.period=period
+    end
     if f.year ~= year then
         f.year,f.carry,f.historyRows = year,f.history,{}
     end
     for i=1,#f.events do
         local e=f.events[i]
         f.events[i]=nil
-        e.month = (f.month-1)%12+1
+        e.month = period
         f.historyRows[#f.historyRows+1] = e
     end
     local raw = f.history+f.pending
     f.history = min(100,max(0,raw))
     if raw ~= f.history then
         f.historyRows[#f.historyRows+1] = {
-            month=(f.month-1)%12+1,event="History limit",change=f.history-raw}
+            month=period,event="History limit",change=f.history-raw}
     end
     f.pending = 0
 end
@@ -176,14 +199,29 @@ function F.find(f,id)
     for _,loan in ipairs(f.loans) do if loan.id == id then return loan end end
 end
 
+-- Use the same principal and interest split for the forecast and the actual bill.
+local function installment(l,month,principal,accrual)
+    local charge=round(accrual/1200)
+    local capital=month>=l.maturity and principal or min(principal,max(0,l.payment-charge))
+    return charge+capital,charge,capital
+end
+
+-- Both the ledger and the view expose overdue principal separately from new charges.
+function F.nextPayment(l,month)
+    if l.state~="active" or l.due>l.maturity then return 0 end
+    local past=l.past-(l.billed or 0)
+    local amount=installment(l,l.due,l.principal-past,l.accrual+(l.due-month)*l.principal*l.rate)
+    return amount
+end
+
 -- Simulate only on request. Include accrued interest once in the next charge.
 function F.remaining(l,month)
     local principal,interest,elapsed,count = l.principal,0,0,0
     local due,accrual = l.due,l.accrual
     while principal > 0 and count < 240 do
-        local charge = round((accrual + (due-month-elapsed)*principal*l.rate)/1200)
+        local _,charge,capital = installment(l,due,principal,accrual+(due-month-elapsed)*principal*l.rate)
         interest = interest + charge
-        principal = due >= l.maturity and 0 or max(0,principal+charge-l.payment)
+        principal = principal-capital
         count,elapsed,accrual = count+1,due-month,0
         due = due+l.step
     end
@@ -329,11 +367,8 @@ local function settle(f,l,sell)
 end
 
 local function billDue(f,l,month,cash)
-    local charge = round(l.accrual/1200)
-    local capital = l.principal-l.past
-    if month < l.maturity then capital = min(capital,max(0,l.payment-charge)) end
+    local amount,charge,capital = installment(l,month,l.principal-l.past,l.accrual)
     l.accrual,l.due = 0,month+l.step
-    local amount = charge+capital
     if amount == 0 then return 0 end
     -- The normal payment path never allocates an overdue record.
     if not l.arrears[1] and cash >= amount then

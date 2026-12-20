@@ -203,3 +203,23 @@ assert(legacy.report.history==52 and #legacy.historyRows==1)
 legacy.historyRows[1].change=99
 assert(not pcall(S.prepare,migrated))
 print("PASS: five factors, posted history, carryover, migration, deferred payoff and report isolation")
+
+-- A January statement must contain only the current year, also after a reload.
+local dated=open(1)
+F.anchor(dated,3,10)
+tick(dated,10000000)
+tick(dated,10000000)
+local december=dated.history
+assert(dated.period==12 and #dated.historyRows==2)
+dated=reload(dated)
+tick(dated,10000000)
+assert(dated.year==4 and dated.period==1 and dated.carry==december)
+assert(#dated.historyRows==1 and dated.historyRows[1].month==1)
+assert(dated.carry+dated.historyRows[1].change==dated.history)
+local relative=open(1)
+for _=1,4 do tick(relative,10000000) end
+F.anchor(relative,4,2)
+relative=reload(relative)
+assert(relative.carry==december and #relative.historyRows==2)
+assert(relative.historyRows[1].month==1 and relative.historyRows[2].month==2)
+print("PASS: calendar year, carryover and relative statement conversion")

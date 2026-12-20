@@ -1,4 +1,4 @@
-# LFSO 0.4.0.0 verification
+# LFSO 0.4.1.0 verification
 
 The automated checks use Lua with a simulated game interface. No in-game acceptance result is available.
 
@@ -14,9 +14,37 @@ The automated checks use Lua with a simulated game interface. No in-game accepta
 | U07–U26 | Simulated direct input, analog and digital navigation, keypad limits, cancellation, five-row scrolling, repeated equipment moves, payment and refinancing reviews, default warnings and empty lists | Check native bindings, mouse drag, glyphs, dialog focus and calendar labels. Test a refresh during editing on two clients. |
 | Panel | Navigation, quote and acceptance through simulated input | Check layout, translations, resolution, key conflicts and frame time. |
 
-## Ledger benchmark
+## Corrections in 0.4.1.0
 
-Nine alternating runs of the same 100 farms over 60 months gave median CPU times of 10.36 ms for 0.3.0.0 and 12.88 ms for 0.4.0.0. The latter run took 2.52 ms more across 6,000 farm-months. The new ledger records monthly credit inputs and payment history. These times cover the local Lua ledger only. They exclude game events, inventory, rendering and network traffic. Repeat with the target hardware and game saves.
+Run `python3 tools/test.py`. The menu checks use the registered scripts and a simulated game connection. See [review cases](../tests/review.lua), [navigation](../tests/menu.lua) and [ledger checks](../tests/finance.lua).
+
+- With an $80,000 limit, both input methods sent one review request after the loan amount changed from $90,000 to $50,000. The server rejected an offer when the resale value fell below the required coverage.
+- A $99,000 payment on a $100,000 loan left a final payment of $1,005.83. The preview, overview, list, details and ledger agreed.
+- Separate cash changes stopped funding, refinancing and payment before posting. The tests checked the revised cash balance and a second confirmation. Cancelling refinancing retained the original loan. The credit notice and excess collateral warning appeared together.
+- A second manager paid $1. The first manager kept the $12,000 draft, selection and manual order. A price change reversed the inventory indices. The selected item kept its identity. Removing access cleared the session. The menu ignored a late reply after it reopened.
+- The date tests used March and September as the first periods in opposite hemispheres. October of Year 3 plus three months gave January of Year 4. Check both mappings and the year boundary in the game. Relative dates remain available when the server lacks calendar data.
+
+## Performance comparison
+
+These measurements use simulated farm data and Lua 5.4. Times and memory figures are approximate. Each timing uses the median of nine batches. The equipment tests used 1,000 items. Confirm results in the game with the same save on both builds.
+
+| Operation | 0.4.0.0 | 0.4.1.0 |
+| --- | ---: | ---: |
+| Change the term, CPU time | 1.009 ms | 0.041 ms |
+| Format currency labels per term change | 1,010 | 8 |
+| Temporary heap growth per term change | 191.20 KiB | 27.56 KiB |
+| Select an item, CPU time | 1.097 ms | 0.075 ms |
+| Move an item, CPU time | 1.116 ms | 0.077 ms |
+| Recalculate schedules per keypad edit | 1 | 0 |
+| Prepare and encode a credit report | 1.723 ms | 0.663 ms |
+| Inventory scans at loan acceptance | 2 | 1 |
+| Inventory scans per payment with four managers | 4 | 1 |
+| Total reply bytes per payment with four managers | 360,784 | 1,387 |
+| Overview draw calls | 73 | 85 |
+| Simulated overview draw, CPU time | 0.0118 ms | 0.0137 ms |
+| Ledger CPU time for 100 farms over 60 months | 12.13 ms | 12.39 ms |
+
+The payment test used four open views of one farm. The equipment list did not change. Counts exclude packet headers. First visits and changes to equipment still require the full list. The menu test recorded no requests or inventory scans during local input or drawing. Heap samples paused garbage collection. The overview used more draw calls with the new controls. The ledger test alternated both builds. The times exclude native rendering, network transport and disk access. These measurements do not establish a frame rate.
 
 ## Release checks
 
