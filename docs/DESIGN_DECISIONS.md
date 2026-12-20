@@ -91,7 +91,9 @@ This is the master record for LFSO. Read it before planning, changing or testing
 
 **Approved — L07.** For new loans and refinancing, offer monthly and quarterly payments for all terms in L06. Offer annual payments only for terms of 2 years or more. Each agreement must have at least two scheduled payments when the player accepts it. This rule does not restrict early repayment under L04. For refinancing, use the new term allowed by R06. Starting loans keep monthly payments under S06 until refinancing.
 
-**Provisional** — The first payment falls one payment interval after acceptance. Use equal scheduled payments and adjust the final payment to clear the balance.
+**L08 — Payment dates and amounts.** The first payment falls one payment interval after acceptance. Use equal scheduled payments. Adjust the final payment to clear the remaining principal and interest. Apply this rule to replacement agreements. Preserve S06 for the starting loan.
+
+**L09 — Initial scope.** Implement the core, cash loans, credit, collateral, payments, default and refinancing first. Keep the approved equipment, land and building terms. Require a verified purchase before treating a payment as purchase financing. Do not issue unrestricted purchase funds based on a player-entered purpose or price. The purchase price less the amount financed is the cash contribution. Set no additional percentage minimum. Keep the optional products in O07 outside this build.
 
 ## Credit
 
@@ -151,7 +153,7 @@ For $100,000 of eligible equipment, a score of 678 gives a 6% rate and $85,000 i
 | K04 | Show the number of items and the maximum available loan on the cash loan screen. If the player enters a loan amount with no collateral selected, show both the **Max Available Loan** label and the dash **—** in amber on the cash loan and collateral selection screens. Show **Collateral required** with a warning symbol in the message bar. Keep the item count at zero and disable **Review loan**. Show the calculated maximum when the player selects collateral. Show resale value and the percentage in the collateral window. Show the adjusted collateral value on the review screen. |
 | K05 | Show the excess collateral warning only if the player can remove at least one selected item and the remaining adjusted collateral value still equals or exceeds the loan amount. Apply K03 to the remaining items. Show the difference between the full selection’s adjusted value and the loan amount. Keep all items selected and allow acceptance. Use one general statement. Omit item-specific advice. |
 
-**Working controls** — Check ownership, identity, eligibility, resale value and other pledges at acceptance. An item may secure only one agreement at a time. Block its sale or trade while pledged. Release it on payoff. Use full resale value for farm assets. Use the credit percentage only for collateral. Depreciation does not change an accepted loan.
+**K06 — Collateral checks.** — Check ownership, identity, eligibility, resale value and other pledges at acceptance. An item may secure only one agreement at a time. Block its sale or trade while pledged. Release it on payoff. Use full resale value for farm assets. Use the credit percentage only for collateral. Depreciation does not change an accepted loan.
 
 **Example** — Eight items have a combined resale value of $297,252. At a score of 678, apply 85%. With whole-dollar display, the collateral value is $252,664. For a $50,000 loan, show “The collateral value exceeds the loan by $202,664.”
 
@@ -191,15 +193,17 @@ The server must check the loan status, balance, farm funds and permissions at co
 
 **Approved — D11. Cargo at repossession (option A).** The farm has the full following game month under D09 to unload its equipment. When the server repossesses an item, the farm loses any cargo still on that item without compensation. Exclude cargo value from estimated and actual sale proceeds. Do not pay the farm or reduce the debt for cargo. Preserve cargo on equipment that the farm keeps, including collateral released under D08 or D10.
 
-**Working rules for balance tests**
+**Payment and recovery defaults**
 
-Calculate interest on the unpaid principal. Keep unbilled interest until the next due date or payoff. Use no separate late fee in the working model. Show overdue debt separately from the next scheduled amount.
+Calculate interest on the unpaid principal. Keep unbilled interest until the next due date or payoff. Charge no separate late fee. Show overdue debt separately from the next scheduled amount.
 
-| ID | Event | Working result |
+| ID | Event | Result |
 | --- | --- | --- |
-| D03 | Payment received | Apply interest first, then overdue principal, then extra principal. Avoid interest on overdue interest. Reduce the remaining term after an extra payment. Include accrued interest in a full payoff. |
+| D03 | Payment received | Apply funds to the oldest installment first. Within each installment pay billed interest before principal. Apply any extra payment to principal. Avoid interest on overdue interest. Reduce the remaining term after an extra payment. Include accrued interest in a full payoff. |
 | D05 | Default | Stop scheduled collection and freeze interest. Apply D08 and D09. Never take equipment outside the loan’s collateral. |
 | D06 | Settlement | Allow manual payment of any shortfall. Block new borrowing while default debt remains. |
+
+**D12 — Failed recovery.** Give no credit for an unsuccessful sale. If the server confirms that a unique equipment ID is absent from the complete fleet, remove that ID from the recovery list with zero proceeds. Continue in the saved order. If the server cannot confirm removal or identity, retain the item and the balance. Stop the sequence and retry at the next month-end. Keep the original deadline. Do not repeat a sale, credit, default penalty or interest charge. A technical failure does not grant another warning month. D09 still applies to equipment in use.
 
 ## Refinancing
 
@@ -485,10 +489,10 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 | O01 | L06 is settled. Verify type-specific term selection, three-digit requests and R06 boundaries in the game. Confirm save and reload, agreement identity, final settlement and performance on a dedicated server. |
 | O02 | Verify initial scores against actual debt and assets under S04. Test CR08 and CR09 in the game. |
 | O03 | Verify cash and loan menu choices, asset initialization order, currency precision, equipment identity, ownership and every sale or trade route in FS25. |
-| O04 | Confirm final payment and recovery parameters. Verify cargo loss under D11 in the game. Check the revised U26 preview. Verify forced removal under D09. Define how to handle missing equipment or a failed removal without duplicate proceeds. Preserve the approved equipment-only boundary. |
+| O04 | Verify L08 and D03–D12 in the game, including forced removal, cargo loss, missing equipment, retries and the U26 warning. Confirm that a reload cannot credit a sale twice. |
 | O05 | Verify U16–U25 and directional focus in the game. |
 | O06 | Define the combined maintenance and used market module. Paid inspections were identified as a gameplay concern. No paid inspection requirement is approved. |
-| O07 | Earlier scope included leases, renewals, repair and paint finance, trade-ins, down payments, cash back, positive balance interest and land price adjustments. These need explicit scope and design decisions before development. |
+| O07 | Deferred under P05 and L09. New leases, renewals, repair or paint finance, trade-ins, special down payment rules, cash back, deposit interest and land price changes require separate approval. They do not block the core or finance implementation. |
 | O08 | Verify direct purchase integration, treatment of buildings across parcel boundaries, release test limits and remaining implementation gaps. Keep technical results separate from player rules. |
 
 ## Decision history
@@ -506,6 +510,7 @@ The initial record groups earlier proposals, alternatives and changes by subject
 | Retry only on scheduled due dates | D07 (option B). Retry at each month-end through the default deadline. |
 | Keep the first deadline until all arrears clear or restart the period on payment | D04 (option B). Count three months from the original due date of the oldest unpaid installment. |
 | Partial payment during escrow or mandatory sale after full payoff | D10 (option B). Only full payoff cancels repossession. The credit penalty remains. |
+| Provisional timing, allocation, default and settlement rules | L08, D03, D05, D06 and D12 specify the initial defaults. Keep optional products separate under L09. |
 | Persistent default banner at the top of the overview | U04 and U08. Show the default warning first in the existing message bar. Allow normal message navigation. |
 | Cargo outcome left open after the warning | D11 (option A). The farm loses cargo left on repossessed items without compensation after the full warning month. |
 | Immediate sale at default or delay while equipment is in use | D09. Issue a notice at default. Repossess at the end of the following game month regardless of use. |
