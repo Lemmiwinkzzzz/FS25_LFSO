@@ -1,22 +1,20 @@
-# LFSO Economy and Finance
+# LFSO finance
 
-> **[Current LFSO design decisions](../../../docs/DESIGN_DECISIONS.md)** — Use the finance rules in the master record. K01 excludes land seizure. O07 lists proposed functions that still need approval. The scope below is historical.
+See the [design record](../../../docs/DESIGN_DECISIONS.md) for gameplay rules. Use integer cents in the ledger. Check currency display and collection in the game before release.
 
-This module must operate with only the LFSO core active alongside it.
+## Loans and credit
 
-## Planned functions
+- Use initial farm assets and liabilities for the first score. Set the starting loan rate from the initial rating. Do not pay the starting principal twice.
+- Calculate credit at month-end. Keep pending events in the farm save. Keep each credit type for the life of the farm.
+- Use the same loan durations, rating thresholds and collateral calculation on the client and server. A one-year loan permits monthly and quarterly payments.
+- Sort available equipment by resale value and then ID. Selection does not change the order. Only the player changes the relative positions. Verify ownership and values before funding.
+- The purchase schedules are available to the ledger tests. The server rejects purchase requests from the loan screen until purchase verification is available.
+- A new highest rating unlocks one refinancing opportunity per qualifying loan. A rating drop cancels unused opportunities. Verify the term, payoff, fee, cash and collateral again on acceptance. Retain the loan ID and deduct the fee once.
 
-- Finance equipment, buildings, land, repairs and paint work.
-- Lease equipment and land. Manage renewals, returns and purchases.
-- Manage cash loans, collateral, trade-ins, down payments and cash back.
-- Calculate interest on debt and positive bank balances. Adjust land prices for game difficulty.
-- Track credit, payment history, outstanding balances and missed payments.
-- Support early repayment, repossession and land seizure.
+## Payments and recovery
 
-## Verification
+Collect complete installments in date order. Retry each month. Keep the original due date after a partial payment. After the third monthly retry, freeze unpaid default debt. Allow the full next month for payment before recovery.
 
-Compare each offer with the agreement that the server records. Check the amount, term, interest and payment schedule. Count each debt once.
+Use the confirmed equipment resale value. Do not credit cargo. Stop after clearing the debt. Release unused collateral and return excess proceeds. Keep a shortfall at zero interest. A failed removal stops the sequence for that month. A confirmed missing ID yields zero proceeds. Exclude carriers with unsupported animal or object storage from new collateral.
 
-Test simultaneous requests from the same farm and from separate farms. Verify that each accepted transaction changes the correct farm balance once. Check balances after a reconnect and a savegame reload.
-
-Measure processing time and network traffic at the end of a payment period. Repeat with more active agreements. Record the results in the [test record](../../../qa/verification.md).
+The game adapter uses vehicle deletion for driver exit, AI shutdown and detachment. Test these operations with connected clients, passengers, attached tools, filled equipment and farm changes before release. The simulated vehicle checks do not verify engine cleanup.

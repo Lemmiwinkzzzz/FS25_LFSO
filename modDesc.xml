@@ -2,13 +2,52 @@
 <modDesc descVersion="114">
     <!-- https://github.com/Lemmiwinkzzzz/FS25_LFSO -->
     <author>Lemmiwinkzzzz</author>
-    <version>0.1.0.0</version>
+    <version>0.3.0.0</version>
     <title>
         <en>Lemmi's Farm Systems Overhaul (LFSO)</en>
     </title>
     <description>
-        <en>LFSO development package. No gameplay modules are available in this build.</en>
+        <en>LFSO finance test build. Use a separate save. Select the first LFSO tab in the game menu or press Left Alt + F.</en>
     </description>
     <iconFilename>icon.dds</iconFilename>
     <multiplayer supported="true"/>
+    <extraSourceFiles>
+        <sourceFile filename="scripts/core/Core.lua"/>
+        <sourceFile filename="scripts/core/Storage.lua"/>
+        <sourceFile filename="scripts/modules/finance/Finance.lua"/>
+        <sourceFile filename="scripts/modules/finance/Service.lua"/>
+        <sourceFile filename="scripts/modules/finance/Farm.lua"/>
+        <sourceFile filename="scripts/core/Network.lua"/>
+        <sourceFile filename="scripts/modules/finance/Panel.lua"/>
+        <sourceFile filename="scripts/core/Menu.lua"/>
+        <sourceFile filename="scripts/core/Runtime.lua"/>
+    </extraSourceFiles>
+    <l10n>
+        <text name="ui_lfsoFarmSystems"><en>LFSO</en></text>
+        <text name="input_LFSO_OPEN"><en>LFSO Finance - Open</en></text>
+        <text name="input_LFSO_UP"><en>LFSO Finance - Up</en></text>
+        <text name="input_LFSO_DOWN"><en>LFSO Finance - Down</en></text>
+        <text name="input_LFSO_LEFT"><en>LFSO Finance - Left</en></text>
+        <text name="input_LFSO_RIGHT"><en>LFSO Finance - Right</en></text>
+        <text name="input_LFSO_SELECT"><en>LFSO Finance - Select</en></text>
+        <text name="input_LFSO_BACK"><en>LFSO Finance - Back</en></text>
+    </l10n>
+    <actions>
+        <action name="LFSO_OPEN" category="ONFOOT VEHICLE"/>
+        <action name="LFSO_UP" category="ONFOOT VEHICLE"/>
+        <action name="LFSO_DOWN" category="ONFOOT VEHICLE"/>
+        <action name="LFSO_LEFT" category="ONFOOT VEHICLE"/>
+        <action name="LFSO_RIGHT" category="ONFOOT VEHICLE"/>
+        <action name="LFSO_SELECT" category="ONFOOT VEHICLE"/>
+        <action name="LFSO_BACK" category="ONFOOT VEHICLE"/>
+    </actions>
+    <inputBinding>
+        <actionBinding action="LFSO_OPEN"><binding device="KB_MOUSE_DEFAULT" input="KEY_lalt KEY_f"/></actionBinding>
+        <actionBinding action="LFSO_UP"><binding device="KB_MOUSE_DEFAULT" input="KEY_up"/></actionBinding>
+        <actionBinding action="LFSO_DOWN"><binding device="KB_MOUSE_DEFAULT" input="KEY_down"/></actionBinding>
+        <actionBinding action="LFSO_LEFT"><binding device="KB_MOUSE_DEFAULT" input="KEY_left"/></actionBinding>
+        <actionBinding action="LFSO_RIGHT"><binding device="KB_MOUSE_DEFAULT" input="KEY_right"/></actionBinding>
+        <actionBinding action="LFSO_SELECT"><binding device="KB_MOUSE_DEFAULT" input="KEY_return"/></actionBinding>
+        <actionBinding action="LFSO_BACK"><binding device="KB_MOUSE_DEFAULT" input="KEY_backspace"/></actionBinding>
+    </inputBinding>
 </modDesc>

@@ -1,0 +1,407 @@
+-- The panel renders a server snapshot. It never changes a farm balance.
+LFSOPanel = {visible=false}
+local P = LFSOPanel
+local names = {"OPEN","UP","DOWN","LEFT","RIGHT","SELECT","BACK"}
+local F,steps = LFSOFinance,{1,3,12}
+local increments = {100,10000,100000,1000000,10000000}
+function P.money(n)
+    if g_i18n and g_i18n.formatMoney then return g_i18n:formatMoney(n/100,2) end
+    return string.format("%.2f",n/100)
+end
+local money = P.money
+local function months(n) return n == 1 and "1 month" or n.." months" end
+local function schedule(amount,step)
+    return money(amount)..(step == 1 and " monthly" or step == 3 and " quarterly" or " annually")
+end
+local function cycle(i,d,list) return (i-1+d)%#list+1 end
+
+function P:register()
+    if self.events or not g_inputBinding then return end
+    self.events = {}
+    for _,key in ipairs(names) do
+        local action = InputAction["LFSO_"..key]
+        local _,id = g_inputBinding:registerActionEvent(action,self,self.action,false,true,false,key=="OPEN")
+        if id then
+            self.events[key] = id
+            g_inputBinding:setActionEventTextVisibility(id,false)
+        end
+    end
+end
+function P:rebind()
+    if self.frame then
+        -- The menu owns this view. Replacing field bindings must not discard the offer.
+        g_inputBinding:removeActionEventsByTarget(self)
+        self.events = nil
+        self:register()
+        return
+    end
+    self:stop()
+    self:register()
+end
+function P:toggle(on,frame)
+    local previous = self.frame
+    self.frame = on and frame or nil
+    if not on and self.visible and (g_server or g_client) then LFSORuntime:send(0,"close") end
+    self.visible = on
+    self.token,self.names = 0,nil
+    self.rows,self.selected,self.data,self.loan,self.offer,self.waiting = {},{},nil,nil,nil,false
+    self.index = 1
+    self.heading,self.note,self.screen = nil,nil,nil
+    if previous and previous ~= self.frame then previous:refresh() end
+    for k,id in pairs(self.events or {}) do
+        if k ~= "OPEN" then g_inputBinding:setActionEventActive(id,on and not frame) end
+    end
+    if on then self:send("view") end
+end
+function P:stop()
+    if self.events and g_inputBinding then
+        self.visible = false
+        self:toggle(false)
+        g_inputBinding:removeActionEventsByTarget(self)
+    end
+    self.events,self.visible = nil,false
+end
+function P:send(op,s)
+    self.waiting = true
+    if self.frame then self.frame:refresh() end
+    LFSORuntime:send(self.token,op,s)
+end
+function P:receive(data)
+    self:readView(data)
+    if self.frame then self.frame:refresh() end
+end
+function P:readView(data)
+    if not self.visible then return end
+    if data.refresh then
+        self.data,self.offer,self.loan,self.rows = nil,nil,nil,{}
+        self:send("view")
+        return
+    end
+    self.waiting,self.token = false,data.token
+    self.critical = false
+    if data.error or data.farm ~= g_currentMission:getFarmId() then
+        self.data,self.offer,self.loan,self.names = nil,nil,nil,nil
+        self.rows,self.heading,self.note = {},"Finance unavailable",data.error or "Farm changed"
+        return
+    end
+    if data.edit then
+        if not self.data or not self.offer then return end
+        self.offer,self.screen,self.index = nil,"new",self.loan and 5 or 6
+        self:build()
+        return
+    end
+    if data.offer and not self.data then return end
+    if data.offer then
+        self.offer,self.screen = data.offer,"offer"
+    else
+        self.data,self.loan,self.offer,self.screen = data,nil,nil,"home"
+        self.names,self.prices,self.messageIndex = {},{},1
+        local available, count, balance, overdue = 0,0,0,0
+        for i,item in ipairs(data.items) do
+            self.names[item.key],self.prices[item.key] = item.name.."  ["..i.."]",item.value
+            if item.lock == 0 then
+                available,count = available+item.value,count+1
+            end
+        end
+        for _,loan in ipairs(data.loans) do
+            if loan.state ~= "active" then data.blocked = true end
+            balance = balance+loan.amount
+            overdue = overdue+(loan.state == "active" and loan.past or loan.amount)
+        end
+        data.overview = {available=money(available),count=count,balance=money(balance),overdue=money(overdue)}
+    end
+    self.index = 1
+    self:build()
+end
+local function beginDraft(self,loan)
+    self.loan,self.offer,self.selected = loan,nil,{}
+    self.screen,self.index,self.step,self.inc = "new",1,1,3
+    self.amount = loan and loan.amount or 1000000
+    self.terms,self.order,self.checked = {},{},{}
+    for _,term in ipairs(F.durations[loan and loan.kind or "cash"]) do
+        if not loan or term <= loan.remaining+24 then self.terms[#self.terms+1] = term end
+    end
+    self.term = math.min(2,#self.terms)
+    local indices = {}
+    for i,item in ipairs(self.data.items) do indices[item.key] = i end
+    if loan then
+        for _,key in ipairs(loan.items) do
+            local i = indices[key]
+            if i then
+                self.order[#self.order+1] = i
+                self.checked[i] = true
+            end
+        end
+    end
+    for i,item in ipairs(self.data.items) do
+        if item.lock == 0 then self.order[#self.order+1] = i end
+    end
+end
+
+local function pendingNotice(l,d)
+    local prefix = "Loan #"..l.id.." in default. "
+    if l.state == "shortfall" then return prefix.."Balance due: "..money(l.amount) end
+    if l.deadline <= d.month then return prefix.."Recovery incomplete. The server will retry at month-end." end
+    return prefix.."Pay "..money(l.amount).." before the end of this month to stop repossession."
+end
+
+function P:build()
+    local rows,d = {},self.data
+    local function row(a,b,op,ref) rows[#rows+1]={a=a,b=b or "",op=op,ref=ref} end
+    self.note,self.critical = "",false
+    local rating = F.rating(d.score)
+    if self.screen == "home" then
+        self.heading = "Credit score  "..d.score.." / 850   "..rating.name.."     |     Cash  "..money(d.cash)
+        local notices = {}
+        for _,l in ipairs(d.loans) do
+            if l.state == "settling" then notices[#notices+1] = pendingNotice(l,d) end
+        end
+        for _,l in ipairs(d.loans) do
+            if l.state == "shortfall" then notices[#notices+1] = pendingNotice(l,d) end
+        end
+        local defaults = #notices
+        if d.message and d.message ~= "" then notices[#notices+1] = d.message end
+        for _,l in ipairs(d.loans) do
+            if l.state == "active" and l.past > 0 then
+                notices[#notices+1] = "Loan #"..l.id.." overdue. Pay "..money(l.past).." to bring it current."
+            elseif defaults == 0 and l.remaining and F.durations[l.kind][1] <= l.remaining+24 then
+                notices[#notices+1] = "Loan #"..l.id.." can be refinanced. Compare the cost before you accept."
+            end
+        end
+        if defaults == 0 then
+            row("New cash loan",rating.rate.."% annual interest","new")
+            notices[#notices+1] = "Your credit rating sets the rate and the "..rating.limit.."% collateral limit."
+        else
+            notices[#notices+1] = "You cannot borrow while a loan is in default."
+        end
+        for _,l in ipairs(d.loans) do
+            local status = l.state ~= "active" and "In default" or l.past > 0 and "Overdue" or "Current"
+            row("#"..l.id.."   "..l.kind.."   /   "..status,money(l.amount),"detail",l)
+        end
+        if #d.loans == 0 then row("No outstanding loans") end
+        self.messageIndex = math.min(self.messageIndex or 1,#notices)
+        self.critical = self.messageIndex <= defaults
+        self.note = notices[self.messageIndex]
+        row("Messages",self.messageIndex.." / "..#notices,"message",notices)
+    elseif self.screen == "new" then
+        local term = self.terms[self.term]
+        local value = 0
+        self.selected = {}
+        for _,i in ipairs(self.order) do
+            if self.checked[i] then
+                self.selected[#self.selected+1] = i
+                value = value+d.items[i].value
+            end
+        end
+        local cap = F.capacity(d.score,value)
+        local covered = self.amount <= cap
+        local maximum = #self.selected == 0 and "—" or money(cap)
+        self.heading = (self.loan and "Refinance loan #"..self.loan.id or "New cash loan").."    |    Max Available Loan  "..maximum
+        row("Credit score  "..d.score.." / 850",rating.rate.."% interest   /   "..rating.limit.."% collateral limit")
+        row("Loan term",term==12 and "1 year" or math.floor(term/12).." years","term")
+        row("Payment frequency",({"Monthly","Quarterly","Annual"})[self.step],"step")
+        if not self.loan then row("Amount adjustment",money(increments[self.inc]),"inc") end
+        row("Loan amount",money(self.amount),not self.loan and "amount" or nil)
+        row(self.loan and "Review refinancing" or "Review loan",#self.selected.." selected",covered and "quote" or nil)
+        for pos,i in ipairs(self.order) do
+            local mark = self.checked[i] and "[X]  " or "[ ]  "
+            row(pos.."   "..mark..self.names[d.items[i].key],money(d.items[i].value),"item",i)
+        end
+        if #self.selected == 0 then self.note = "Collateral required. Select equipment before review."
+        elseif not covered then self.note,self.critical = "Insufficient collateral. Reduce the amount or select more equipment.",true
+        else self.note = "Sale order runs from top to bottom. Move a row to change its position." end
+    elseif self.screen == "offer" then
+        local q = self.offer
+        self.heading = "Review   /   "..q.kind.."     |     Annual interest rate  "..q.rate.."%"
+        row(q.replace and "Accept refinancing" or "Accept loan",money(q.amount),"accept")
+        if q.replace then
+            row("Current payment",schedule(self.loan.payment,self.loan.step))
+            row("Refinancing fee",money(q.fee))
+            row("Cash after refinancing",money(d.cash-q.fee))
+            row("Net Loan Cost",(q.netCost>0 and "+" or "")..money(q.netCost))
+            self.note = "Refinancing adds one agreement and keeps your payment history. Your score can decrease at month-end."
+        else
+            row("Cash after loan",money(d.cash+q.amount))
+            if q.excess then self.note = "The collateral value exceeds the loan by "..money(q.cap-q.amount).."." end
+        end
+        row("Loan term",months(q.term))
+        row(q.replace and "New payment" or "Payment",schedule(q.payment,q.step))
+        row("First payment","In "..months(q.due-d.month))
+        row("Total interest",money(q.totalInterest))
+        row("Collateral",#q.items==1 and "1 item" or #q.items.." items")
+        row("Combined resale value",money(q.resale))
+        row("Collateral value",money(q.cap))
+    elseif self.screen == "order" then
+        self.heading = "Sale order   /   Loan #"..self.loan.id
+        row("Save sale order","","saveorder")
+        for pos,i in ipairs(self.order) do
+            local key = self.loan.items[i]
+            row(pos.."   "..(self.names[key] or "Unavailable"),"","move",i)
+        end
+        self.note = "Move a row to change its position. The first item sells first."
+    else
+        local l = self.loan
+        self.heading = "Loan #"..l.id.."     |     "..l.kind
+        if self.screen == "confirm" then
+            row("Confirm payment",money(self.pay),"confirm")
+            row("Cash after payment",money(d.cash-self.pay))
+            row("Balance after payment",money(l.amount-self.pay))
+            self.note = l.state == "settling" and "Full payment cancels repossession. The default stays on your record." or "This payment reduces your available cash."
+        elseif self.screen == "recovery" then
+            self.heading = "Repossession   /   Loan #"..l.id
+            row("Pay in full",money(l.amount),"payoff")
+            row("Cash after payoff",money(d.cash-l.amount))
+            row("Repossession",l.deadline <= d.month and "Recovery incomplete" or "End of this month")
+            local total = 0
+            for pos,key in ipairs(l.items) do
+                local value = self.prices[key]
+                local marked = total < l.amount
+                row(pos.."   "..(self.names[key] or "Unavailable"),marked and "Marked for repossession" or "")
+                if marked then total = total+(value or 0) end
+            end
+            row("Estimated sale proceeds",money(total))
+            row("Estimated cash returned",money(math.max(0,total-l.amount)))
+            self.note,self.critical = "Ensure all marked equipment is unattached and all cargo is unloaded to avoid unintended losses.",true
+        else
+            if l.state == "settling" then
+                row("View repossession",money(l.amount),"recovery")
+                self.note,self.critical = pendingNotice(l,d),true
+            else
+                row("Pay in full",money(l.amount),"payoff")
+                if l.past > 0 and l.state == "active" then row("Pay overdue amount",money(l.past),"catchup") end
+                row("Amount adjustment",money(increments[self.inc]),"inc")
+                row("Make a payment",money(self.pay),"partial")
+            end
+            row("Annual interest rate",l.rate.."%")
+            if l.state == "active" then
+                row("Regular payment",schedule(l.payment,l.step))
+                row("Next due",l.due > d.month and "In "..months(l.due-d.month) or "Overdue")
+                if l.oldest then row("Months until default",tostring(l.oldest+3-d.month)) end
+                if l.remaining and l.remaining+24 >= F.durations[l.kind][1] and not d.blocked then
+                    row("Refinance loan","Review terms","refinance")
+                else row("Refinancing","Unavailable") end
+                if #l.items>1 then row("Sale order","Change order","order") end
+            end
+            for pos,key in ipairs(l.items) do row("Collateral "..pos,self.names[key] or "Unavailable") end
+        end
+    end
+    self.rows = rows
+end
+function P:action(action)
+    if self.frame or (g_gui and g_gui:getIsGuiVisible()) then return end
+    self:navigate(action)
+end
+function P:navigate(action)
+    local a = InputAction
+    if action == a.LFSO_OPEN then self:toggle(not self.visible) return end
+    if not self.visible or self.waiting or not self.data then return end
+    if self.data.farm ~= g_currentMission:getFarmId() then self:toggle(false) return end
+    if action == a.LFSO_BACK then
+        if self.screen == "home" then self:toggle(false) return end
+        if self.screen == "offer" then self:send("edit") return end
+        local back = {confirm=self.loan and self.loan.state=="settling" and "recovery" or "detail",
+                      recovery="detail",order="detail",new=self.loan and "detail" or "home"}
+        self.screen,self.index = back[self.screen] or "home",1
+    elseif action == a.LFSO_UP or action == a.LFSO_DOWN then
+        self.index = cycle(self.index,action == a.LFSO_UP and -1 or 1,self.rows)
+        return
+    else
+        local entry = self.rows[self.index]
+        if not entry then return end
+        local op = entry.op
+        local change = action == a.LFSO_LEFT and -1 or 1
+        local inc = increments[self.inc or 3]
+        if op == "message" then
+            self.messageIndex = cycle(self.messageIndex,change,entry.ref)
+        elseif (op == "item" or op == "move") and action ~= a.LFSO_SELECT then
+            for pos,i in ipairs(self.order) do
+                if i == entry.ref then
+                    local other = pos+change
+                    if self.order[other] then
+                        self.order[pos],self.order[other] = self.order[other],i
+                        self.index = self.index+change
+                    end
+                    break
+                end
+            end
+        elseif op == "term" then
+            self.term = cycle(self.term,change,self.terms)
+            if self.terms[self.term]==12 then self.step = math.min(2,self.step) end
+        elseif op == "step" then
+            self.step = cycle(self.step,change,self.terms[self.term]==12 and {1,3} or steps)
+        elseif op == "inc" then self.inc = cycle(self.inc,change,increments)
+        elseif op == "amount" then self.amount = math.max(100,math.min(1000000000000,self.amount+change*inc))
+        elseif op == "partial" and action ~= a.LFSO_SELECT then
+            self.pay = math.min(self.loan.amount,math.max(100,self.pay+change*inc))
+        elseif action ~= a.LFSO_SELECT then return
+        elseif op == "new" then beginDraft(self,nil)
+        elseif op == "refinance" then beginDraft(self,self.loan)
+        elseif op == "recovery" then self.screen,self.index = "recovery",1
+        elseif op == "order" then
+            self.order,self.screen,self.index = {},"order",1
+            for i in ipairs(self.loan.items) do self.order[i]=i end
+        elseif op == "saveorder" then
+            self:send("order",self.loan.id.."|"..table.concat(self.order,","))
+            return
+        elseif op == "detail" then
+            self.loan,self.inc,self.index,self.screen = entry.ref,3,1,"detail"
+            self.pay = math.min(100000,entry.ref.amount)
+        elseif op == "item" then
+            if self.checked[entry.ref] or #self.selected < 128 then
+                self.checked[entry.ref] = not self.checked[entry.ref]
+            end
+        elseif op == "quote" then
+            local term,step = self.terms[self.term],steps[self.step]
+            local fields = self.loan and {self.loan.id,term,step} or {"cash",self.amount,0,term,step}
+            self:send(self.loan and "refinance" or "quote",table.concat(fields,",").."|"..table.concat(self.selected,","))
+            return
+        elseif op == "accept" then self:send("accept") return
+        elseif op == "payoff" or op == "catchup" or op == "partial" then
+            if op == "payoff" then self.pay = self.loan.amount end
+            if op == "catchup" then self.pay = self.loan.past end
+            self.index,self.screen = 1,"confirm"
+        elseif op == "confirm" then
+            self:send("pay",self.loan.id..","..self.pay)
+            return
+        end
+    end
+    self:build()
+end
+
+local function label(x,y,size,text,right)
+    setTextAlignment(right and RenderText.ALIGN_RIGHT or RenderText.ALIGN_LEFT)
+    local w = getTextWidth(size,text)
+    renderText(x,y,w > 0.28 and size*0.28/w or size,text)
+end
+function P:draw()
+    if self.data and (self.data.farm ~= g_currentMission:getFarmId() or
+        (g_currentMission.missionInfo.isMultiplayer and not g_currentMission:getHasPlayerPermission(Farm.PERMISSION.MANAGE_RIGHTS))) then
+        self:toggle(false)
+        return
+    end
+    if self.frame or (g_gui and g_gui:getIsGuiVisible()) then return end
+    drawFilledRect(0.18,0.11,0.64,0.78,0.018,0.05,0.05,0.97)
+    drawFilledRect(0.18,0.88,0.64,0.01,1,0.68,0.2,1)
+    setTextAlignment(RenderText.ALIGN_LEFT)
+    setTextColor(1,0.74,0.35,1)
+    renderText(0.205,0.825,0.027,"LFSO    /    FINANCE")
+    setTextColor(1,1,1,1)
+    renderText(0.205,0.78,0.022,self.waiting and "Waiting for server" or self.heading or "")
+    if not self.waiting then
+        local start = math.max(1,self.index-10)
+        for i=start,math.min(start+10,#self.rows) do
+            local y = 0.719-(i-start)*0.043
+            if i == self.index then drawFilledRect(0.194,y-0.009,0.612,0.04,0.085,0.31,0.28,1) end
+            label(0.205,y,0.019,self.rows[i].a)
+            label(0.795,y,0.019,self.rows[i].b,true)
+        end
+        setTextAlignment(RenderText.ALIGN_LEFT)
+        setTextColor(1,0.78,0.45,1)
+        if self.critical then setTextColor(1,0.35,0.3,1) end
+        local w = getTextWidth(0.017,self.note or "")
+        renderText(0.205,0.216,w > 0.59 and 0.017*0.59/w or 0.017,self.note or "")
+    end
+    setTextColor(0.8,0.87,0.86,1)
+    renderText(0.205,0.155,0.016,"Up / Down   Navigate       Left / Right   Adjust       Enter   Select       Backspace   Back")
+    setTextColor(1,1,1,1)
+end

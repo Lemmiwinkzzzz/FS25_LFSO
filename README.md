@@ -2,39 +2,36 @@
 
 # Lemmi's Farm Systems Overhaul (LFSO)
 
-**Farming Simulator 25 · PC** · By Lemmiwinkzzzz
+**PC · Development build 0.3.0.0 · Lemmiwinkzzzz**
 
-**In development.** No playable build is available.
+[Download the LFSO test package](FS25_LFSO.zip) · [Design decisions](docs/DESIGN_DECISIONS.md) · [Verification](qa/verification.md)
 
-**[Master design decisions](docs/DESIGN_DECISIONS.md)** · Read this record before each change. Update it when a decision changes. It stays separate from the game download.
+**Use a disposable save.** First use on an existing farm clears the standard loan and converts leased equipment to owned equipment. Default can permanently remove equipment and cargo. Back up the complete save before testing. Do not use this build on a live farm.
 
-LFSO will provide one download. All included modules run together. The core connects the modules and adds no gameplay of its own.
+## Test scope
 
-## Planned modules
+The core and finance module run together. The build includes cash loans, credit scoring, collateral order, payment collection, refinancing and default recovery. The menu uses development controls. The final layouts, controller keypad, detailed credit report and direct purchase financing remain incomplete. Live game, multiplayer and performance verification is pending.
 
-| Module | Purpose |
-| --- | --- |
-| Economy and Finance | Manage loans, purchase financing, credit, collateral, payments and refinancing. |
-| Equipment Maintenance and the Used Market | Manage equipment condition, repairs and used equipment transactions. |
+Install the intact `FS25_LFSO.zip` in the mods folder. Enable LFSO on a test save. Use the same package on the server and each client.
 
-Development starts with the core and Economy and Finance.
+- Open the first LFSO tab or press Left Alt + F in the field.
+- Select **New cash loan**. Set the amount, term and payment frequency. Select equipment. Move a row to change sale order. Review the loan before acceptance.
+- Open an agreement to make a payment, change the sale order or check refinancing eligibility. Review the fee and net cost before acceptance.
+- For a default, read the first message. Open the loan and select **View repossession** if a sale is pending. Unload and detach marked equipment. Full payment before the deadline cancels repossession.
+- In the field panel, use Up and Down to select a row. Use Left and Right to adjust it. Use Enter to activate and Backspace to return. In the menu, use the corresponding buttons.
 
-## Multiplayer and performance
+Older development saves with overdue loans lack the original installment dates. This build rejects those records. Use a new test save.
 
-Each change requires checks in single-player, player-hosted multiplayer and dedicated server sessions. Tests must cover synchronization, farm permissions, processing time, memory use and network traffic.
+## Development
 
-Use the [test record](qa/verification.md) for each change. Multiplayer and performance tests are pending.
-
-## Development package
-
-Run these commands from the repository root with Python 3.
+Use Python 3 and Lua 5.4. The test runner can use the Lua 5.4 shared library.
 
 ```sh
-python tools/build.py
-python tools/build.py --check
+python3 tools/test.py
+python3 tools/build.py
+python3 tools/build.py --check
 ```
 
-The first command creates `FS25_LFSO.zip`. The second command compares the ZIP with the source files. The current package contains the descriptor and icon only. It has no active gameplay module.
+The ZIP includes the descriptor, icon, menu layout and registered Lua files. Design records and tests stay outside the download.
 
-- [Core design](scripts/core/README.md) contains the early design for saved data and multiplayer synchronization.
-- [Economy and Finance](scripts/modules/finance/) is the first planned module.
+See the [core](scripts/core/README.md) and [finance](scripts/modules/finance/README.md) notes.

@@ -32,7 +32,11 @@ def package_files():
     if sorted(scripts) != sources:
         raise ValueError("List each Lua file in scripts exactly once in modDesc.xml.")
 
-    return [descriptor, icon] + [ROOT / name for name in scripts]
+    menu = ROOT / "gui" / "LFSOMenu.xml"
+    frame = ET.parse(menu).getroot()
+    if frame.tag != "GUI" or frame.find(".//*[@id='lfsoBody']") is None:
+        raise ValueError("Check the LFSO menu frame.")
+    return [descriptor, icon, menu] + [ROOT / name for name in scripts]
 
 
 def build(files):

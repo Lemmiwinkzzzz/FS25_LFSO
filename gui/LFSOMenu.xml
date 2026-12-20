@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GUI>
+    <GuiElement profile="uiInGameMenuFrame" id="lfsoContent">
+        <GuiElement profile="fs25_menuHeaderPanel">
+            <Text profile="fs25_menuHeaderTitle" text="LFSO   /   Farm finance"/>
+        </GuiElement>
+        <GuiElement id="lfsoBody" anchors="0 0 1 1" pivot="0 1" position="0px -35px" size="1380px 760px" onDraw="drawBody">
+            <Button id="lfsoRow1" anchors="0 0 1 1" pivot="0 1" position="0px -122px" size="922px 62px" onClick="choose1" onDraw="drawControl"/>
+            <Button id="lfsoRow2" anchors="0 0 1 1" pivot="0 1" position="0px -187px" size="922px 62px" onClick="choose2" onDraw="drawControl"/>
+            <Button id="lfsoRow3" anchors="0 0 1 1" pivot="0 1" position="0px -252px" size="922px 62px" onClick="choose3" onDraw="drawControl"/>
+            <Button id="lfsoRow4" anchors="0 0 1 1" pivot="0 1" position="0px -317px" size="922px 62px" onClick="choose4" onDraw="drawControl"/>
+            <Button id="lfsoRow5" anchors="0 0 1 1" pivot="0 1" position="0px -382px" size="922px 62px" onClick="choose5" onDraw="drawControl"/>
+            <Button id="lfsoRow6" anchors="0 0 1 1" pivot="0 1" position="0px -447px" size="922px 62px" onClick="choose6" onDraw="drawControl"/>
+            <Button id="lfsoRow7" anchors="0 0 1 1" pivot="0 1" position="0px -512px" size="922px 62px" onClick="choose7" onDraw="drawControl"/>
+            <Button id="lfsoRow8" anchors="0 0 1 1" pivot="0 1" position="0px -577px" size="922px 62px" onClick="choose8" onDraw="drawControl"/>
+            <Button id="lfsoPrev" anchors="0 0 1 1" pivot="0 1" position="0px -657px" size="196px 54px" onClick="previousRows" onDraw="drawControl"/>
+            <Button id="lfsoNext" anchors="0 0 1 1" pivot="0 1" position="726px -657px" size="196px 54px" onClick="nextRows" onDraw="drawControl"/>
+            <Button id="lfsoLess" anchors="0 0 1 1" pivot="0 1" position="966px -357px" size="184px 58px" onClick="decrease" onDraw="drawControl"/>
+            <Button id="lfsoMore" anchors="0 0 1 1" pivot="0 1" position="1170px -357px" size="184px 58px" onClick="increase" onDraw="drawControl"/>
+            <Button id="lfsoApply" anchors="0 0 1 1" pivot="0 1" position="966px -471px" size="388px 63px" onClick="applyChoice" onDraw="drawControl"/>
+            <Button id="lfsoBack" anchors="0 0 1 1" pivot="0 1" position="966px -552px" size="388px 58px" onClick="returnToList" onDraw="drawControl"/>
+        </GuiElement>
+    </GuiElement>
+</GUI>

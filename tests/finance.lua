@@ -1,0 +1,169 @@
+dofile("scripts/core/Core.lua")
+dofile("scripts/modules/finance/Finance.lua")
+dofile("scripts/modules/finance/Service.lua")
+local F,C,S = LFSOFinance,LFSOCore,LFSOService
+local inv = {a={value=20000000,name="A"},b={value=10000000,name="B"},c={value=10000000,name="C"}}
+local function request(amount,step,items)
+    return {kind="cash",term=60,step=step,amount=amount,cost=0,items=items or {"a","b"}}
+end
+local function open(step)
+    local f = F.new(0,0,0)
+    local q = assert(F.quote(f,request(5000000,step),inv))
+    return f,assert(F.accept(f,q,inv,0))
+end
+local function assets() return 40000000 end
+local function noSale() error("Early or repeated recovery") end
+local function tick(f,cash,sell)
+    return F.advance(f,f.month+1,cash or 0,assets,sell or noSale)
+end
+local function reload(f)
+    return S.prepare(C.unpack(C.pack({version=2,farms={f}}))).farms[1]
+end
+for _,case in ipairs({{300,8,75},{579,8,75},{580,7,80},{669,7,80},{670,6,85},
+                       {739,6,85},{740,5,90},{799,5,90},{800,4,95},{850,4,95}}) do
+    local f = F.new(0,0,0)
+    f.score = case[1]
+    local cap = case[3]*100000
+    local offer = assert(F.quote(f,request(cap,1,{"b"}),inv))
+    assert(offer.rate == case[2] and offer.cap == cap)
+    assert(not F.quote(f,request(cap+1,1,{"b"}),inv))
+    assert(F.quote(f,request(cap,1,{"b","c"}),inv).excess)
+    assert(not F.quote(f,request(cap+1,1,{"b","c"}),inv).excess)
+end
+for _,step in ipairs({1,3,12}) do
+    local f,l = open(step)
+    for m=1,step do tick(f) end
+    assert(f.history==40 and l.missed==1)
+    for m=1,2 do tick(f) end
+    local x = reload(f)
+    local first = x.loans[1].arrears[1]
+    local amount = first.principal+first.interest
+    -- A payment on the last possible date moves the deadline to the next unpaid bill.
+    assert(tick(x,amount)==-amount and x.loans[1].state=="active")
+    if step==1 then assert(x.loans[1].arrears[1].month==2) end
+    if step==12 then assert(x.history==40 and x.loans[1].missed==0) end
+    assert(F.pay(f,l.id,1,1))
+    tick(f)
+    assert(l.defaultMonth==step+3 and l.deadline==step+4 and l.state=="settling")
+    assert(l.rate==0 and f.history==(step==1 and 0 or step==3 and 10 or 20))
+    local debt = F.balance(l)
+    local copy = reload(f)
+    assert(not F.pay(copy,l.id,debt-1,debt))
+    assert(F.pay(copy,l.id,debt,debt) and #copy.loans==0 and not next(copy.pledged))
+    tick(copy)
+    assert(copy.history==f.history)
+    local count = 0
+    tick(f,0,function(key) count=count+1 assert(key=="a") return nil end)
+    assert(count==1 and F.balance(l)==debt and f.pledged.a==l.id)
+    local saved = reload(f)
+    local sold = {}
+    local function recover(key)
+        sold[#sold+1]=key
+        return key=="a" and 0 or debt+1234
+    end
+    assert(tick(saved,0,recover)==1234 and table.concat(sold)=="ab")
+    assert(#saved.loans==0 and not next(saved.pledged))
+    assert(F.advance(saved,saved.month,0,assets,noSale)==0)
+end
+-- A missed last payment cannot leave interest stranded after the final retry.
+local f,l=open(1)
+for i=1,59 do tick(f,9000000) end
+tick(f)
+assert(l.missed==1)
+assert(tick(f,9000000)<0 and #f.loans==0)
+-- Advance a rating twice. A rating drop cancels the unused offer permanently
+-- until the farm reaches a new high.
+f,l=open(1)
+f.history=100
+tick(f,9000000)
+assert(l.eligible)
+local highest=l.highest
+f.history=0
+tick(f,9000000)
+assert(not l.eligible and l.highest==highest)
+f.history=100
+tick(f,9000000)
+assert(not l.eligible and l.highest==highest)
+-- Two managers receive the same offer. Only one can commit.
+local game = {money=1000000}
+function game:cash() return self.money end
+function game:post(_,amount) self.money=self.money+amount end
+function game:authorize(peer) return peer.farm end
+function game:inventory() return inv end
+local core=C.new(game,{S})
+local data=core.data.modules.finance
+local a,b={farm=1},{farm=1}
+local function send(peer,view,op,args)
+    return core:request(peer,"finance",view and view.token or 0,op or "view",args)
+end
+f,l=open(1)
+data.farms[1]=f
+local view=send(a)
+assert(view.items[1].key=="b" and view.items[2].key=="c" and view.items[3].key=="a")
+view=send(a,view,"order",{id=1,indices={1,1}})
+assert(l.items[1]=="a")
+view=send(a,view,"order",{id=1,indices={2,1}})
+assert(l.items[1]=="b" and l.items[2]=="a")
+local args={id=1,indices={2},term=36,step=3}
+assert(not send(a,view,"refinance",args).offer)
+f.history=100
+tick(f,9000000)
+assert(l.eligible and l.highest==740)
+local function quote(peer) return send(peer,send(peer),"refinance",args) end
+local offer=quote(a)
+assert(offer.offer and offer.offer.rate==5 and offer.offer.amount==F.balance(l))
+local fee=100000+math.floor(F.balance(l)/50+0.5)
+assert(offer.offer.fee==fee)
+game.money=fee-1
+assert(send(a,offer,"accept").message:find("Insufficient") and l.eligible)
+game.money=1000000
+offer=quote(a)
+inv.c.value=inv.c.value-1
+assert(send(a,offer,"accept").message:find("changed") and game.money==1000000)
+args.indices={1}  -- The lower resale price now places c before b on a fresh view.
+local left,right=quote(a),quote(b)
+local v=send(a,left,"accept")
+assert(v.loans[1].id==1 and v.loans[1].step==3 and v.loans[1].rate==5)
+assert(send(b,right,"accept").error and send(a,left,"accept").error)
+local updated=data.farms[1]
+assert(game.money==1000000-fee and updated.pledged.c==1 and not updated.pledged.a and not updated.pledged.b)
+assert(updated.pending==0 and #updated.opened==2 and not updated.loans[1].eligible)
+assert(not quote(a).offer)
+assert(C.new(game,{S},core:save()):save()==core:save())
+-- The term cap follows early payments, even if the old contractual end date is later.
+f,l=open(1)
+assert(F.pay(f,1,l.principal-100000,9000000))
+l.eligible=true
+local req=request(F.balance(l),1)
+req.replace=1
+assert(not F.quote(f,req,inv))
+req.term=24
+assert(F.quote(f,req,inv))
+print("PASS: rating limits, monthly retries, escrow, final payment, sale order and concurrent refinancing")
+
+-- A filtered inventory is not proof of absence. Require a complete fleet check.
+f,l=open(1)
+for _=1,4 do tick(f) end
+data.farms[1]=f
+local scans,complete = 0,false
+function game:exists() return true end
+function game:assets() return 0 end
+function game:inventory()
+    scans=scans+1
+    return {b=inv.b},complete and {b=true} or nil
+end
+function game:recover(id,item,key)
+    if not item then return nil end
+    assert(key=="b")
+    return item.value
+end
+local before=game.money
+S.period(data,game,5)
+assert(game.money==before and scans==1 and l.items[1]=="a")
+local frozen=F.balance(l)
+complete=true
+S.period(data,game,6)
+assert(game.money==before+inv.b.value-frozen and scans==2 and #f.loans==0)
+S.period(data,game,6)
+assert(scans==2 and game.money==before+inv.b.value-frozen)
+print("PASS: confirmed missing equipment, incomplete fleet and single recovery credit")
