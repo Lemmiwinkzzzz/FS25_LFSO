@@ -2,7 +2,7 @@
 
 # Lemmi's Farm Systems Overhaul (LFSO)
 
-**PC · Development build 0.4.1.0 · Lemmiwinkzzzz**
+**PC · Development build 0.4.2.0 · Lemmiwinkzzzz**
 
 [Download the LFSO test package](FS25_LFSO.zip) · [Design decisions](docs/DESIGN_DECISIONS.md) · [Verification](qa/verification.md)
 
@@ -37,6 +37,6 @@ python3 tools/build.py
 python3 tools/build.py --check
 ```
 
-The ZIP includes the descriptor, icon, credit scale, menu layout and registered Lua files. Design records and tests stay outside the download.
+The ZIP includes the descriptor, icon, menu graphics, credit scale, menu layout and registered Lua files. Design records and tests stay outside the download.
 
 See the [core](scripts/core/README.md) and [finance](scripts/modules/finance/README.md) notes.

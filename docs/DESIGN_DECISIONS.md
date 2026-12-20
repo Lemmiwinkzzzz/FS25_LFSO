@@ -487,6 +487,13 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 - U25. Calendar tests covered January carryover and conversion of retained events. Check the period, latitude and year against the game before release.
 - The [verification record](../qa/verification.md) gives the results and limits. The checks do not change any approved rule.
 
+### Development check for 0.4.2.0
+
+- U01–U04 and U08. The menu uses the available area between the native tab rail and footer. The tab uses a separate mask. The controller symbols use the approved directional cues. The overview retains the primary message and credit effects.
+- U07, U20 and U24. The keypad and both confirmations exclude covered form text and disable background controls. The menu uses a separate drawing layer for the dialog.
+- U10 and U26. Collateral and recovery use the same row positions for selection controls and locks. The five visible rows retain the manual order.
+- The [verification record](../qa/verification.md) covers simulated layouts, input, performance and four clients. Live checks remain open. This correction changes no finance rule or setting.
+
 ## Open items
 
 **Open** — The following items require confirmation or test evidence. Record each result under its corresponding ID.

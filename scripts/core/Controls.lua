@@ -5,11 +5,13 @@ local C = LFSOControls
 C.__index = C
 local floor,abs = math.floor,math.abs
 C.colors = {
-    bg={.004,.011,.014}, tile={.012,.030,.033}, edge={.044,.084,.083},
-    inset={.005,.016,.019}, white={.92,.96,.94}, muted={.52,.63,.61},
-    mint={.255,.79,.51}, lime={.55,.91,.11}, green={.017,.086,.059},
-    red={1,.34,.30}, alert={.065,.019,.021}, amber={1,.50,.19},
-    caution={.07,.033,.01}, blue={.37,.71,.94}, info={.009,.030,.043}, black={.001,.003,.004,.78}
+    bg={.006,.013,.016}, tile={.019,.032,.035}, edge={.066,.102,.106},
+    inset={.009,.019,.023}, white={.93,.96,.95}, muted={.56,.64,.63},
+    mint={.25,.78,.51}, lime={.57,.92,.13}, green={.024,.068,.048},
+    red={1,.35,.31}, alert={.087,.024,.024}, amber={1,.51,.19},
+    caution={.078,.042,.018}, blue={.37,.71,.94}, info={.013,.033,.043}, black={0,.003,.004,.82},
+    header={.013,.024,.027}, border={.038,.066,.070}, key={.027,.052,.059},
+    active={.035,.092,.059}, footer={.003,.008,.009}
 }
 local col=C.colors
 function C.new()
@@ -18,19 +20,36 @@ end
 function C:box(x,y,w,h,color)
     self.draws[#self.draws+1]={x=x,y=y,w=w,h=h,color=color}
 end
-function C:line(x,y,w,text,size,color,align)
-    self.draws[#self.draws+1]={x=x,y=y,w=w,text=tostring(text),size=size or 20,
-        color=color or col.white,align=align}
+function C:surface(x,y,w,h,color,stroke,id)
+    local ratio=w/h
+    local mask
+    if h>=140 then mask=ratio<1.5 and "tall" or "panel"
+    elseif ratio>5 then mask="strip"
+    else mask=ratio<2 and "keyRound" or "key" end
+    self.draws[#self.draws+1]={x=x,y=y,w=w,h=h,color=color,mask=mask,stroke=stroke,id=id}
+end
+function C:icon(key,x,y,size,ink)
+    self.draws[#self.draws+1]={x=x,y=y,w=size,h=size,icon=key,color=ink or col.lime}
+end
+function C:line(x,y,w,text,size,color,align,bold,symbol,tint)
+    local label={x=x,y=y,w=w,text=tostring(text),size=size or 20,
+        color=color or col.white,align=align,bold=bold==true}
+    if symbol then label.symbol,label.tint=symbol,tint or col.lime end
+    self.draws[#self.draws+1]=label
 end
 function C:field(id,x,y,w,h,run,adjust,scroll)
     local f={id=id,x=x,y=y,w=w,h=h,run=run,adjust=adjust,scroll=scroll}
     self.fields[#self.fields+1],self.byId[id]=f,f
     return f
 end
-function C:button(id,x,y,w,h,label,run,primary)
-    self:box(x,y,w,h,run and (primary and col.green or col.edge) or col.inset)
-    self:line(x+9,y+(h-20)/2,w-18,label,20,run and col.white or col.muted,"center")
-    if run then self:field(id,x,y,w,h,run) end
+function C:button(id,x,y,w,h,label,run,primary,symbol)
+    local face=run and (primary and col.active or col.key) or col.inset
+    local digit=id:match("^key%d")
+    self:surface(x,y,w,h,face,run and primary and col.mint or col.edge,id)
+    local size=digit and 27 or 19
+    self:line(x+9,y+(h-size)/2-1,w-18,label,size,run and (digit and primary and col.lime or col.white)
+        or col.muted,"center",true,symbol,run and col.lime or col.muted)
+    if run then self:field(id,x,y,w,h,run).framed=true end
 end
 function C:at(x,y)
     for i=#self.fields,1,-1 do
@@ -58,45 +77,164 @@ function C:neighbor(id,dx,dy)
     return best
 end
 
-function C:draw(body,focus,overlay)
-    local x,top=body.absPosition[1],body.absPosition[2]+body.absSize[2]
-    local w,h=body.absSize[1]/1380,body.absSize[2]/760
-    for _,r in ipairs(self.draws) do
-        local a,b=x+r.x*w,top-r.y*h
+-- All glyphs share one texture. Compute UVs once per menu registration.
+function C.loadArt(directory)
+    local ref={512,512}
+    local uv={}
+    for n,key in ipairs({"A","B","X","Y","L","vertical","horizontal","D","LB","RB",
+        "info","ok","warning","unchecked","checked","lock","left","right","drag","arrow",
+        "dot","tick","dash","pointer"}) do
+        uv[key]=GuiUtils.getUVs({(n-1)%8*64,floor((n-1)/8)*64,64,64},ref)
+    end
+    uv.strip=GuiUtils.getUVs({2,194,508,56},ref)
+    uv.key=GuiUtils.getUVs({2,258,252,76},ref)
+    uv.keyRound=GuiUtils.getUVs({258,258,252,76},ref)
+    uv.panel=GuiUtils.getUVs({2,342,332,168},ref)
+    uv.tall=GuiUtils.getUVs({338,342,172,168},ref)
+    return {uv=uv,overlay=Overlay.new(directory.."gui/menu.dds",0,0,1,1)}
+end
+local function stamp(art,name,x,y,w,h,ink)
+    local texture=art.overlay
+    if art.last~=name then
+        texture:setUVs(art.uv[name])
+        art.last=name
+    end
+    if art.ink~=ink then
+        texture:setColor(ink[1],ink[2],ink[3],ink[4] or 1)
+        art.ink=ink
+    end
+    texture:setPosition(x,y)
+    texture:setDimension(w,h)
+    texture:render()
+end
+
+-- The page fills the free area. Dialogs, dial and icons use uniform pixel
+-- scaling. The inverse transform uses the same centre and scale for clicks.
+local function transform(area,modal)
+    local x,y=area.absPosition[1],area.absPosition[2]
+    local w,h=area.absSize[1]/1380,area.absSize[2]/760
+    if modal then
+        local k=math.min(w*area.aspect,h)
+        x,y=x+690*(w-k/area.aspect),y+380*(h-k)
+        w,h=k/area.aspect,k
+    end
+    return x,y+760*h,w,h
+end
+function C:coordinates(area,x,y)
+    local left,top,w,h=transform(area,self.modal)
+    return (x-left)/w,(top-y)/h
+end
+
+-- Text can be queued separately from filled rectangles in the game. Never
+-- submit covered labels. Flush the retained background before the foreground.
+function C:beginModal(source,x,y,w,h)
+    self.fields,self.byId,self.track,self.draws={},{},nil,{}
+    self.modal=true
+    for _,r in ipairs(source or {}) do
+        local outside=r.x+r.w<=x-3 or r.x>=x+w+3 or r.y+(r.h or r.size)<=y-3 or r.y>=y+h+3
+        if outside or (not r.text and not r.icon and not r.gauge) then
+            self.draws[#self.draws+1]=r
+        end
+    end
+    self:box(0,0,1380,760,col.black)
+    self.layer=#self.draws
+end
+
+local function drawDial(r,overlay,art,cx,cy,k,aspect)
+    local size=r.w*k
+    overlay:setPosition(cx-size/(2*aspect),cy-size/4)
+    overlay:setDimension(size/aspect,size/2)
+    overlay:render()
+    local ax,ay=cx+r.dx*k/aspect,cy+r.dy*k
+    stamp(art,"dot",ax-9*k/aspect,ay-9*k,18*k/aspect,18*k,col.bg)
+    stamp(art,"dot",ax-6*k/aspect,ay-6*k,12*k/aspect,12*k,col.white)
+end
+
+-- Measure with the active font. Retain positions until the view or bounds change.
+local function layoutLabel(r,x,top,w,h,dx,dy)
+    local a,b=x+r.x*w,top-r.y*h
+    local tw,th=w,h
+    if r.dialX then
+        a=a+(r.dialX-r.x)*(w-dx)
+        b=b-(r.dialY-r.y)*(h-dy)
+        tw,th=dx,dy
+    end
+    local size=r.size*dy
+    local measured=getTextWidth(size,r.text)
+    local room=r.w*tw
+    if r.symbol then
+        room=room-36*dx
+        r.iconX,r.iconY=a+(room-math.min(room,measured))/2,b-(r.size*h+26*dy)/2
+        a=a+18*dx
+    end
+    r.font=measured>room and size*room/measured or size
+    r.anchor=RenderText.ALIGN_LEFT
+    if r.align=="right" then
+        r.anchor,a=RenderText.ALIGN_RIGHT,a+r.w*tw
+    elseif r.align=="center" then
+        r.anchor,a=RenderText.ALIGN_CENTER,a+r.w*tw/2
+    end
+    r.tx,r.ty=a,b-(r.size*th+r.font)/2
+end
+
+function C:draw(area,focus,overlay,art)
+    local x,top,w,h=transform(area,false)
+    local ratio=area.aspect
+    local k=math.min(w*ratio,h)
+    local dx,dy=k/ratio,k
+    local bold,ink,alignment=false,nil,nil
+    local resize=self.width~=w or self.height~=h or self.aspect~=ratio
+    self.width,self.height,self.aspect=w,h,ratio
+    setTextBold(false)
+    for i,r in ipairs(self.draws) do
         local c=r.color
         if r.text then
-            if r.scale~=h or r.width~=w then
-                local size=r.size*h
-                local measured=getTextWidth(size,r.text)
-                r.font=measured>r.w*w and size*r.w*w/measured or size
-                r.scale,r.width=h,w
+            if bold~=r.bold then bold=r.bold setTextBold(bold) end
+            if resize then
+                layoutLabel(r,x,top,w,h,dx,dy)
             end
-            if r.align=="right" then
-                setTextAlignment(RenderText.ALIGN_RIGHT)
-                a=a+r.w*w
-            elseif r.align=="center" then
-                setTextAlignment(RenderText.ALIGN_CENTER)
-                a=a+r.w*w/2
-            else setTextAlignment(RenderText.ALIGN_LEFT) end
-            setTextColor(c[1],c[2],c[3],1)
-            renderText(a,b-r.font,r.font,r.text)
-        elseif r.gauge then
-            if overlay then
-                overlay:setPosition(a,b-r.h*h)
-                overlay:setDimension(r.w*w,r.h*h)
-                overlay:render()
+            if r.symbol then stamp(art,r.symbol,r.iconX,r.iconY,26*dx,26*dy,r.tint) end
+            if alignment~=r.anchor then alignment=r.anchor setTextAlignment(alignment) end
+            if ink~=c then
+                ink=c
+                setTextColor(c[1],c[2],c[3],c[4] or 1)
             end
-        else drawFilledRect(a,b-r.h*h,r.w*w,r.h*h,c[1],c[2],c[3],c[4] or 1) end
+            renderText(r.tx,r.ty,r.font,r.text)
+        else
+            local a,b=x+r.x*w,top-r.y*h
+            if i==self.layer then
+                new2DLayer()
+                ink,alignment=nil,nil
+                drawFilledRect(a,b-r.h*h,r.w*w,r.h*h,c[1],c[2],c[3],c[4])
+                x,top,w,h=transform(area,true)
+            elseif r.icon then
+                stamp(art,r.icon,a+r.w*(w-dx)/2,b-r.h*(h+dy)/2,r.w*dx,r.h*dy,c)
+            elseif r.gauge then
+                drawDial(r,overlay,art,a+r.w*w/2,b-r.h*h/2,k,ratio)
+            elseif r.mask then
+                local width,height=r.w*w,r.h*h
+                local active=r.id and r.id==focus and i>(self.layer or 0)
+                if active or r.stroke then
+                    local border=active and 2 or 1
+                    stamp(art,r.mask,a,b-height,width,height,active and col.lime or r.stroke)
+                    a,b=a+border*dx,b-border*dy
+                    width,height=width-2*border*dx,height-2*border*dy
+                end
+                stamp(art,r.mask,a,b-height,width,height,c)
+            else drawFilledRect(a,b-r.h*h,r.w*w,r.h*h,c[1],c[2],c[3],c[4] or 1) end
+        end
     end
     local f=self.byId[focus]
-    if f then
+    if f and not f.framed then
         local a,b=x+f.x*w,top-(f.y+f.h)*h
         local width,height=f.w*w,f.h*h
-        drawFilledRect(a,b,width,2*h,.55,.91,.11,1)
-        drawFilledRect(a,b+height-2*h,width,2*h,.55,.91,.11,1)
-        drawFilledRect(a,b,2*w,height,.55,.91,.11,1)
-        drawFilledRect(a+width-2*w,b,2*w,height,.55,.91,.11,1)
+        local ink=col.lime
+        drawFilledRect(a,b,width,2*dy,ink[1],ink[2],ink[3],1)
+        drawFilledRect(a,b+height-2*dy,width,2*dy,ink[1],ink[2],ink[3],1)
+        drawFilledRect(a,b,2*dx,height,ink[1],ink[2],ink[3],1)
+        drawFilledRect(a+width-2*dx,b,2*dx,height,ink[1],ink[2],ink[3],1)
     end
+    setTextBold(false)
     setTextColor(1,1,1,1)
     setTextAlignment(RenderText.ALIGN_LEFT)
 end

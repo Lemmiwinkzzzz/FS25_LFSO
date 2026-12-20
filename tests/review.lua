@@ -185,6 +185,7 @@ return function(menuFixture,farms,vehicle,vehicles,tractor)
     primary()
     assert(m.page=="offer")
     assert(m.modal and #m.ui.fields==2 and m.focus=="back")
+    menuFixture:checkDialog(m,146,36,1088,658)
     local hits=0
     for _,r in ipairs(m.ui.draws) do
         if r.text and r.text:lower():match('exce') then hits=hits+1 end

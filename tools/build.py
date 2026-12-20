@@ -11,6 +11,22 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "FS25_LFSO.zip"
 
 
+def menu_mask(name, size):
+    path = ROOT / "gui" / name
+    data = path.read_bytes()
+    levels = size.bit_length()
+    pixels = sum((size >> level) ** 2 for level in range(levels))
+    if (len(data) != 128 + 4 * pixels or data[:4] != b"DDS "
+            or struct.unpack_from("<II", data, 12) != (size, size)
+            or struct.unpack_from("<I", data, 28)[0] != levels
+            or struct.unpack_from("<I", data, 104)[0] != 0xff000000):
+        raise ValueError(f"Check the dimensions, alpha and mipmaps of {name}.")
+    alpha = data[131:128 + 4 * size * size:4]
+    if alpha[0] != 0 or 255 not in alpha or not any(0 < a < 255 for a in alpha):
+        raise ValueError(f"Expected a transparent mask with smooth edges in {name}.")
+    return path
+
+
 def package_files():
     descriptor = ROOT / "modDesc.xml"
     metadata = ET.parse(descriptor).getroot()
@@ -36,13 +52,19 @@ def package_files():
     frame = ET.parse(menu).getroot()
     if frame.tag != "GUI" or frame.find(".//*[@id='lfsoBody']") is None:
         raise ValueError("Check the LFSO menu frame.")
+    for element_id in ("lfsoContent", "lfsoBody"):
+        element = frame.find(f".//*[@id='{element_id}']")
+        if element is None or element.get("size") != "100% 100%" or element.get("position") != "0px 0px":
+            raise ValueError("The finance page must fill the native frame.")
+    tab = menu_mask("tab.dds", 128)
+    controls = menu_mask("menu.dds", 512)
     scale = ROOT / "gui" / "creditScale.dds"
     data = scale.read_bytes()
     if (len(data) != 128 + 256 * 128 * 4 or data[:4] != b"DDS "
             or struct.unpack_from("<II", data, 12) != (128, 256)):
         raise ValueError("Check the LFSO credit scale.")
 
-    return [descriptor, icon, menu, scale] + [ROOT / name for name in scripts]
+    return [descriptor, icon, menu, scale, tab, controls] + [ROOT / name for name in scripts]
 
 
 def build(files):

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <GUI>
-    <GuiElement profile="uiInGameMenuFrame" id="lfsoContent">
-        <GuiElement id="lfsoBody" anchors="0 0 1 1" pivot="0 1" position="0px -35px" size="1380px 760px" onDraw="drawBody"/>
+    <GuiElement profile="uiInGameMenuFrame" id="lfsoContent" size="100% 100%" position="0px 0px" anchors="0 1 0 1" pivot="0 1">
+        <GuiElement id="lfsoBody" size="100% 100%" position="0px 0px" anchors="0 1 0 1" pivot="0 1" newLayer="true" onDraw="drawBody"/>
     </GuiElement>
 </GUI>

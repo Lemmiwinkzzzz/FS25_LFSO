@@ -14,6 +14,14 @@ The client loads the LFSO frame on mission start. It registers the frame in posi
 
 The GUI input callback passes the analog flag to the active page. Verify the flag with each controller. If the game omits it, the page uses the same contextual axes for focus and field changes. Check the game menu before and after each test. The field shortcut keeps the compact keyboard panel.
 
+### Menu rendering
+
+The page takes its left and bottom boundaries from the game menu. It uses the normal rail and footer dimensions until layout data is available. The 1380 × 760 coordinates define relative positions. The game area determines the display size. The mouse uses the inverse transform. Dialogs, icons and the score gauge use equal horizontal and vertical pixel scales.
+
+The tab uses the alpha channel of `gui/tab.dds`. The controller symbols and selection marks share `gui/menu.dds`. The frame loads one overlay for this texture. It reuses text measurements until a view or its dimensions change. Each dialog drops the background control list and overlapping labels before it draws the foreground on a separate layer.
+
+The DDS files ship with the source. To rebuild them after changing the original SVG files, use `python3 tools/menu_art.py` with Inkscape and Pillow. Run the normal package checks after generation.
+
 ## Client
 
 The client requests the current view when the manager opens Finance. A change invalidates other open views of that farm. Each affected client requests a fresh view. Closing the panel releases the session. A farm change or loss of access clears the displayed data. A reconnect starts a new session. The client does not replay a payment or loan acceptance.

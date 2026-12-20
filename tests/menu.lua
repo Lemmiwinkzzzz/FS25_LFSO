@@ -10,9 +10,29 @@ end
 
 TabbedMenuFrameElement = {onFrameOpen=noop,onFrameClose=noop,setMenuButtonInfoDirty=noop,
     setMenuButtonInfo=function(frame,buttons) frame.buttons=buttons end}
+function setTextBold(v) fixture.bold=v end
+function new2DLayer() fixture.layers=(fixture.layers or 0)+1 end
+fixture.images={}
 Overlay={new=function(file)
-    assert(file=="gui/creditScale.dds")
-    return {setPosition=noop,setDimension=noop,render=noop,delete=function() fixture.deleted=true end}
+    assert(file=="gui/creditScale.dds" or file=="gui/menu.dds")
+    assert(not fixture.images[file])
+    local image={file=file,count=0}
+    fixture.images[file]=image
+    function image:setUVs(rect) self.uv=rect end
+    function image:setPosition(x,y) self.x,self.y=x,y end
+    function image:setDimension(w,h) self.w,self.h=w,h end
+    function image:setColor(r,g,b,a) assert(r and g and b and a) end
+    function image:render()
+        assert(not self.deleted and (self.uv or self.file=="gui/creditScale.dds"))
+        assert(self.w>0 and self.h>0)
+        self.count=self.count+1
+    end
+    function image:delete()
+        assert(not self.deleted)
+        self.deleted=true
+        fixture.deleted=true
+    end
+    return image
 end}
 Input={KEY_backspace=8,KEY_tab=9,MOUSE_BUTTON_LEFT=1}
 GS_INPUT_HELP_MODE_GAMEPAD=2
@@ -30,7 +50,11 @@ function Class(c,parent)
     function c:superClass() return parent end
     return {__index=c}
 end
-GuiUtils = {getUVs=function(rect,base) assert(rect[3]==base[1]) return "uv" end}
+GuiUtils = {getUVs=function(rect,base)
+    assert(rect[1]>=0 and rect[1]+rect[3]<=base[1])
+    assert(rect[2]>=0 and rect[2]+rect[4]<=base[2])
+    return rect
+end}
 FocusManager = {currentGui="prior",setGui=function(self,n) self.currentGui=n end}
 RenderText.ALIGN_CENTER=3
 g_gui={frames={},getIsGuiVisible=function() return fixture.open end}
@@ -103,12 +127,29 @@ function menu:unregisterPage(class)
     self.pageTabs[frame],self.pageTypeControllers[class]=nil,nil
 end
 function menu:addPageTab(frame,icon,uv)
-    assert(icon=="icon.dds" and uv=="uv")
+    assert(icon=="gui/tab.dds" and uv[3]==128 and uv[4]==128)
     self.pageTabs[frame]=true
 end
 function menu:rebuildTabList()
     assert(#self.pageFrames==#pager.pages)
     for i,frame in ipairs(self.pageFrames) do assert(frame==pager.elements[i]) end
+end
+function fixture:checkDialog(m,x,y,w,h)
+    local ui=m.ui
+    assert(ui.modal and ui.layer and not ui.track and #m.buttons==0)
+    for i=1,ui.layer-1 do
+        local r=ui.draws[i]
+        if r.text or r.icon or r.gauge then
+            assert(r.x+r.w<=x or r.x>=x+w or r.y+(r.h or r.size)<=y or r.y>=y+h,
+                "Covered content entered the dialog")
+        end
+    end
+    for _,f in ipairs(ui.fields) do
+        assert(f.x>=x and f.x+f.w<=x+w and f.y>=y and f.y+f.h<=y+h,"Background input")
+    end
+    local count=self.layers or 0
+    m.lfsoBody:draw()
+    assert(self.layers==count+1,"Missing dialog layer")
 end
 function fixture:verify()
     local p=assert(menu.pageFrames[1])
@@ -125,6 +166,7 @@ function fixture:verify()
     assert(P.frame==p and P.visible and P.data and p.page=="home")
     local function draw()
         p.lfsoBody:draw()
+        assert(fixture.bold==false)
         for _,r in ipairs(p.ui.draws) do
             assert(r.x>=0 and r.y>=0 and r.x+r.w<=1381 and r.y+(r.h or r.size)<=760,"draw bounds")
         end
@@ -143,6 +185,7 @@ function fixture:verify()
         p:mouseEvent(x,y,false,true,1,false)
         draw()
     end
+    dofile("tests/layout.lua")(fixture,p)
     local seq=LFSORuntime.core.sequence
     for i=1,120 do draw() end
     assert(LFSORuntime.core.sequence==seq,"Drawing made extra requests")
@@ -157,6 +200,7 @@ function fixture:verify()
     input("CANCEL")
     staleReview()
     assert(p.page=="confirm" and P.pay==100000)
+    self:checkDialog(p,146,36,1088,658)
     input("BACK")
     assert(p.page=="payment")
     input("ACTIVATE")
@@ -254,9 +298,9 @@ function fixture:verify()
     P:receive(d)
     click("loansLink")
     assert(p.ui.byId.loan5 and not p.ui.byId.loan6)
-    p:mouseEvent(1341/1380,1-635/760,true,false,1,false)
+    p:mouseEvent(p.ui.track.x/1380,1-(p.ui.track.y+p.ui.track.h-1)/760,true,false,1,false)
     assert(p.focus=="loan8" and p.offset==4)
-    p:mouseEvent(1341/1380,1-263/760,true,false,1,false)
+    p:mouseEvent(p.ui.track.x/1380,1-(p.ui.track.y+1)/760,true,false,1,false)
     assert(p.focus=="loan1" and p.offset==1)
     for i=1,6 do input("AXIS_UP_DOWN",-1) end
     assert(p.focus=="loan7" and p.offset==3 and not p.ui.byId.loan2)
@@ -277,7 +321,7 @@ function fixture:verify()
     input("BACK")
     assert(p.page=="loans" and p.focus=="loan7")
     model.remaining=60
-    p:mouseEvent(1341/1380,1-263/760,true,false,1,false)
+    p:mouseEvent(p.ui.track.x/1380,1-(p.ui.track.y+1)/760,true,false,1,false)
     click("loan1")
     input("CANCEL")
     assert(p.page=="new" and P.loan and #P.selected==0)
@@ -350,6 +394,7 @@ function fixture:closed()
     assert(not menu.lfsoFarmSystems and not pager.idPageHash.lfsoFarmSystems)
     assert(not g_gui.frames.lfsoFarmSystems and not LFSOMenu.instance)
     assert(fixture.deleted and g_gui.onMenuInput==nativeAction)
+    for _,image in pairs(fixture.images) do assert(image.deleted and image.count>0) end
     assert(fixture.loads==1,"Dedicated server registered a page")
     print("PASS: first tab, controls, navigation, access, idle requests, cleanup and headless startup")
 end

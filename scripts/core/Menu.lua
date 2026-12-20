@@ -3,8 +3,47 @@ LFSOMenu={}
 local M,P,V=LFSOMenu,LFSOPanel,LFSOViews
 local directory,pageName=g_currentModDirectory,"lfsoFarmSystems"
 local frameMT
-function M:getMainElementSize() return self.lfsoContent.size end
-function M:getMainElementPosition() return self.lfsoContent.absPosition end
+-- Use the native rail and footer as the page boundaries. The XML callback
+-- stays in the pager. No position or size of another menu page is changed.
+local function edge(element,axis,limit)
+    if not element or not element.absSize or not element.absPosition then return 0 end
+    local extent=element.absSize[axis]
+    if not extent or extent<=0 then return 0 end
+    local far=element.absPosition[axis]+extent
+    if far<=0 or far>limit then return 0 end
+    return far
+end
+function M:viewport()
+    local area=self.area
+    if not area then
+        area={absPosition={0,0},absSize={1,1}}
+        self.area=area
+    end
+    local menu=M.menu
+    local ratio=g_screenAspectRatio or 16/9
+    local left,bottom=0,0
+    if menu then
+        left=edge(menu.header,1,.3)
+        if left==0 then left=edge(menu.pagingTabList,1,.3) end
+        bottom=edge(menu.buttonsPanel,2,.2)
+        local pager=menu.pagingElement
+        if left==0 and pager and pager.profile=="uiInGameMenuPaging" and pager.absSize then
+            local width=pager.absSize[1]
+            if width and width>.7 and width<1 then left=1-width end
+        end
+    end
+    -- During first layout the native panels may have no dimensions yet.
+    -- Reserve the normal rail and footer until the measured values arrive.
+    if g_screenAspectRatio then
+        if left==0 then left=125/1080/ratio end
+        if bottom==0 then bottom=40/1080 end
+    end
+    area.absPosition[1],area.absPosition[2]=left,bottom
+    area.absSize[1],area.absSize[2],area.aspect=1-left,1-bottom,ratio
+    return area
+end
+function M:getMainElementSize() return self:viewport().absSize end
+function M:getMainElementPosition() return self:viewport().absPosition end
 
 local function gamepad()
     return GS_INPUT_HELP_MODE_GAMEPAD~=nil and g_inputBinding.getInputHelpMode
@@ -49,7 +88,7 @@ end
 
 function M:drawBody(body)
     if self.ui and P.frame==self then
-        self.ui:draw(body,self.pad and "key"..self.pad.key or self.focus,self.scaleImage)
+        self.ui:draw(self:viewport(),self.pad and "key"..self.pad.key or self.focus,self.scaleImage,self.art)
     end
 end
 local function setFocus(m,id)
@@ -120,9 +159,7 @@ end
 
 function M:mouseEvent(x,y,down,up,button,used)
     if not active(self) or used then return used or false end
-    local b=self.lfsoBody
-    local px=(x-b.absPosition[1])*1380/b.absSize[1]
-    local py=(1-(y-b.absPosition[2])/b.absSize[2])*760
+    local px,py=self.ui:coordinates(self:viewport(),x,y)
     if px<0 or px>1380 or py<0 or py>760 then
         if up then self.pressed,self.drag=nil,nil end
         return false
@@ -235,6 +272,7 @@ local function attach(menu,frame)
     local root = assert(g_gui:loadGui(directory.."gui/LFSOMenu.xml",pageName,frame,true),"Menu XML unavailable")
     assert(frame.lfsoBody,"Incomplete LFSO controls")
     frame.scaleImage=Overlay.new(directory.."gui/creditScale.dds",0,0,1,1)
+    frame.art=LFSOControls.loadArt(directory)
     root.title = "LFSO"
     frame:setTitle("LFSO")
     menu[pageName] = frame
@@ -248,7 +286,7 @@ local function attach(menu,frame)
     moveFirst(pager.elements,frame)
     moveFirst(pager.pages,page)
     menu:registerPage(frame,1,function() return true end)
-    menu:addPageTab(frame,directory.."icon.dds",GuiUtils.getUVs({0,0,512,512},{512,512}))
+    menu:addPageTab(frame,directory.."gui/tab.dds",GuiUtils.getUVs({0,0,128,128},{128,128}))
     frame:refresh()
     rebuild(menu)
 end
@@ -260,6 +298,7 @@ function M.uninstall()
     if g_gui and frame.axisHook and g_gui.onMenuInput==frame.axisHook then
         g_gui.onMenuInput=frame.originalMenuInput
     end
+    if frame.art then frame.art.overlay:delete() frame.art=nil end
     if frame.scaleImage then frame.scaleImage:delete() frame.scaleImage=nil end
     M.menu,M.instance = nil,nil
     if P.frame == frame then P:toggle(false) end

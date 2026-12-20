@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>LFSO farm tab</title>
+  <g fill="none" stroke="white" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M12 71V41L43 19l31 22v26M5 38l38-27 38 27M30 67V45h26v20M32 46l21 19M54 46L34 65"/>
+    <path d="M88 62V28a15 15 0 0 1 30 0v27M88 31h30M88 45h30"/>
+    <path d="M6 77q56-24 116 15M12 88q43-17 98 14M25 96q36-7 67 15M43 106q11-1 23 9M68 69q25-11 54-7M89 75q18-7 33-2"/>
+  </g>
+</svg>

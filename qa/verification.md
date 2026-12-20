@@ -1,4 +1,4 @@
-# LFSO 0.4.1.0 verification
+# LFSO 0.4.2.0 verification
 
 The automated checks use Lua with a simulated game interface. No in-game acceptance result is available.
 
@@ -14,6 +14,40 @@ The automated checks use Lua with a simulated game interface. No in-game accepta
 | U07–U26 | Simulated direct input, analog and digital navigation, keypad limits, cancellation, five-row scrolling, repeated equipment moves, payment and refinancing reviews, default warnings and empty lists | Check native bindings, mouse drag, glyphs, dialog focus and calendar labels. Test a refresh during editing on two clients. |
 | Panel | Navigation, quote and acceptance through simulated input | Check layout, translations, resolution, key conflicts and frame time. |
 
+## Menu corrections in 0.4.2.0
+
+The game captures from 0.4.1.0 showed a small page with a large margin, a solid tab square, stepped control outlines and form text over the keypad. These are the reproduction cases for this build.
+
+- [Layout tests](../tests/layout.lua) use a simulated menu frame. The 2048 × 1152 case reserves 133 pixels on the left and 42 at the bottom. The expected page measures 1915 × 1110 pixels. Other sizes are 1280 × 720, 1280 × 800, 1920 × 1080, 3440 × 1440 and 3840 × 2160. The tests check boundary changes, dial and icon proportions, repeated draws, keypad position and mouse input.
+- [Menu tests](../tests/menu.lua) and [review tests](../tests/review.lua) check the keypad, payment and refinancing dialogs. Covered labels and background input targets must be absent. The tests check the layer change, cancellation, texture cleanup and access changes.
+- The package check verifies the new tab and control textures, including transparency and mipmaps. The mod cover remains separate.
+- A separate simulation replayed 21 screen states at each of the six sizes. This included all five credit factors, the three reproduction cases, default, repossession and both confirmation dialogs. All 126 cases passed the page boundary and control centre checks. Font widths were approximate. Check actual display and input in FS25.
+
+### Menu performance
+
+The table uses the same simulated farm with 1,000 items for both builds. Timings are approximate medians of nine batches. One batch contains 200 overview draws. Each action has a separate batch. Draw counts include text, rectangles and texture draws. The older comparison below excluded the credit scale texture.
+
+| Measurement | 0.4.1.0 | 0.4.2.0 |
+| --- | ---: | ---: |
+| Draw commands per overview | 86 | 85 |
+| Lua time per overview draw | 0.0136 ms | 0.0178 ms |
+| Lua time per collateral selection | 0.0877 ms | 0.0817 ms |
+| Lua time per keypad edit | 0.0335 ms | 0.0383 ms |
+| Heap growth per idle draw, to 0.01 KiB | 0.00 KiB | 0.00 KiB |
+| Inventory scans and requests during local controls and draws | 0 | 0 |
+| Inventory scans per payment with four managers | 1 | 1 |
+| Reply payload bytes per payment with four managers | 1,387 | 1,387 |
+
+The updated controls used more Lua time per draw and keypad edit. The two new DDS files total about 1.42 MiB before ZIP compression. The client loads the control texture once per menu registration. The dedicated server does not load the menu. The network comparison used one payment on a farm with four simulated clients and unchanged equipment. All four clients received the updated balance. Native rendering, frame time, hardware memory use and actual network traffic remain unmeasured.
+
+### In-game test
+
+1. Open the first tab. Check the farm outline in selected and inactive states. Check for exposed margins beside the rail and above the game actions. Change the UI scale and reopen the page.
+2. Compare the overview at normal and wide aspect ratios. Check the score marker and the button outlines. Verify the left stick, D-pad and shoulder symbols. Switch to the mouse and check the same controls.
+3. Select two items in a list of six. Move a row, scroll, clear a check and verify the sale order. Compare the lock and check positions on the recovery and collateral pages.
+4. Open the loan and payment keypads. Use each corner digit. Check the information row and both control rows. Cancel, reopen and accept. Check for visible form text inside the keypad and both confirmations.
+5. Repeat on two clients. Change the balance during review. Verify the second confirmation and one debit. Record frame time and network use under the release checks below.
+
 ## Corrections in 0.4.1.0
 
 Run `python3 tools/test.py`. The menu checks use the registered scripts and a simulated game connection. See [review cases](../tests/review.lua), [navigation](../tests/menu.lua) and [ledger checks](../tests/finance.lua).
@@ -24,7 +58,7 @@ Run `python3 tools/test.py`. The menu checks use the registered scripts and a si
 - A second manager paid $1. The first manager kept the $12,000 draft, selection and manual order. A price change reversed the inventory indices. The selected item kept its identity. Removing access cleared the session. The menu ignored a late reply after it reopened.
 - The date tests used March and September as the first periods in opposite hemispheres. October of Year 3 plus three months gave January of Year 4. Check both mappings and the year boundary in the game. Relative dates remain available when the server lacks calendar data.
 
-## Performance comparison
+## Performance comparison for 0.4.1.0
 
 These measurements use simulated farm data and Lua 5.4. Times and memory figures are approximate. Each timing uses the median of nine batches. The equipment tests used 1,000 items. Confirm results in the game with the same save on both builds.
 
