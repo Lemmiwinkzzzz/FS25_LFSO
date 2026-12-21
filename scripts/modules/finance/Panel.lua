@@ -58,7 +58,7 @@ function P:toggle(on,frame)
     local previous = self.frame
     self.frame = on and frame or nil
     if not on and self.visible and (g_server or g_client) then LFSORuntime:send(self.openId or 0,"close") end
-    self.fieldUI=nil
+    self.fieldUI,self.noticeBody,self.noticeStart=nil,nil,nil
     self.visible = on
     self.openId=nil
     if on and not g_server then
@@ -545,9 +545,16 @@ local function fieldView(panel,ratio)
             u:line(742,y+8,592,entry.b,21,active and c.mint or c.white,"right",true)
         end
         if panel.note and panel.note~="" then
-            u:box(20,629,1340,60,panel.critical and c.alert or c.info)
-            u:box(20,629,4,60,panel.critical and c.red or c.blue)
-            u:wrappedLine(46,635,1288,panel.note,panel.critical and c.red or c.white,20)
+            local first,y,height=#u.draws+1,640,LFSOControls.noticeHeight
+            local frame=LFSOMenu and LFSOMenu.instance
+            if frame then
+                local size=frame:viewport().absSize
+                u.area.noticeScale=math.min(size[1]*ratio/1380,size[2]/760)
+            end
+            u:box(20,y,1340,height,panel.critical and c.alert or c.info)
+            u:box(20,y+4,4,height-8,panel.critical and c.red or c.blue)
+            u:noticeText(46,y,1288,panel.note,panel,panel.critical and c.red or c.white)
+            u:alignNotice(first,y)
         end
     end
     u.prompts={gamepad=false}

@@ -250,11 +250,19 @@ return function(menuFixture,farms,vehicle,vehicles,tractor)
     click("asset1") click("asset2") primary()
     primary()
     assert(m.page=="offer")
-    assert(m.modal and #m.ui.fields==2 and m.focus=="back")
-    menuFixture:checkDialog(m,146,76,1088,564)
+    assert(m.modal and #m.ui.fields==3 and m.focus=="back")
+    menuFixture:checkDialog(m,146,95,1088,526)
+    assert(m.msg==1 and m.messages[1][1]=="Credit score" and m.ui.byId.message)
+    local seq=R.core.sequence
+    cmd("AXIS_UP_DOWN",1,true)
+    assert(m.focus=="message")
+    cmd("AXIS_LEFT_RIGHT",1,false)
+    assert(m.msg==2 and m.messages[m.msg][1]=="Excess collateral")
+    cmd("AXIS_UP_DOWN",-1,true)
+    assert(m.focus=="back" and m.msg==2 and R.core.sequence==seq)
     local hits=0
     for _,r in ipairs(m.ui.draws) do
-        if r.text and r.text:lower():match('exce') then hits=hits+1 end
+        if r.text and r.text:find('The collateral value exceeds the loan by',1,true) then hits=hits+1 end
     end
     -- Confirm that backing out leaves the lender's original terms.
     back()

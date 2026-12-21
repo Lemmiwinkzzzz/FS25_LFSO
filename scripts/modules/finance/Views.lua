@@ -132,6 +132,7 @@ end
 local function focus(m,id) m.focus=id end
 local function open(m,page,id)
     m.page,m.focus,m.msg,m.offset=page,id,1,1
+    m.noticeBody,m.noticeStart=nil,nil
     m.pad,m.typed,m.drag=nil,nil,nil
 end
 local function visit(m,screen,id)
@@ -199,11 +200,14 @@ local function header(m,u)
     elseif page=="collateral" then info="Loan amount    "..money(P.amount) end
     u:line(955,16,401,info,19,C.muted,"right")
 end
-local function statusBar(u,label,alert,y,height)
+local function statusBar(u,label,alert)
+    local first=#u.draws+1
+    local y,height=104,LFSOControls.noticeHeight
     local ink=alert and C.red or C.mint
     u:surface(20,y,1340,height,alert and C.alert or C.green,alert and C.red or C.edge)
-    u:icon(alert and "warning" or "ok",43,y+height/2-12,24,ink)
-    u:line(80,y+height/2-12,1240,label,20,ink,nil,true)
+    u:icon(alert and "warning" or "ok",38,y+height/2-12,24,ink)
+    u:noticeText(74,y,1264,label,nil,ink,true)
+    u:alignNotice(first,y)
 end
 local function overviewLink(m,u,id,x,y,label,run)
     local selected=m.focus==id
@@ -228,7 +232,7 @@ local function overview(m,u,d)
     local rating=F.rating(d.score)
     local top=108
     if not first then
-        statusBar(u,past>0 and "Overdue     "..money(past) or "All payments current",past>0,108,48)
+        statusBar(u,past>0 and "Overdue     "..money(past) or "All payments current",past>0)
         top=168
     end
     local payoff=0
@@ -325,7 +329,7 @@ local function loans(m,u,d)
         end
     end
     local status=d.blocked and "Loan in default" or late>0 and "Overdue     "..money(late) or "All payments current"
-    statusBar(u,status,d.blocked or late>0,108,48)
+    statusBar(u,status,d.blocked or late>0)
     summary(u,{{"Active loans",n,nil,293},{"Total loan balance",d.overview.balance,nil,355},
         {"Due this month",money(dueNow+late),nil,330},{"Available cash",money(d.cash),C.mint,362}},168)
     u:surface(20,276,1340,bodyBottom-276,C.tile,C.border)
@@ -869,31 +873,56 @@ local function detail(m,u,d)
     end
 end
 
-local function dialog(m,u,label,message,left,extra)
-    u:beginModal(m.underlay,146,76,1088,564)
-    u:surface(146,76,1088,564,C.bg,C.edge)
-    u:box(148,79,1084,58,C.header)
-    u:line(171,91,990,label.."   /   "..title(P.loan),25,C.white,nil,true)
-    local refi=m.page=="offer"
-    u:surface(166,150,1048,94,refi and C.caution or C.info,C.border)
-    local ink=refi and C.amber or C.blue
-    u:box(166,155,4,84,ink)
-    u:icon(refi and "warning" or "info",182,162,24,ink)
-    u:line(218,162,980,refi and "Credit score" or (P.pay==P.loan.amount and "Full payment" or "Extra payment"),19,ink,nil,true)
-    u:line(218,191,976,message,18)
-    if extra then u:line(218,216,976,extra,17,C.amber) end
-    u:surface(166,258,514,240,C.tile,C.border)
-    u:surface(700,258,514,240,C.tile,C.border)
-    u:line(185,268,474,left,21,C.white,nil,true)
-    u:line(719,268,474,"Cash today",21,C.white,nil,true)
+-- A message selector changes the selected notice. Only overflow within
+-- that notice advances automatically. Never move the surrounding controls.
+local function messageBar(m,u,x,y,width)
+    m.msg=min(m.msg or 1,#m.messages)
+    local message=m.messages[m.msg]
+    local kind=message[3]
+    local warning,ok=kind=="warning",kind=="ok"
+    local ink=ok and C.mint or warning and C.amber or kind and C.red or C.blue
+    local fill=ok and C.green or warning and C.caution or kind and C.alert or C.info
+    local height=LFSOControls.noticeHeight
+    local first=#u.draws+1
+    local multiple=#m.messages>1
+    u:surface(x,y,width,height,fill,C.edge)
+    u:box(x,y+4,4,height-8,ink)
+    u:icon(ok and "ok" or kind and "warning" or "info",x+18,y+height/2-12,24,ink)
+    u:line(x+54,y+height/2-9,206,message[1],18,ink,nil,true)
+    u:box(x+269,y+10,1,height-20,C.edge)
+    u:noticeText(x+291,y,width-313-(multiple and 175 or 0),message[2],m)
+    if multiple then
+        local left=x+width-179
+        u:surface(left,y+7,159,42,C.inset,C.edge,"message")
+        u:icon("left",left+13,y+19,18,C.mint)
+        u:line(left+35,y+19,90,m.msg.." / "..#m.messages,18,C.white,"center",true)
+        u:icon("right",left+128,y+19,18,C.mint)
+        u:field("message",left,y+7,159,42,nil,function(step)
+            m.msg=(m.msg-1+step)%#m.messages+1
+        end).framed=true
+    end
+    u:alignNotice(first,y)
+end
+
+local function dialog(m,u,label,left)
+    u:beginModal(m.underlay,146,95,1088,526)
+    u:surface(146,95,1088,526,C.bg,C.edge)
+    u:box(148,98,1084,58,C.header)
+    u:line(171,110,990,label.."   /   "..title(P.loan),25,C.white,nil,true)
+    messageBar(m,u,166,169,1048)
+    u:surface(166,239,514,240,C.tile,C.border)
+    u:surface(700,239,514,240,C.tile,C.border)
+    u:line(185,249,474,left,21,C.white,nil,true)
+    u:line(719,249,474,"Cash today",21,C.white,nil,true)
     m.modal=true
 end
 
 local function confirmActions(m,u)
     u.prompts={gamepad=m.gamepad}
-    if m.primary then
+    if m.primary or u.byId.message then
         u:prompt("L","Tab","Move focus")
-        u:prompt("A","Enter","Select")
+        if m.focus=="message" then u:prompt("horizontal","← / →","Change message")
+        else u:prompt("A","Enter","Select") end
     end
     local accept=u:prompt("Y","Ctrl+Enter",m.primaryText,"primary",not m.primary)
     local back=u:prompt("B","Esc","Back","back")
@@ -944,15 +973,16 @@ local function payment(m,u,d)
     local savedTime=left and term(l.monthsLeft-left) or "—"
     local savedMoney=interest and money(interest) or "—"
     if m.page=="confirm" then
-        dialog(m,u,"Confirm payment",msg,"Loan details")
-        row(u,185,310,474,"Loan balance",money(l.amount))
-        row(u,185,373,474,"Balance after payment",money(l.amount-P.pay))
-        row(u,185,436,474,"Time saved",savedTime)
-        row(u,719,310,474,"Available cash",money(d.cash))
-        row(u,719,373,474,"Total payment today",money(P.pay))
-        row(u,719,436,474,"Cash after payment",money(d.cash-P.pay),C.mint)
-        row(u,185,520,1008,"Interest saved",savedMoney,C.mint)
-        row(u,185,575,1008,"Collateral",#l.items==0 and "None" or full and "Released" or "Unchanged",C.white,true)
+        notice(m,full and "Full payment" or "Extra payment",msg)
+        dialog(m,u,"Confirm payment","Loan details")
+        row(u,185,291,474,"Loan balance",money(l.amount))
+        row(u,185,354,474,"Balance after payment",money(l.amount-P.pay))
+        row(u,185,417,474,"Time saved",savedTime)
+        row(u,719,291,474,"Available cash",money(d.cash))
+        row(u,719,354,474,"Total payment today",money(P.pay))
+        row(u,719,417,474,"Cash after payment",money(d.cash-P.pay),C.mint)
+        row(u,185,501,1008,"Interest saved",savedMoney,C.mint)
+        row(u,185,556,1008,"Collateral",#l.items==0 and "None" or full and "Released" or "Unchanged",C.white,true)
         action(m,"primary","Confirm payment",valid and function() go(m,"confirm") end or nil)
         return
     end
@@ -999,18 +1029,18 @@ local function offer(m,u,d)
         for k in pairs(b) do if not a[k] then added=added+1 end end
         local same=q.step==old.step
         local diff=paymentChange(old,q.payment,q.step)
-        local warning=q.excess and "The collateral value exceeds the loan by "..money(q.cap-q.amount).."." or nil
-        if d.cash<q.fee then warning="Insufficient cash for the refinancing fee.  "..(warning or "") end
-        dialog(m,u,"Confirm refinancing","Refinancing adds one agreement and keeps your payment history. Your score can decrease at month-end.",
-            same and intervals[q.step].." payments" or "Payments",warning)
-        row(u,185,310,474,"Current "..intervals[old.step]:lower().." payment",money(nextBill(old,d)))
-        row(u,185,373,474,"New "..intervals[q.step]:lower().." payment",money(q.payment))
-        row(u,185,436,474,(same and intervals[q.step] or "Monthly").." payment change",change(diff),costTone(diff))
-        row(u,719,310,474,"Available cash",money(d.cash))
-        row(u,719,373,474,"Refinancing fee",money(q.fee))
-        row(u,719,436,474,"Cash after refinancing",money(d.cash-q.fee),d.cash<q.fee and C.red or C.mint)
-        row(u,185,520,1008,"Net Loan Cost (includes fee)",change(q.netCost),costTone(q.netCost))
-        row(u,185,575,1008,"Collateral",added.." Added, "..removed.." Removed",C.white,true)
+        notice(m,"Credit score","Refinancing adds one agreement and keeps your payment history. Your score can decrease at month-end.","warning")
+        if d.cash<q.fee then notice(m,"Refinancing fee","Insufficient cash for the refinancing fee.",true) end
+        if q.excess then notice(m,"Excess collateral","The collateral value exceeds the loan by "..money(q.cap-q.amount)..".","warning") end
+        dialog(m,u,"Confirm refinancing",same and intervals[q.step].." payments" or "Payments")
+        row(u,185,291,474,"Current "..intervals[old.step]:lower().." payment",money(nextBill(old,d)))
+        row(u,185,354,474,"New "..intervals[q.step]:lower().." payment",money(q.payment))
+        row(u,185,417,474,(same and intervals[q.step] or "Monthly").." payment change",change(diff),costTone(diff))
+        row(u,719,291,474,"Available cash",money(d.cash))
+        row(u,719,354,474,"Refinancing fee",money(q.fee))
+        row(u,719,417,474,"Cash after refinancing",money(d.cash-q.fee),d.cash<q.fee and C.red or C.mint)
+        row(u,185,501,1008,"Net Loan Cost (includes fee)",change(q.netCost),costTone(q.netCost))
+        row(u,185,556,1008,"Collateral",added.." Added, "..removed.." Removed",C.white,true)
     else
         u:surface(20,70,1340,96,C.tile,C.border)
         local amounts={d.cash,q.amount,d.cash+q.amount}
@@ -1218,25 +1248,7 @@ function V.build(m)
     if m.modal then confirmActions(m,u) return end
     m.underlay=nil
     if #m.messages==0 then notice(m,"Farm finance","Review the values before you confirm.") end
-    m.msg=min(m.msg or 1,#m.messages)
-    local message=m.messages[m.msg]
-    local kind=message[3]
-    local warning,ok=kind=="warning",kind=="ok"
-    local ink=ok and C.mint or warning and C.amber or kind and C.red or C.blue
-    local fill=ok and C.green or warning and C.caution or kind and C.alert or C.info
-    u:surface(20,657,1340,56,fill,C.edge)
-    u:box(20,661,4,48,ink)
-    u:icon(ok and "ok" or kind and "warning" or "info",38,673,24,ink)
-    u:line(74,674,206,message[1],18,ink,nil,true)
-    u:box(289,667,1,36,C.edge)
-    u:wrappedLine(311,661,#m.messages>1 and 852 or 1027,message[2])
-    if #m.messages>1 then
-        u:surface(1181,664,159,42,C.inset,C.edge,"message")
-        u:icon("left",1194,676,18,C.mint)
-        u:line(1216,674,90,m.msg.." / "..#m.messages,18,C.white,"center",true)
-        u:icon("right",1309,676,18,C.mint)
-        u:field("message",1181,664,159,42,nil,function(step) m.msg=(m.msg-1+step)%#m.messages+1 end).framed=true
-    end
+    messageBar(m,u,20,657,1340)
     if m.pad then
         m.pad.snapshot,m.pad.background=d,u.draws
         keypad(m,u)

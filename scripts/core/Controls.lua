@@ -56,6 +56,27 @@ function C:wrappedLine(x,y,w,text,ink,size)
     local r=self.draws[#self.draws]
     r.wrap,r.h=true,48
 end
+-- The height and two text baselines are common to every notification.
+C.noticeHeight=56
+local noticeInterval=6000
+-- A page can stretch vertically. A dialog always retains its proportions.
+-- Scale both bars about their own centers with the same pixel height.
+function C:alignNotice(first,y)
+    for i=first,#self.draws do self.draws[i].noticeCenter=y+C.noticeHeight/2 end
+end
+
+function C:noticeText(x,y,w,text,owner,ink,bold)
+    self:line(x,y+4,w,text,18,ink or col.white,nil,bold)
+    local r=self.draws[#self.draws]
+    r.wrap,r.h=true,C.noticeHeight-8
+    local start=g_time or 0
+    if owner then
+        if owner.noticeBody~=r.text then owner.noticeBody,owner.noticeStart=r.text,start end
+        start=owner.noticeStart
+    end
+    r.noticeStart=start
+end
+
 function C:field(id,x,y,w,h,run,adjust,scroll)
     local f={id=id,x=x,y=y,w=w,h=h,run=run,adjust=adjust,scroll=scroll}
     self.fields[#self.fields+1],self.byId[id]=f,f
@@ -187,6 +208,35 @@ local function drawDial(r,overlay,art,cx,cy,k,aspect)
 end
 
 -- Measure with the active font. Retain positions until the view or bounds change.
+-- Fit at word boundaries. Only a single overlong word needs a UTF-8 split.
+-- Measure once on layout. Advancing the text uses the cached lines.
+local function noticeLines(text,size,room)
+    local lines={}
+    for paragraph in (text.."\n"):gmatch("([^\n]*)\n") do
+        local line=""
+        for word in paragraph:gmatch("%S+") do
+            local joined=line=="" and word or line.." "..word
+            if getTextWidth(size,joined)<=room then
+                line=joined
+            else
+                if line~="" then lines[#lines+1]=line end
+                line=word
+                if getTextWidth(size,word)>room then
+                    line=""
+                    for ch in word:gmatch(".[\128-\191]*") do
+                        if line~="" and getTextWidth(size,line..ch)>room then
+                            lines[#lines+1],line=line,""
+                        end
+                        line=line..ch
+                    end
+                end
+            end
+        end
+        lines[#lines+1]=line
+    end
+    return lines
+end
+
 local function layoutLabel(r,x,top,w,h,dx,dy)
     local a,b=x+r.x*w,top-r.y*h
     local tw,th=w,h
@@ -205,9 +255,26 @@ local function layoutLabel(r,x,top,w,h,dx,dy)
             for pos in r.text:gmatch("()%s+") do
                 if not split or abs(pos-mid)<abs(split-mid) then split=pos end
             end
+            -- Keep complete sentences together when both fit the bar.
+            if r.noticeStart then
+                local stop=r.text:find("[.!?]%s")
+                if stop and getTextWidth(size,r.text:sub(1,stop))<=room
+                    and getTextWidth(size,r.text:sub(stop+2))<=room then split=stop+1 end
+            end
             if split then
                 r.first,r.second=r.text:sub(1,split-1),r.text:sub(split+1)
                 measured=math.max(getTextWidth(size,r.first),getTextWidth(size,r.second))
+            end
+        end
+        if r.noticeStart then
+            r.lines=nil
+            if measured>room or r.text:find("\n",1,true) then
+                local lines=noticeLines(r.text,size,room)
+                r.first,r.second,measured=lines[1],lines[2],room
+                if #lines>2 then
+                    r.lines,r.pages=lines,math.ceil(#lines/2)
+                    r.first,r.second=nil,nil
+                end
             end
         end
         b=b-(r.h*th-size)/2+(r.second and 12*dy or 0)
@@ -240,32 +307,32 @@ end
 function C:actionAt(x,y)
     local list=self.prompts
     if not list or not list.y or y<list.y or y>list.y+list.height then return end
+    local padding=list.gap/2
     for _,p in ipairs(list) do
-        if p.command and x>=p.x and x<p.x+p.width then return p end
+        if p.command and x>=p.x-padding and x<p.x+p.width+padding then return p end
     end
 end
 
 -- All labels and glyphs use the same scale, even in the longest row.
 -- Use physical widths for text and spacing. Align the last action to the right.
 local function layoutPrompts(list,x,top,w,h,dx,dy)
-    local size,total=17*dy,0
+    local size,total,gap=17*dy,0,26*dx
     for i,p in ipairs(list) do
         p.symbol=list.gamepad and (p.icon=="both" and 60 or 28)*dx or getTextWidth(size,p.key)
-        p.width=p.symbol+9*dx+getTextWidth(size,p.label)+(p.command and 26*dx or 0)
-        p.gap=i==1 and 0 or (p.command and list[i-1].command and 10 or 26)*dx
-        total=total+p.gap+p.width
+        p.width=p.symbol+9*dx+getTextWidth(size,p.label)
+        total=total+(i==1 and 0 or gap)+p.width
     end
     local scale=math.min(1,1340*w/total)
     local cursor=x+1360*w-total*scale
     list.size,list.dx,list.dy=size*scale,dx*scale,dy*scale
+    list.gap=gap*scale
     list.center=top-739*h
     list.y,list.height=top-756*h,34*h
     for _,p in ipairs(list) do
-        p.x,p.width=cursor+p.gap*scale,p.width*scale
-        p.keyX=p.x+(p.command and 13*list.dx or 0)
-        p.labelX=p.keyX+(p.symbol+9*dx)*scale
+        p.x,p.width=cursor,p.width*scale
+        p.labelX=p.x+(p.symbol+9*dx)*scale
         if p.field then p.field.x,p.field.w=(p.x-x)/w,p.width/w end
-        cursor=p.x+p.width
+        cursor=p.x+p.width+list.gap
     end
 end
 
@@ -273,23 +340,21 @@ local function drawPrompts(list,art,focus)
     local dx,dy,size=list.dx,list.dy,list.size
     local baseline=list.center-size*.44
     for _,p in ipairs(list) do
-        if p.command then
-            local face=p.disabled and col.inset or p.command=="primary" and col.active or col.key
-            local active=p.field and p.field.id==focus
-            if active then stamp(art,"key",p.x,list.y,p.width,list.height,col.lime) end
-            local bx,by=active and 2*dx or 0,active and 2*dy or 0
-            stamp(art,"key",p.x+bx,list.y+by,p.width-2*bx,list.height-2*by,face)
+        local active=p.field and p.field.id==focus
+        if active then
+            drawFilledRect(p.labelX,list.center-15*dy,p.x+p.width-p.labelX,2*dy,
+                col.lime[1],col.lime[2],col.lime[3],1)
         end
         local ink=p.disabled and col.muted or col.lime
         if list.gamepad then
             local pair=p.icon=="both"
-            stamp(art,pair and "LT" or p.icon,p.keyX,list.center-14*dy,28*dx,28*dy,ink)
-            if pair then stamp(art,"RT",p.keyX+32*dx,list.center-14*dy,28*dx,28*dy,ink) end
+            stamp(art,pair and "LT" or p.icon,p.x,list.center-14*dy,28*dx,28*dy,ink)
+            if pair then stamp(art,"RT",p.x+32*dx,list.center-14*dy,28*dx,28*dy,ink) end
         else
             setTextColor(ink[1],ink[2],ink[3],1)
-            renderText(p.keyX,baseline,size,p.key)
+            renderText(p.x,baseline,size,p.key)
         end
-        ink=p.disabled and col.muted or col.white
+        ink=p.disabled and col.muted or active and col.lime or col.white
         setTextColor(ink[1],ink[2],ink[3],1)
         renderText(p.labelX,baseline,size,p.label)
     end
@@ -306,10 +371,15 @@ function C:draw(area,focus,overlay,art)
     setTextBold(false)
     for i,r in ipairs(self.draws) do
         local c=r.color
+        local origin,step=top,h
+        if r.noticeCenter then
+            step=area.noticeScale or dy
+            origin=top-r.noticeCenter*(h-step)
+        end
         if r.text then
             if bold~=r.bold then bold=r.bold setTextBold(bold) end
             if resize then
-                layoutLabel(r,x,top,w,h,dx,dy)
+                layoutLabel(r,x,origin,w,step,dx,r.noticeCenter and step or dy)
             end
             if r.symbol then stamp(art,r.symbol,r.iconX,r.iconY,26*dx,26*dy,r.tint) end
             if alignment~=r.anchor then alignment=r.anchor setTextAlignment(alignment) end
@@ -317,23 +387,31 @@ function C:draw(area,focus,overlay,art)
                 ink=c
                 setTextColor(c[1],c[2],c[3],c[4] or 1)
             end
-            renderText(r.tx,r.ty,r.font,r.first or r.text)
-            if r.second then renderText(r.tx,r.ty2,r.font,r.second) end
+            if r.lines then
+                local elapsed=math.max(0,(g_time or 0)-r.noticeStart)
+                local index=1+2*(floor(elapsed/noticeInterval)%r.pages)
+                local nextLine=r.lines[index+1]
+                renderText(r.tx,r.ty+(nextLine and 12*step or 0),r.font,r.lines[index])
+                if nextLine then renderText(r.tx,r.ty-12*step,r.font,nextLine) end
+            else
+                renderText(r.tx,r.ty,r.font,r.first or r.text)
+                if r.second then renderText(r.tx,r.ty2,r.font,r.second) end
+            end
         else
-            local a,b=x+r.x*w,top-r.y*h
+            local a,b=x+r.x*w,origin-r.y*step
             if i==self.layer then
                 new2DLayer()
                 ink,alignment=nil,nil
-                drawFilledRect(a,b-r.h*h,r.w*w,r.h*h,c[1],c[2],c[3],c[4])
+                drawFilledRect(a,b-r.h*step,r.w*w,r.h*step,c[1],c[2],c[3],c[4])
                 x,top,w,h=transform(area,true)
             elseif r.icon then
-                stamp(art,r.icon,a+r.w*(w-dx)/2,b-r.h*(h+dy)/2,r.w*dx,r.h*dy,c)
+                stamp(art,r.icon,a+r.w*(w-dx)/2,b-r.h*(step+dy)/2,r.w*dx,r.h*dy,c)
             elseif r.photo then
-                drawPhoto(r,art,a+r.w*w/2,b-r.h*h/2,dx,dy)
+                drawPhoto(r,art,a+r.w*w/2,b-r.h*step/2,dx,dy)
             elseif r.gauge then
-                drawDial(r,overlay,art,a+r.w*w/2,b-r.h*h/2,k,ratio)
+                drawDial(r,overlay,art,a+r.w*w/2,b-r.h*step/2,k,ratio)
             elseif r.mask then
-                local width,height=r.w*w,r.h*h
+                local width,height=r.w*w,r.h*step
                 local active=r.id and r.id==focus and i>(self.layer or 0)
                 if active or r.stroke then
                     local border=active and 2 or 1
@@ -342,7 +420,7 @@ function C:draw(area,focus,overlay,art)
                     width,height=width-2*border*dx,height-2*border*dy
                 end
                 stamp(art,r.mask,a,b-height,width,height,active and c==col.input and col.focus or c)
-            else drawFilledRect(a,b-r.h*h,r.w*w,r.h*h,c[1],c[2],c[3],c[4] or 1) end
+            else drawFilledRect(a,b-r.h*step,r.w*w,r.h*step,c[1],c[2],c[3],c[4] or 1) end
         end
     end
     local f=self.byId[focus]

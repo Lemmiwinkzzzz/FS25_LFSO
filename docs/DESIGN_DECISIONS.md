@@ -244,8 +244,8 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 | --- | --- |
 | U01 | Put LFSO first in the in-game menu. Preserve the relative order of the other pages. Use consistent navigation, terminology, typography, capitalization, alignment, color and control symbols. Use **Collateral** in all player-facing loan labels and messages. |
 | U02 | Use native FS25 scaling and resolution adaptation. Keep related figures together. Align numeric values. Give status a text label and a recognizable symbol or color. Maintain visible focus and consistent confirmation actions. |
-| U03 | Support the full interface with a controller, keyboard and mouse. Display the relevant input symbols. Use recognizable left-stick and D-pad shapes, including directional cues. LFSO draws all navigation hints and actions in one row at the bottom right of every screen. Use a common font, text size and icon scale. Keep the message bar separate. Hide the native action row only while the LFSO tab is open. Restore the previous state on exit. |
-| U04 | Across LFSO, use the fixed message bar above the controls as the primary location for contextual messages. Use it for instructions, warnings, help and credit effects. Show the most important applicable message first. Avoid duplicate alerts in other parts of the screen. Show the message position when several messages apply. Treat the message bar as one field. Move focus to it with the left stick. While it has focus, use D-pad left or right to cycle through messages. Keep the selected loan settings when the player reads a message. Keep fields and controls stationary. The shared keypad uses the fixed information row in U07. |
+| U03 | Support the full interface with a controller, keyboard and mouse. Display the relevant input symbols. Use recognizable left-stick and D-pad shapes, including directional cues. LFSO draws all navigation hints and actions in one row at the bottom right of every screen. Use a common font, text size and icon scale. Use equal gaps. Remove the backgrounds and outlines around individual actions in this row. Keep the mouse targets. Underline the confirmation action that has focus. Keep the message bar separate. Hide the native action row only while the LFSO tab is open. Restore the previous state on exit. |
+| U04 | Across LFSO, use the fixed message bar above the controls as the primary location for contextual messages. Use it for instructions, warnings, help and credit effects. Show the most important applicable message first. Avoid duplicate alerts in other parts of the screen. Show the message position when several messages apply. Treat the message bar as one field. Move focus to it with the left stick. While it has focus, use D-pad left or right to cycle through messages. Keep the selected loan settings when the player reads a message. Keep fields and controls stationary. Use the same height for all notification bars. Center the icon, title and message vertically. Allow two lines. If a message needs more space, show successive pairs of lines and repeat. Keep separate messages under manual control. The shared keypad uses the fixed information row in U07. |
 | U05 | **Option A.** Show money in whole currency units in all finance views. Round amounts to the nearest unit. Round a maximum available loan down. Keep cents in calculations, server checks, saved balances and payments. Keep the U25 point and ratio formats. |
 | U06 | Separate editing, review and acceptance. Return to the previous view on cancellation. Closing a screen must not accept an offer. Keep controller focus safe when an action becomes unavailable. |
 
@@ -517,6 +517,13 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 - U10, U22 and U26. The equipment display uses the brand and model. The permanent ID, selection, sale order and valuation rules are unchanged.
 - See [verification](../qa/verification.md) for simulated input, layout, traffic and performance results. Check the game controls and equipment names in FS25 under O03 and O05.
 
+### Development check for 0.4.7.0
+
+- U03 and U07. The bottom row has no boxes around its controls. The keypad retains the digit keys.
+- U04, U08, U21 and U24. Use 56 logical units for the height of all notices. Fit the width to the page or dialog. The first test interval for long text is six seconds. No player setting was added.
+- U15. Keep the credit notice first. Use the message selector for a fee warning or excess collateral when applicable. Start with focus on **Back**.
+- See [verification](../qa/verification.md) for input, timing, display, multiplayer and performance checks.
+
 ## Open items
 
 **Open** — The following items require confirmation or test evidence. Record each result under its corresponding ID.
@@ -538,6 +545,8 @@ The initial record groups earlier proposals, alternatives and changes by subject
 
 | Superseded direction | Current decision |
 | --- | --- |
+| Boxes around clickable actions in the bottom row | U03. Use symbols and text with an underline for focus. |
+| Taller confirmation notices with space for an additional warning | U04. Use the common two-line bar and select each additional message separately. |
 | Separate navigation hints and native actions, two keypad rows | U03 and U07. Use one LFSO control row at the bottom right. |
 | Model alone in equipment lists | U10. Show the brand and model in the same column when available. |
 | Controller bumpers for LFSO tabs and sale order | U03, U10 and U22. Use LT for previous or up and RT for next or down. Retain Q and E. |

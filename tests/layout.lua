@@ -30,6 +30,9 @@ return function(fixture,m)
         near(height*size[2],height)
         local icons=0
         function atlas:render()
+            if self.y+self.h/2<42/760 then
+                assert(self.uv[3]==64,"Box around a footer control")
+            end
             if self.uv[3]==64 then
                 icons=icons+1
                 near(self.w*width,self.h*height)
@@ -46,10 +49,15 @@ return function(fixture,m)
             assert(row.size>0 and row[#row].command=="back")
             near(row.dx*width,row.dy*height)
             local right=rail/width
-            for _,p in ipairs(row) do
+            for i,p in ipairs(row) do
                 assert(p.x>=right and p.width>0)
+                if i>1 then near(p.x-right,26*row.dx) end
                 right=p.x+p.width
-                if p.command then assert(m.ui:actionAt(p.x+p.width/2,row.center)==p) end
+                if p.command then
+                    for _,x in ipairs({p.x-12*row.dx,p.x+p.width/2,right+12*row.dx}) do
+                        assert(m.ui:actionAt(x,row.center)==p)
+                    end
+                end
             end
             near(right*width,width-(width-rail)*20/1380)
             return row

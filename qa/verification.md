@@ -1,4 +1,4 @@
-# LFSO 0.4.6.0 verification
+# LFSO 0.4.7.0 verification
 
 The automated checks use Lua with a simulated game interface. No in-game acceptance result is available.
 
@@ -13,6 +13,26 @@ The automated checks use Lua with a simulated game interface. No in-game accepta
 | Menu | Simulated first position, page order, navigation, remote updates, rebind, denial, late reply, cleanup and dedicated startup. No extra requests during 120 draws. | Confirm first position, icon, tab switching, mouse and controller focus, pause behavior, frame time and traffic. |
 | U07–U26 | Simulated direct input, analog and digital navigation, keypad limits, cancellation, five-row scrolling, repeated equipment moves, payment and refinancing reviews, default warnings and empty lists | Check native bindings, mouse drag, glyphs, dialog focus and calendar labels. Test a refresh during editing on two clients. |
 | Panel | Navigation, quote and acceptance through simulated input | Check layout, translations, resolution, key conflicts and frame time. |
+
+## Notifications and controls in 0.4.7.0
+
+Run `python3 tools/test.py`. The [notification tests](../tests/notices.lua) check bar height, line centering, word breaks, UTF-8 text, timing, repeated cycles and cached text measurements. The [layout tests](../tests/layout.lua) check control spacing, mouse targets and the absence of button backgrounds. The [review tests](../tests/review.lua) check the credit notice, the excess collateral message and the return to **Back** without a transaction.
+
+An additional simulation checked 38 states at six screen sizes in keyboard and controller modes. It checked text overlap, menu boundaries, right alignment and mouse targets. The keypad retained controller labels. A separate test compared the bar height on pages, in dialogs and in the field shortcut at 16:9, 16:10 and 3440 × 1440.
+
+| Simulated workload | 0.4.6.0 | 0.4.7.0 |
+| --- | ---: | ---: |
+| Overview draw calls | 93 | 90 |
+| Collateral draw calls including five images | 118 | 115 |
+| Approximate overview draw time in Lua, ms | 0.0221 | 0.0217 |
+| Approximate collateral draw time in Lua, ms | 0.0282 | 0.0275 |
+| Inventory scans and requests during local input or drawing | 0 | 0 |
+| Initial views for four clients, total payload bytes | 448,316 | 448,316 |
+| Payment update for four clients, total payload bytes | 1,387 | 1,387 |
+
+The test used 1,000 eligible items. Times are medians of five runs. Each run used the median of nine batches of 200 draws. Small differences can result from host load. This test excludes game rendering and network transport. The byte counts exclude transport headers.
+
+The display uses the game clock locally. The [FS25 scripting reference](https://gdn.giants-software.com/documentation_scripting_fs25.php?version=script&category=78&class=616) shows elapsed time checks with `g_time`. Confirm the interval with the game paused and running. Verify focus, text centering, mouse clicks and the restored game controls. Repeat on a host and two clients connected to a dedicated server. Check frame time and traffic while long notices repeat.
 
 ## Control row and equipment names in 0.4.6.0
 

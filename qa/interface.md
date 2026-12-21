@@ -21,6 +21,12 @@ Use one LFSO row for navigation and actions. Align the last action with the righ
 
 Use the full equipment name in the existing column. Allow a long name to use two lines. Keep the price, image, selection mark and lock in their original columns.
 
+## Notification bars and controls in 0.4.7.0
+
+All notification bars have a height of 56 logical units. Center the icon, heading and message vertically. Use the available width of the page or dialog. Keep one or two lines in view. For longer messages, advance by two lines every six seconds. Center the final line if it is alone. Keep focus, amounts and controls in position. Use the message selector to change to another message.
+
+Leave the bottom row free of boxes around each control. Use 26 logical units between prompts. The mouse target extends halfway into each gap. Underline the selected confirmation action. Keep disabled actions dim.
+
 ## Layout reference
 
 The design grid is 1380 × 760 logical units. The page fills the area to the right of the game tab rail down to the bottom edge. The grid does not specify a fixed screen resolution.

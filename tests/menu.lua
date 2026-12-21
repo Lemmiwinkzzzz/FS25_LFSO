@@ -151,6 +151,21 @@ function fixture:checkDialog(m,x,y,w,h)
         if f.footer then assert(f.y>=718 and f.y+f.h<=760)
         else assert(f.x>=x and f.x+f.w<=x+w and f.y>=y and f.y+f.h<=y+h,"Background input") end
     end
+    if m.modal then
+        local found=false
+        for i=ui.layer+1,#ui.draws do
+            local r=ui.draws[i]
+            if r.mask and r.y==169 then
+                assert(r.h==56 and r.w==1048)
+                local icon,label,body=ui.draws[i+2],ui.draws[i+3],ui.draws[i+5]
+                assert(icon.icon and icon.y+icon.h/2==197)
+                assert(label.bold and label.y+label.size/2==197)
+                assert(body.noticeStart and body.y+body.h/2==197)
+                found=true
+            end
+        end
+        assert(found)
+    end
     local count=self.layers or 0
     m.lfsoBody:draw()
     assert(self.layers==count+1,"Missing dialog layer")
@@ -205,6 +220,7 @@ function fixture:verify()
         error("Missing action "..cmd)
     end
     dofile("tests/layout.lua")(fixture,p)
+    dofile("tests/notices.lua")(p)
     draw()
     assert(not p.ui.prompts.gamepad)
     fixture.gamepad=true
@@ -239,7 +255,7 @@ function fixture:verify()
     input("CANCEL")
     p:mouseEvent(x,y,false,true,1,false)
     assert(p.page=="confirm" and P.pay==100000)
-    self:checkDialog(p,146,76,1088,564)
+    self:checkDialog(p,146,95,1088,526)
     clickAction("back")
     assert(p.page=="payment")
     input("ACTIVATE")

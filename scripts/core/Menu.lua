@@ -84,6 +84,7 @@ function M:refresh()
         self.primary,self.secondary,self.messages,self.underlay=nil,nil,nil,nil
         self.priorChecked,self.priorOrder,self.pressed,self.ctrl=nil,nil,nil,nil
         self.lastScreen,self.page,self.focus=nil,nil,nil
+        self.noticeBody,self.noticeStart=nil,nil
         self.fromLoans,self.equipment,self.modal,self.prevPay=nil,nil,nil,nil
         -- Losing farm access can close the session while the tab stays open.
         -- Keep the exit control available without retaining any farm data.
@@ -127,6 +128,9 @@ function M:handle(cmd,dx,dy)
         elseif cmd=="focus" or not self.gamepad or self.analog==nil then
             local target=self.ui:neighbor(self.focus,dx,dy)
             if self.focus=="history" and dx<0 then target=self.ui.byId.factor1 end
+            -- The dialog and footer can have different horizontal scales.
+            if self.modal and dy<0 and f and f.footer then target=self.ui.byId.message end
+            if self.modal and dy>0 and self.focus=="message" then target=self.ui.byId.back end
             if not target then return true end
             setFocus(self,target.id)
         end
