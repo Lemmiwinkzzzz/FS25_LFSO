@@ -87,13 +87,15 @@ local function updatePhotos(frame,visible)
 end
 function M:refresh()
     self.pressedPrompt=nil
+    -- A refreshed view may have new inventory indices or permissions.
+    if self.drag then self.drag,self.pressed=nil,nil end
     if P.frame~=self then
         updatePhotos(self,nil)
         self.ui,self.pad,self.lastData,self.typed,self.drag=nil,nil,nil,nil,nil
         self.primary,self.secondary,self.messages,self.underlay=nil,nil,nil,nil
         self.priorChecked,self.priorOrder,self.pressed,self.ctrl=nil,nil,nil,nil
         self.lastScreen,self.page,self.focus=nil,nil,nil
-        self.noticeBody,self.noticeStart=nil,nil
+        self.noticeBody,self.noticeStart,self.contextField,self.alertText=nil,nil,nil,nil
         self.fromLoans,self.equipment,self.modal,self.prevPay=nil,nil,nil,nil
         -- Losing farm access can close the session while the tab stays open.
         -- Keep the exit control available without retaining any farm data.
@@ -113,7 +115,7 @@ function M:drawBody(body)
         -- Count displayed frames even while the farm simulation is paused.
         self.triggers.frame=self.triggers.frame+1
         if self.gamepad~=gamepad() then self:refresh() end
-        self.ui:draw(self:viewport(),self.pad and "key"..self.pad.key or self.focus,self.scaleImage,self.art)
+        self.ui:draw(self:viewport(),self.pad and "key"..self.pad.key or self.focus,self.scaleImage,self.art,self.drag)
     end
 end
 local function setFocus(m,id)
@@ -123,6 +125,10 @@ local function setFocus(m,id)
     if k then m.factor=tonumber(k) end
 end
 function M:handle(cmd,dx,dy)
+    if self.drag then
+        self.drag,self.pressed=nil,nil
+        if cmd=="back" then return true end
+    end
     -- Controller, Escape and the footer use the same native close request.
     -- Closing the menu can destroy this view before onClickBack returns.
     if cmd=="back" and (self.page=="home" or not active(self)) then
@@ -193,10 +199,31 @@ end
 
 function M:mouseEvent(x,y,down,up,button,used)
     if used or not self.ui or not self.routeInput or M.menu.currentPage~=self then
-        if up then self.pressedPrompt=nil end
+        if up then self.pressedPrompt,self.drag,self.pressed=nil,nil,nil end
         return used or false
     end
     local area=self:viewport()
+    if self.drag then
+        if not active(self) or (down and button~=Input.MOUSE_BUTTON_LEFT) then
+            self.drag,self.pressed=nil,nil
+            return true
+        end
+        -- A movement event need not contain a mouse button.
+        local drag=self.drag
+        self.ui:positionRow(drag,self.ui:coordinates(area,x,y))
+        if up then
+            self.drag,self.pressed=nil,nil
+            local source,target=drag.field.asset,drag.target
+            if button==Input.MOUSE_BUTTON_LEFT and target and source~=target then
+                table.insert(P.order,target,table.remove(P.order,source))
+                self.asset=target
+                setFocus(self,"asset"..target)
+                P:build()
+                self:refresh()
+            end
+        end
+        return true
+    end
     if button==Input.MOUSE_BUTTON_LEFT then
         local prompt=self.ui:actionAt(x,y)
         local prior=self.pressedPrompt
@@ -234,19 +261,13 @@ function M:mouseEvent(x,y,down,up,button,used)
     if button==Input.MOUSE_BUTTON_LEFT then
         if down then
             self.pressed=f and f.id
-            if f and f.drag and px>=110 and px<146 then self.drag=f.asset end
+            if f and f.firstDraw and px>=110 and px<146 then
+                self.drag=self.ui:liftRow(f,py)
+            end
         elseif up then
             local old=self.pressed
             self.pressed=nil
-            if self.drag then
-                if f and f.asset then
-                    table.insert(P.order,f.asset,table.remove(P.order,self.drag))
-                    self.asset=f.asset
-                    setFocus(self,f.id)
-                    P:build()
-                end
-                self.drag=nil
-            elseif f and old==f.id then
+            if f and old==f.id then
                 if not self.pad then setFocus(self,f.id) end
                 if f.run then f.run()
                 elseif f.adjust then f.adjust(px<(f.split or f.x+f.w/2) and -1 or 1) end

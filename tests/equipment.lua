@@ -207,6 +207,70 @@ return function(fixture,m,input,click,draw)
     local img=m.photos[items[1]]
     assert(img.file=="icon-301.dds")
     input("ACCEPT")
+    -- The handle moves the complete row before the local draft changes.
+    local function drag(x,y,down,up)
+        local area=m:viewport()
+        local px=area.absPosition[1]+x*area.absSize[1]/1380
+        local py=area.absPosition[2]+(1-y/760)*area.absSize[2]
+        assert(m:mouseEvent(px,py,down,up,(down or up) and 1 or 0,false))
+    end
+    local function startDrag(i)
+        local f=m.ui.byId["asset"..i]
+        drag(125,f.y+f.h/2,true,false)
+        assert(m.drag and m.drag.field==f)
+    end
+    local function dropOn(i)
+        local f=m.ui.byId["asset"..i]
+        drag(125,f.y+f.h/2,false,true)
+        assert(not m.drag)
+        draw()
+    end
+    fixture.gamepad=false
+    draw()
+    assert(not m.ui.byId.asset2.firstDraw)
+    local origin=img.y
+    local label=line(items[1].name)
+    local cached=m.ui
+    local measure,render,box=getTextWidth,renderText,drawFilledRect
+    local rowY,marker
+    renderText=function(x,y,size,t)
+        if t==items[1].name then rowY=y end
+        render(x,y,size,t)
+    end
+    drawFilledRect=function(x,y,w,h,r,g,b,a)
+        if r==C.lime[1] and g==C.lime[2] and w>.5 then marker=y end
+        box(x,y,w,h,r,g,b,a)
+    end
+    startDrag(1)
+    local top=m.ui.byId.asset1.y
+    local shift=m.ui.byId.asset2.y-top
+    getTextWidth=function() error("Dragged row measured text during movement") end
+    for i=1,60 do
+        drag(125,top+41+shift*i/60,false,false)
+        draw()
+        assert(P.order[1]==1 and m.ui==cached and m.photos[items[1]]==img)
+        assert(math.abs(img.y-origin+shift*i/60/760)<1e-6)
+        assert(rowY and math.abs(label.ty-rowY-shift*i/60/760)<1e-6)
+    end
+    assert(marker and m.drag.line and m.drag.target==2 and opened==10)
+    getTextWidth,renderText,drawFilledRect=measure,render,box
+    dropOn(2)
+    assert(P.order[2]==1 and P.selected[1]==1 and m.focus=="asset2")
+    startDrag(2)
+    dropOn(1)
+    assert(P.order[1]==1 and m.focus=="asset1")
+    startDrag(1)
+    drag(950,450,false,true)
+    assert(not m.drag and P.order[1]==1)
+    startDrag(1)
+    input("BACK")
+    assert(not m.drag and m.page=="collateral" and P.order[1]==1)
+    startDrag(1)
+    m:refresh()
+    assert(not m.drag and not m.pressed and P.order[1]==1)
+    assert(seq==LFSORuntime.core.sequence and opened==10 and reads==10)
+    fixture.gamepad=true
+    draw()
     assert(m.ui.photos[items[1]].color==C.selected)
     assert(not g_inGameMenu:inputEvent(InputAction.MENU_PAGE_NEXT,1,false))
     input("LIST_PAGE_NEXT",0)
@@ -269,6 +333,15 @@ return function(fixture,m,input,click,draw)
     assert(m.page=="order" and #m.messages==1 and m.messages[1][2]==P.text.order)
     checkValues(1,items[1])
     fixture:checkDetail(m.ui,"Sale order",432)
+    fixture.gamepad=false
+    draw()
+    startDrag(1)
+    dropOn(2)
+    assert(P.order[2]==1 and loan.items[1]==items[1].key)
+    startDrag(2)
+    dropOn(1)
+    fixture.gamepad=true
+    draw()
     prompts()
     input("LIST_PAGE_END_GAMEPAD")
     assert(m.focus=="asset2" and P.order[2]==1)

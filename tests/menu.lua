@@ -486,6 +486,20 @@ function fixture:verify()
     input("ACCEPT")
     input("CANCEL")
     assert(p.primary and p.page=="new")
+    -- Compare a partial year against a whole-year term in the same row.
+    local originalMonths,originalTerm=P.loan.monthsLeft,P.term
+    P.loan.monthsLeft,P.term=50,3
+    p:refresh()
+    local checkedDuration=false
+    for i,r in ipairs(p.ui.draws) do
+        if r.text=="Time to payoff" then
+            assert(p.ui.draws[i+1].text=="4 years 2 months" and p.ui.draws[i+2].text=="3 years")
+            checkedDuration=true
+        end
+    end
+    assert(checkedDuration)
+    P.loan.monthsLeft,P.term=originalMonths,originalTerm
+    p:refresh()
     local quote={replace=1,items={"tractor","tool2"},step=3,term=24,fee=200000,amount=model.amount,
         payment=400000,netCost=-50000,totalInterest=50000,rate=5,due=3,resale=20000001,cap=16000000,kind="cash"}
     p.underlay=p.ui.draws
@@ -497,11 +511,19 @@ function fixture:verify()
     model.items,model.state,model.deadline={"tractor"},"settling",d.month+1
     P:receive(d)
     assert(p.messages[1][1]=="Loan in default" and p.messages[1][3])
-    assert(#p.messages==1 and p.messages[1][2]:find(P.money(model.amount),1,true))
+    assert(#p.messages==2 and p.messages[1][2]:find(P.money(model.amount),1,true) and p.messages[2]==P.context.home)
     input("CANCEL")
     assert(p.page=="recovery" and p.messages[1][1]=="Risk of cargo loss")
-    assert(#p.messages==2 and p.messages[1][2]=="Ensure all marked equipment is unattached and all cargo is unloaded to avoid unintended losses.")
+    assert(#p.messages==3 and p.messages[3]==P.context.recovery and p.messages[1][2]=="Ensure all marked equipment is unattached and all cargo is unloaded to avoid unintended losses.")
     assert(p.messages[2][2]=="The default stays on record after payoff.")
+    local recoverySeq=LFSORuntime.core.sequence
+    p.focus="message"
+    input("AXIS_LEFT_RIGHT",-1)
+    assert(p.msg==3 and p.messages[p.msg]==P.context.recovery)
+    input("AXIS_LEFT_RIGHT",1)
+    assert(p.msg==1 and LFSORuntime.core.sequence==recoverySeq)
+    p.focus="asset1"
+    p:refresh()
     assert(p.ui.photos[d.items[1]].color==LFSOControls.colors.red)
     local values=p.ui.equipmentValues[d.items[1]]
     assert(values.adjusted==P.money(LFSOFinance.capacity(d.score,d.items[1].value)))

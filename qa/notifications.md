@@ -1,26 +1,46 @@
-# LFSO finance messages
+# LFSO Message Bar
 
-**Development build 0.4.12.0**
+**Development build 0.4.13.0**
 
-A message should tell the player what to do or explain a consequence that the screen does not show. Omit repeated values and instructions that the controls already give. Keep separate risks separate.
+Urgent messages appear first. Summaries stay in the same list. The counter includes every page. Use the selector to read other pages. A single page has no selector.
 
-| Screen | Previous messages | Current messages |
-| --- | ---: | ---: |
-| Loans with an active loan | 2 | 0 |
-| Cash loan ready for review | 2 | 0 |
-| Credit report with data | 5 | 2 |
-| Available equipment with items | 1 | 0 |
-| Repossession | 3 | 2 |
+| Screen | First page | Last page | Total |
+| --- | --- | --- | ---: |
+| Loans | List summary | Same page | 1 |
+| Select collateral with one item that covers the loan | Selection summary | Same page | 1 |
+| Cash loan with insufficient collateral | Select more collateral | Summary of the current field | 2 |
+| Completed credit report | Credit updates | Credit mix | 2 |
+| Repossession | Cargo warning | Sale estimate | 3 |
 
-These examples use the same inputs in both builds. The [verification report](verification.md) includes all 38 simulated states.
+## Contextual summaries
 
-The tables use the previous IDs for comparison. Shared wording appears once. Braces identify values that can change. Multiple loans can each have a default message. A selector appears only when two or more messages apply. The [menu](../scripts/modules/finance/Views.lua) and [field shortcut](../scripts/modules/finance/Panel.lua) use the same text where possible.
+The information symbol identifies these pages. Changing a loan field can change the summary text without changing the page count. The summary for Credit report applies before the first statement. A completed statement uses C01 and C04. The keypad retains its own information row.
+
+| Page or field | Summary |
+| --- | --- |
+| Overview | Scheduled payments are due at month-end. |
+| Loans | Loans appear from oldest to newest. |
+| Credit report | The five credit factors determine your score. |
+| Available equipment | Adjusted Value shows how much each item can secure. |
+| Cash loan | You can enter the amount or select collateral first. |
+| Refinancing | The new loan replaces the current loan. |
+| Loan term | A longer term can lower payments and increase total interest. |
+| Payment frequency | Annual payments require a term of at least 2 years. |
+| Collateral | Only selected equipment secures the loan. |
+| Sale order | Item 1 sells first. |
+| Current loan | Remaining repayment includes the balance and interest. |
+| Repossession | Sale estimates use resale value. |
+| Make a payment | You can review the effect of a payment before you confirm. |
+| Review cash loan | The farm receives the funds when you accept. |
+| Confirm payment | Confirm to deduct the payment from farm cash. |
+
+The following tables use the previous IDs for comparison. Shared wording appears once. Braces identify values that can change. Multiple loans can each have a default message. A selector appears only when two or more messages apply. The [menu](../scripts/modules/finance/Views.lua) and [field shortcut](../scripts/modules/finance/Panel.lua) use the same text where possible.
 
 [Loan forms](#loan-forms-and-equipment) · [Loan details](#loan-details) · [Reviews](#reviews) · [Payments](#payments) · [Transaction results](#transaction-results) · [Access](#access-and-loading) · [Inline indicators](#inline-indicators)
 
 ## Overview and credit
 
-Show each pending sale before any remaining debt. Show a transaction result before routine credit information. The Loans tab has no message bar.
+Show each pending sale before any remaining debt. Show a transaction result before routine credit information. Keep the Overview summary accessible after a transaction.
 
 | ID | When it applies | Display |
 | --- | --- | --- |
@@ -57,7 +77,7 @@ The menu uses the loan type and number. The field shortcut uses Loan #{id} and a
 | D02 S24 | Pending repossession | Pay in full to stop repossession. |
 | D03 D04 S16 | Default blocks borrowing | Clear the default first. |
 | D05 | Overdue payment | Pay the overdue amount first. |
-| D06 | No eligible term | No term fits the 24-month extension limit. |
+| D06 | No eligible term | No term fits the 2-year extension limit. |
 | D07 | No higher rating | This loan reached the highest rating. |
 | D09 | Refinancing available | The fee is due at acceptance. |
 
@@ -86,7 +106,7 @@ The payment form and confirmation use the same rules. The exact payoff action in
 | P06 | Full payoff with collateral | Full payment closes the loan and releases all collateral. |
 | P07 | Full payoff without collateral | Full payment closes the loan. |
 | P08 | Payment with arrears | The oldest installment is paid first. |
-| P09 | Extra payment on a current loan | Next payment of {amount} due {date or in N months}. |
+| P09 | Extra payment on a current loan | Next payment of {amount} due {date or relative duration}. |
 | P10 | Partial payment on remaining default debt | The remaining balance stays in default. |
 
 ## Transaction results

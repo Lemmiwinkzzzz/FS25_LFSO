@@ -1,4 +1,4 @@
-# LFSO 0.4.12.0 verification
+# LFSO 0.4.13.0 verification
 
 The automated checks use Lua with a simulated game interface. No in-game acceptance result is available.
 
@@ -13,6 +13,26 @@ The automated checks use Lua with a simulated game interface. No in-game accepta
 | Menu | Simulated first position, page order, navigation, remote updates, rebind, denial, late reply, cleanup and dedicated startup. No extra requests during 120 draws. | Confirm first position, icon, tab switching, mouse and controller focus, pause behavior, frame time and traffic. |
 | U07–U26 | Simulated direct input, analog and digital navigation, keypad limits, cancellation, five-row scrolling, repeated equipment moves, payment and refinancing reviews, default warnings and empty lists | Check native bindings, mouse drag, glyphs, dialog focus and calendar labels. Test a refresh during editing on two clients. |
 | Panel | Navigation, quote and acceptance through simulated input | Check layout, translations, resolution, key conflicts and frame time. |
+
+## Message Bar, collateral and durations in 0.4.13.0
+
+**Coverage.** The simulations checked 38 interface states and 194 focus positions. The 35 page and dialog states had a Message Bar. The three keypad states kept their own information row. Focus changes preserved the page count. Warnings preceded the summary. The field shortcut reused the existing equipment list when the player changed pages.
+
+**Layout.** The tests covered six resolutions, three interface scales and two input modes. The 1,368 cases had no detected text overlap or control text size reduction. The tests checked the order of all six summary entries and a single Loan amount label. They also checked a refinancing comparison of 4 years 2 months and 3 years, including singular, zero and whole-year duration cases.
+
+**Reordering.** The input tests tracked the row text, picture, insertion line and draft order. They checked movement in both directions, cancellation, focus after release and a price change during a second client's payment. That update cancelled the drag. The draft kept the correct equipment after its list index changed.
+
+**Performance.** The drag simulation used 10, 100, 500 and 1,000 items. Each run used five equipment images. Movement caused no image loads, image deletions, text measurements, currency formatting, inventory scans or server requests. Drawing counts exclude the five equipment pictures.
+
+| Select collateral | Text, rectangle and interface image calls per frame with 1,000 items |
+| --- | ---: |
+| 0.4.12.0 idle, empty selection | 110 |
+| 0.4.13.0 idle, empty selection | 120 |
+| 0.4.13.0 during mouse drag | 124 |
+
+**Multiplayer.** A payment with four simulated farm managers and 1,000 items used one inventory scan and four replies in both builds. The replies totalled 1,387 payload bytes in each run. All four cash balances agreed. This build changes no server calculations, saved data or network fields.
+
+**Live checks.** Verify the [interface checks](interface.md#message-bar-and-collateral-in-04130) on a host and a remote client. Confirm mouse movement, text and image layering, release outside the list and frame time. The simulations cannot verify the game renderer or its input events.
 
 ## Short notifications in 0.4.12.0
 

@@ -48,7 +48,9 @@ Use 19 logical units for the regular label and bold value in a detail row. Apply
 - The credit report in this build had five messages. Use the 0.4.12.0 checks for the current list.
 - Move focus across the other screens and scroll lists. The number of messages should remain unchanged until an action or a data change creates or clears a message.
 
-## Short notifications in 0.4.12.0
+## Short messages in 0.4.12.0
+
+The 0.4.13.0 Message Bar checks supersede the empty states and single-warning counts below.
 
 - Check Loans, Available equipment and a valid cash loan. Verify that the empty message area has no focus target. The controls must keep their position.
 - Move through the five factors. The selected message positions should be 1, 1, 1, 2, 1. The total stays at 2. Change the message manually and move between sections. The message should stay selected until the factor changes.
@@ -56,6 +58,14 @@ Use 19 logical units for the regular label and bold value in a detail row. Apply
 - Reduce available cash below the refinancing fee during review. Verify one fee warning and a disabled review action.
 - Check each loan in default. Preserve the deadline and payoff amount on Overview. Check the cargo warning first on Repossession. Check the credit consequence second.
 - Compare the field shortcut with the menu. Verify that a single message has no selector and a second message makes the selector available.
+
+## Message Bar and collateral in 0.4.13.0
+
+- Verify an information page on Loans, Available equipment and a ready cash loan. Change the selected field. Keep the page count stable. Read a summary during an active warning. Check the count and wrap in both directions. Repeat with the field shortcut.
+- On a default, check the amount and deadline first on Overview. On Repossession, check the cargo warning first, credit consequence second and sale estimate third. Verify the complete credit report still has two pages.
+- Compare Select collateral for a new loan and refinancing. Check the right panel from the credit score down to the loan amount. The amount must appear once. Check an empty selection, a shortfall and full coverage. Compare a fractional adjusted value with the whole-unit borrowing limit.
+- Drag a selected row in both lists. Check the name, picture, prices, check mark and number together. Verify the insertion line, cancellation, focus after release and local draft. Check a list with more than five items. Change a resale value from another client during a drag. The old drag must stop.
+- Check 1 month, 1 year, 1 year 1 month, 4 years 2 months and 20 years. Verify the two payoff columns at several scales. Keep the payment count numeric and the calendar date unchanged.
 
 ## Layout reference
 

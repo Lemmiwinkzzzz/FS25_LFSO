@@ -15,13 +15,13 @@ local function signed(n) return (n>0 and "+" or "")..points(n) end
 local change=P.moneyChange
 local function tone(n) return n>0 and C.amber or n<0 and C.mint or C.white end
 local function costTone(n) return math.abs(n)<50 and C.white or tone(n) end
-local function term(n) return n==1 and "1 month" or n.." months" end
+local duration=P.duration
 local months={"January","February","March","April","May","June","July","August","September","October","November","December"}
 local function monthName(period)
     return months[(period-1)%12+1]
 end
 local function date(d,offset)
-    if not d.period or not d.year then return offset==0 and "This month" or "In "..term(offset) end
+    if not d.period or not d.year then return offset==0 and "This month" or "In "..duration(offset) end
     local period=d.period+offset
     return monthName(period).." / Year "..(d.year+floor((period-1)/12))
 end
@@ -112,10 +112,6 @@ local function paymentStatus(u,x,y,l)
     local label=l.state~="active" and "In default" or l.past>0 and "Overdue" or "Payments current"
     status(u,x,y,label,l.state=="active" and l.past==0,false,l.state~="active" and 92 or l.past>0 and 79 or 165)
 end
-local function years(n)
-    if n==0 or n%12~=0 then return term(n) end
-    return n==12 and "1 year" or floor(n/12).." years"
-end
 local function limitTip(band)
     return "At "..band.min.." points, the limit rises to "..band.limit.."%."
 end
@@ -151,7 +147,7 @@ end
 local function focus(m,id) m.focus=id end
 local function open(m,page,id)
     m.page,m.focus,m.msg,m.offset=page,id,1,1
-    m.noticeBody,m.noticeStart=nil,nil
+    m.noticeBody,m.noticeStart,m.contextField,m.alertText=nil,nil,nil,nil
     m.pad,m.typed,m.drag=nil,nil,nil
 end
 local function visit(m,screen,id)
@@ -215,8 +211,7 @@ local function header(m,u)
         u:line(24,10,840,label..(P.loan and page~="equipment" and "   /   "..title(P.loan) or ""),28,C.white,nil,true)
     end
     local info=P.data.period and date(P.data,0) or ""
-    if page=="recovery" or page=="order" then info="Loan balance    "..money(P.loan.amount)
-    elseif page=="collateral" then info="Loan amount    "..money(P.amount) end
+    if page=="recovery" or page=="order" then info="Loan balance    "..money(P.loan.amount) end
     u:line(955,16,401,info,19,C.muted,"right")
 end
 local function statusBar(u,label,alert)
@@ -318,7 +313,8 @@ local function overview(m,u,d)
     end
     if d.message and d.message~="" then
         notice(m,"Farm finance",P.reply(d.message))
-    elseif not first and past==0 then
+    end
+    if not first and past==0 then
         if eligible then
             notice(m,"Refinancing","You can refinance "..title(eligible)..".")
         else
@@ -493,7 +489,7 @@ local function report(m,u,d)
         u:line(x+12,518,w-24,"Divide total debt by total asset value.",18,C.muted)
         u:line(x+12,547,w-24,"A lower ratio can increase your credit score.",18,C.muted)
     elseif k==3 then
-        u:line(1087,288,250,floor(s.age/12).." years   "..(s.age%12).." months",19,C.muted,"right")
+        u:line(1087,288,250,duration(s.age),19,C.muted,"right")
         u:line(x,330,228,"Points accrued",19)
         u:box(788,397,508,8,C.edge)
         u:box(788,397,508*s.age/120,8,C.mint)
@@ -508,7 +504,7 @@ local function report(m,u,d)
             u:line(at,435,90,((i-1)*5).." years",16,C.muted,"center")
         end
         row(u,x,465,w,"Points per year",points(8.25))
-        row(u,x,507,w,"Time to maximum",years(120-s.age))
+        row(u,x,507,w,"Time to maximum",duration(120-s.age))
         row(u,x,549,w,"Points available",points(82.5-r.points[k]))
     elseif k==4 then
         local count=0
@@ -528,7 +524,7 @@ local function report(m,u,d)
         end
         row(u,x,545,w,"Loan types used",count.." of 4")
     else
-        u:line(1089,288,244,(s.recent>=16 and "16+" or s.recent).." in the last 12 months",18,C.muted,"right")
+        u:line(1089,288,244,(s.recent>=16 and "16+" or s.recent).." in the past year",18,C.muted,"right")
         for i=1,16 do
             local left=x+(i>8 and 303 or 0)
             local y=358+((i-1)%8)*29
@@ -608,7 +604,7 @@ local function funding(m,u,d)
         u:icon("lock",390,347,21,C.muted)
         u:line(420,347,241,money(amount),20,C.white,"right",true)
     else V.amountField(m,u,textLeft,336,inner,"Loan amount",amount) end
-    selector("term","Loan term",years(months),397,"term")
+    selector("term","Loan term",duration(months),397,"term")
     selector("frequency","Payment frequency",intervals[step],458,"step")
     local function selectItems()
         m.priorOrder,m.priorChecked={},{}
@@ -627,7 +623,7 @@ local function funding(m,u,d)
     if old then
         pair(u,282,"Loan balance",money(old.amount),money(amount))
         pair(u,333,"Annual interest rate",old.rate.."%",rating.rate.."%")
-        pair(u,384,"Time to payoff",years(old.monthsLeft),years(months))
+        pair(u,384,"Time to payoff",duration(old.monthsLeft),duration(months))
         pair(u,435,"Payments remaining",old.paymentCount,floor(months/step))
         pair(u,486,"Remaining interest",money(old.total-old.amount),money(interest))
         pair(u,537,"Cash fee",money(0),money(fee))
@@ -635,7 +631,7 @@ local function funding(m,u,d)
     else
         row(u,textRight,282,607,"Loan amount",money(amount))
         row(u,textRight,333,607,"Annual interest rate",rating.rate.."%")
-        row(u,textRight,384,607,"Time to payoff",years(months))
+        row(u,textRight,384,607,"Time to payoff",duration(months))
         row(u,textRight,435,607,"Number of payments",floor(months/step))
         row(u,textRight,486,607,"Total interest",money(interest))
         row(u,textRight,537,607,"Early repayment fee",money(0))
@@ -648,8 +644,8 @@ local function funding(m,u,d)
     if #P.order==0 then notice(m,"Equipment",T.noEquipment,"warning")
     elseif #P.selected==0 then notice(m,"Collateral",T.select,"warning")
     elseif cap<amount then notice(m,"Insufficient collateral",T.short,true)
-    elseif old and fee>d.cash then notice(m,"Refinancing fee",T.fee,true)
-    elseif old then
+    elseif old and fee>d.cash then notice(m,"Refinancing fee",T.fee,true) end
+    if old then
         local net=amount+interest+fee-old.total
         notice(m,"Net Loan Cost","Includes the fee and the change in interest.",net>=50 and "warning")
         if step~=old.step then
@@ -744,6 +740,7 @@ local function assets(m,u,d,previousValues)
         if risk then proceeds,marked=proceeds+(value or 0),marked+1 end
         if selected then ranked=(order or recovery) and i or P.selectionRank[idx] end
         if i>=m.offset and i<m.offset+limit then
+            local firstDraw=#u.draws+1
             local y=firstY+(i-m.offset)*stride
             local mid=y+(stride-3)/2
             local colorName=risk and C.red or selected and not recovery and C.mint or C.muted
@@ -778,6 +775,11 @@ local function assets(m,u,d,previousValues)
             f.group,f.current,f.framed="assets","asset"..current,true
             f.asset=i
             f.drag=selected and not recovery
+            if f.drag and not m.gamepad then
+                f.firstDraw,f.lastDraw=firstDraw,#u.draws
+                f.firstRow,f.lastRow=m.offset,min(count,m.offset+limit-1)
+                f.stride=stride
+            end
         end
     end
     track(u,43+width,firstY,limit*stride-3,m.offset,count,limit,function(i)
@@ -822,23 +824,21 @@ local function assets(m,u,d,previousValues)
     else
         local cap,resale=V.capacity()
         card(u,900,70,460,bodyBottom-70,"Collateral summary")
-        row(u,922,150,416,"Items selected",#P.selected)
-        row(u,922,222,416,"Total resale value",money(resale))
-        creditTerms(u,922,289,416,d,true)
-        local ink=#P.selected==0 and C.amber or cap<P.amount and C.red or C.mint
-        u:line(922,432,207,P.loan and "Collateral value" or "Max Available Loan",19,ink==C.mint and C.white or ink,nil,true)
-        local displayedCap=P.loan and money(cap) or P.loanLimit(cap)
-        rowValue(u,1133,432,205,#P.selected==0 and "—" or displayedCap,ink,true)
-        u:box(922,483,416,1,C.edge)
-        u:line(922,507,115,"Calculation",18,C.muted)
-        u:line(1044,507,294,#P.selected==0 and "—" or
-            money(resale).." × "..F.rating(d.score).limit.."% → "..displayedCap,19,C.white,"right",true)
+        creditTerms(u,922,128,416,d,true)
+        row(u,922,251,416,"Items selected",#P.selected)
+        row(u,922,320,416,"Total resale value",money(resale))
+        local blank=#P.selected==0
+        row(u,922,389,416,"Calculation",blank and "—" or money(resale).." × "..F.rating(d.score).limit.."%")
+        local ink=blank and C.amber or cap<P.amount and C.red or C.mint
+        u:line(922,462,207,"Collateral value",19,ink==C.mint and C.white or ink,nil,true)
+        rowValue(u,1133,462,205,blank and "—" or money(cap),ink,true)
+        u:box(922,511,416,1,C.edge)
+        row(u,922,556,416,"Loan amount",money(P.amount),C.white,"total")
         if #P.selected>=128 then notice(m,"Collateral","Limit of 128 items.",true)
-        elseif #P.selected>0 and cap<P.amount then notice(m,"Insufficient collateral",T.short,true)
-        elseif #P.selected>1 then notice(m,"Sale order",T.order) end
+        elseif #P.selected>0 and cap<P.amount then notice(m,"Insufficient collateral",T.short,true) end
+        if #P.selected>1 then notice(m,"Sale order",T.order) end
         action(m,"primary","Use selection",count>0 and function() open(m,"new","collateral") end or nil)
     end
-    if order and count>1 then notice(m,"Sale order",T.order) end
 end
 
 local function detail(m,u,d)
@@ -890,7 +890,7 @@ local function detail(m,u,d)
             if not active then notice(m,"Loan in default",T.blocked,true)
             elseif d.blocked then notice(m,"Refinancing",T.blocked)
             elseif l.oldest then notice(m,"Overdue","Pay the overdue amount first.",true)
-            elseif l.remaining then notice(m,"Refinancing","No term fits the 24-month extension limit.")
+            elseif l.remaining then notice(m,"Refinancing","No term fits the 2-year extension limit.")
             elseif not band then notice(m,"Refinancing","This loan reached the highest rating.") end
         end
         action(m,"secondary","Make a payment",payment)
@@ -905,7 +905,7 @@ local function detail(m,u,d)
             go(m,"order")
         end)
     end
-    row(u,textRight,238,inner,"Time to payoff",l.monthsLeft and years(l.monthsLeft) or "—")
+    row(u,textRight,238,inner,"Time to payoff",l.monthsLeft and duration(l.monthsLeft) or "—")
     row(u,textRight,282,inner,"Payments remaining",l.paymentCount or "—")
     row(u,textRight,326,inner,"Final payment date",l.monthsLeft and date(d,l.monthsLeft) or "—")
     row(u,textRight,370,inner,"Annual interest rate",l.rate.."%")
@@ -917,6 +917,16 @@ end
 -- A message selector changes the selected notice. Only overflow within
 -- that notice advances automatically. Never move the surrounding controls.
 local function messageBar(m,u,x,y,width)
+    -- A completed credit report already has two permanent information
+    -- pages. Do not append to its cached list on each focus change.
+    if m.page~="credit" or not P.data.credit.snapshot then
+        if m.focus~="message" then m.contextField=m.focus end
+        local summary=P.summaryPage(m.page,P.loan,m.contextField)
+        m.messages[#m.messages+1]=summary
+    end
+    local alert=m.messages[1][3] and m.messages[1][2] or nil
+    if alert and alert~=m.alertText then m.msg=1 end
+    m.alertText=alert
     m.msg=min(m.msg or 1,#m.messages)
     local message=m.messages[m.msg]
     local kind=message[3]
@@ -1009,9 +1019,9 @@ local function payment(m,u,d)
         local nextAmount=F.nextPayment({state="active",past=0,principal=l.principal-P.pay,accrual=l.accrual,
             rate=l.rate,due=l.due,maturity=l.maturity,payment=l.payment},d.month)
         msg="Next payment of "..money(nextAmount).." due "..
-            (d.period and date(d,l.due-d.month) or "in "..term(l.due-d.month)).."."
+            (d.period and date(d,l.due-d.month) or "in "..duration(l.due-d.month)).."."
     else msg="The remaining balance stays in default." end
-    local savedTime=left and term(l.monthsLeft-left) or "—"
+    local savedTime=left and duration(l.monthsLeft-left) or "—"
     local savedMoney=interest and money(interest) or "—"
     if m.page=="confirm" then
         notice(m,full and "Full payment" or "Extra payment",msg)
@@ -1094,7 +1104,7 @@ local function offer(m,u,d)
         end
         u:surface(41,230,395,96,C.inset)
         u:line(55,244,367,floor(q.term/q.step).." "..intervals[q.step]:lower().." payments",20,C.mint,nil,true)
-        u:line(55,283,367,"Over "..years(q.term),18,C.muted)
+        u:line(55,283,367,"Over "..duration(q.term),18,C.muted)
         row(u,41,370,395,"First payment",date(d,q.step))
         row(u,41,462,395,"Final payment",date(d,q.term))
         row(u,41,566,395,intervals[q.step].." payment",money(q.payment),C.mint,"total")
@@ -1291,7 +1301,7 @@ function V.build(m)
     end
     if m.modal then confirmActions(m,u) return end
     m.underlay=nil
-    if #m.messages>0 then messageBar(m,u,20,657,1340) end
+    messageBar(m,u,20,657,1340)
     if m.pad then
         m.pad.snapshot,m.pad.background=d,u.draws
         keypad(m,u)

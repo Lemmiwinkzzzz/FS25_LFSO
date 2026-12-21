@@ -430,7 +430,40 @@ local function drawPrompts(list,art,focus)
     end
 end
 
-function C:draw(area,focus,overlay,art)
+-- Reuse the existing text layouts and equipment image. Only the drawing
+-- order changes during a drag. The original hit rectangles stay in place.
+function C:liftRow(field,py)
+    local top=field.y-(field.asset-field.firstRow)*field.stride
+    local drag={field=field,top=top,bottom=top+(field.lastRow-field.firstRow)*field.stride+field.h,
+        grab=py-field.y,draws={},shift=0}
+    local list=drag.draws
+    for i,draw in ipairs(self.draws) do
+        if i<field.firstDraw or i>field.lastDraw then list[#list+1]=draw end
+    end
+    list[#list+1]={x=field.x,y=field.y,w=field.w,h=field.h,color=col.inset}
+    drag.start=#list+1
+    for i=field.firstDraw,field.lastDraw do list[#list+1]=self.draws[i] end
+    return drag
+end
+
+function C:positionRow(drag,px,py)
+    local f=drag.field
+    local y=math.max(drag.top,math.min(drag.bottom-f.h,py-drag.grab))
+    drag.shift=y-f.y
+    drag.target,drag.line=nil,nil
+    if px<f.x or px>f.x+f.w or py<drag.top or py>drag.bottom then return end
+    -- Convert a gap in the original list to an index after removal.
+    -- A drop at a row's center counts as a move in either direction.
+    local gap=f.stride-f.h
+    local bias=py>f.y+f.h and gap or 0
+    local slot=f.firstRow+floor((py-drag.top+bias)/f.stride+0.5)
+    drag.target=slot>f.asset and slot-1 or slot
+    if drag.target~=f.asset then
+        drag.line=drag.top+(slot-f.firstRow)*f.stride-gap/2
+    end
+end
+
+function C:draw(area,focus,overlay,art,drag)
     local x,top,w,h=transform(area,false)
     local ratio=area.aspect
     local k=math.min(w*ratio,h)
@@ -439,7 +472,18 @@ function C:draw(area,focus,overlay,art)
     local resize=self.width~=w or self.height~=h or self.aspect~=ratio
     self.width,self.height,self.aspect=w,h,ratio
     setTextBold(false)
-    for i,r in ipairs(self.draws) do
+    local offset=0
+    if drag then focus=drag.field.id end
+    for i,r in ipairs(drag and drag.draws or self.draws) do
+        if drag and i==drag.start then
+            local f=drag.field
+            -- Flush background labels before drawing the floating row.
+            new2DLayer()
+            offset=-drag.shift*h
+            ink,alignment,bold=nil,nil,false
+            setTextBold(false)
+            drawFilledRect(x+(f.x+3)*w,top-(f.y+f.h+5)*h+offset,f.w*w,f.h*h,0,0,0,.48)
+        end
         local c=r.color
         local origin,step=top,h
         if r.noticeCenter then
@@ -464,11 +508,11 @@ function C:draw(area,focus,overlay,art)
                 renderText(r.tx,r.ty+(nextLine and 12*step or 0),r.font,r.lines[index])
                 if nextLine then renderText(r.tx,r.ty-12*step,r.font,nextLine) end
             else
-                renderText(r.tx,r.ty,r.font,r.first or r.text)
-                if r.second then renderText(r.tx,r.ty2,r.font,r.second) end
+                renderText(r.tx,r.ty+offset,r.font,r.first or r.text)
+                if r.second then renderText(r.tx,r.ty2+offset,r.font,r.second) end
             end
         else
-            local a,b=x+r.x*w,origin-r.y*step
+            local a,b=x+r.x*w,origin-r.y*step+offset
             if i==self.layer then
                 new2DLayer()
                 ink,alignment=nil,nil
@@ -492,6 +536,11 @@ function C:draw(area,focus,overlay,art)
                 stamp(art,r.mask,a,b-height,width,height,active and c==col.input and col.focus or c)
             else drawFilledRect(a,b-r.h*step,r.w*w,r.h*step,c[1],c[2],c[3],c[4] or 1) end
         end
+    end
+    if drag and drag.line then
+        local row=drag.field
+        local a,b=x+(row.x-5)*w,top-drag.line*h
+        drawFilledRect(a,b-2*dy,(row.w+10)*w,4*dy,col.lime[1],col.lime[2],col.lime[3],1)
     end
     local f=self.byId[focus]
     if f and not f.framed then

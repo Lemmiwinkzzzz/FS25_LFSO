@@ -82,7 +82,43 @@ function P.defaultNotice(l,d,label,by)
     return label..". Pay "..money(l.amount).." by "..(by or "the end of this month").." to stop repossession."
 end
 
-local function months(n) return n == 1 and "1 month" or n.." months" end
+-- Format elapsed time at the display boundary. Calendar dates and counts
+-- have separate formats. All finance durations use whole months internally.
+function P.duration(n)
+    local y,m=math.floor(n/12),math.floor(n%12)
+    local part=m==1 and "1 month" or m.." months"
+    if y==0 then return part end
+    local whole=y==1 and "1 year" or y.." years"
+    return m==0 and whole or whole.." "..part
+end
+
+-- The final Message Bar page is informational. Share it with the field
+-- shortcut. A different field can change its text without adding a page.
+P.context={
+    home={"Overview","Scheduled payments are due at month-end."},
+    loans={"Loans","Loans appear from oldest to newest."},
+    credit={"Credit report","The five credit factors determine your score."},
+    equipment={"Available equipment","Adjusted Value shows how much each item can secure."},
+    new={"Cash loan","You can enter the amount or select collateral first."},
+    refinance={"Refinancing","The new loan replaces the current loan."},
+    term={"Loan term","A longer term can lower payments and increase total interest."},
+    frequency={"Payment frequency","Annual payments require a term of at least 2 years."},
+    collateral={"Collateral","Only selected equipment secures the loan."},
+    order={"Sale order",text.order},
+    detail={"Current loan","Remaining repayment includes the balance and interest."},
+    recovery={"Repossession","Sale estimates use resale value."},
+    payment={"Make a payment","You can review the effect of a payment before you confirm."},
+    offer={"Review cash loan","The farm receives the funds when you accept."},
+    confirm={"Confirm payment","Confirm to deduct the payment from farm cash."}
+}
+function P.summaryPage(screen,loan,field)
+    if screen=="new" then
+        if field=="term" or field=="frequency" or field=="collateral" then return P.context[field] end
+        if loan then return P.context.refinance end
+    elseif screen=="offer" and loan then return P.context.refinance
+    elseif screen=="detail" and loan and loan.state=="settling" then return P.context.recovery end
+    return P.context[screen]
+end
 local function schedule(amount,step)
     return money(amount)..(step == 1 and " monthly" or step == 3 and " quarterly" or " annually")
 end
@@ -116,6 +152,7 @@ function P:toggle(on,frame)
     self.frame = on and frame or nil
     if not on and self.visible and (g_server or g_client) then LFSORuntime:send(self.openId or 0,"close") end
     self.fieldUI,self.noticeBody,self.noticeStart=nil,nil,nil
+    self.messageScreen,self.firstNotice,self.messageIndex=nil,nil,1
     self.visible = on
     self.openId=nil
     if on and not g_server then
@@ -361,21 +398,22 @@ function P:build()
     local rows,d = {},self.data
     local function row(a,b,op,ref) rows[#rows+1]={a=a,b=b or "",op=op,ref=ref} end
     self.note,self.critical = "",false
+    local notices,defaults={},0
     local rating = F.rating(d.score)
     if self.screen == "home" then
         self.heading = "Credit score  "..d.score.." / 850   "..rating.name.."     |     Cash  "..money(d.cash)
-        local notices = {}
         for _,l in ipairs(d.loans) do
             if l.state == "settling" then notices[#notices+1] = P.defaultNotice(l,d) end
         end
         for _,l in ipairs(d.loans) do
             if l.state == "shortfall" then notices[#notices+1] = P.defaultNotice(l,d) end
         end
-        local defaults = #notices
+        defaults = #notices
         if d.message and d.message ~= "" then notices[#notices+1] = P.reply(d.message) end
-        local eligible
+        local eligible,overdue
         for _,l in ipairs(d.loans) do
             if l.state == "active" and l.past > 0 then
+                overdue=true
                 notices[#notices+1] = "Loan #"..l.id.." overdue. Pay "..money(l.past).."."
             elseif not eligible and l.remaining and F.durations[l.kind][1] <= l.remaining+24 then
                 eligible=l
@@ -383,8 +421,8 @@ function P:build()
         end
         if defaults == 0 then
             row("New cash loan",rating.rate.."% annual interest","new")
-            if #notices==0 then
-                notices[1] = eligible and "You can refinance loan #"..eligible.id.."." or P.nextTerms(d.score)
+            if not overdue then
+                notices[#notices+1] = eligible and "You can refinance loan #"..eligible.id.."." or P.nextTerms(d.score)
             end
         end
         for _,l in ipairs(d.loans) do
@@ -392,10 +430,6 @@ function P:build()
             row("#"..l.id.."   "..l.kind.."   /   "..status,money(l.amount),"detail",l)
         end
         if #d.loans == 0 then row("No outstanding loans") end
-        self.messageIndex = math.max(1,math.min(self.messageIndex or 1,#notices))
-        self.critical = self.messageIndex <= defaults
-        self.note = notices[self.messageIndex] or ""
-        if #notices>1 then row("Messages",self.messageIndex.." / "..#notices,"message",notices) end
     elseif self.screen == "new" then
         local term = self.terms[self.term]
         local cap = F.capacity(d.score,self.resale)
@@ -403,7 +437,7 @@ function P:build()
         local maximum = #self.selected == 0 and "—" or P.loanLimit(cap)
         self.heading = (self.loan and "Refinance loan #"..self.loan.id or "New cash loan").."    |    Max Available Loan  "..maximum
         row("Credit score  "..d.score.." / 850",rating.rate.."% interest   /   "..rating.limit.."% collateral limit")
-        row("Loan term",term==12 and "1 year" or math.floor(term/12).." years","term")
+        row("Loan term",P.duration(term),"term")
         row("Payment frequency",({"Monthly","Quarterly","Annual"})[self.step],"step")
         if not self.loan then row("Amount adjustment",money(increments[self.inc]),"inc") end
         row("Loan amount",money(self.amount),not self.loan and "amount" or nil)
@@ -434,9 +468,9 @@ function P:build()
             row("Cash after loan",money(d.cash+q.amount))
             if q.excess then self.note = P.excess(q) end
         end
-        row("Loan term",months(q.term))
+        row("Loan term",P.duration(q.term))
         row(q.replace and "New payment" or "Payment",schedule(q.payment,q.step))
-        row("First payment","In "..months(q.due-d.month))
+        row("First payment","In "..P.duration(q.due-d.month))
         row("Total interest",money(q.totalInterest))
         row("Collateral",#q.items==1 and "1 item" or #q.items.." items")
         row("Combined resale value",money(q.resale))
@@ -448,7 +482,6 @@ function P:build()
             local key = self.loan.items[i]
             row(pos.."   "..(self.byKey[key] and self.byKey[key].name or "Unavailable"),"","move",i)
         end
-        self.note = text.order
     else
         local l = self.loan
         self.heading = "Loan #"..l.id.."     |     "..l.kind
@@ -485,8 +518,8 @@ function P:build()
             row("Annual interest rate",l.rate.."%")
             if l.state == "active" then
                 row("Next payment",schedule(l.past>0 and l.past or F.nextPayment(l,d.month),l.step))
-                row("Next due",l.due > d.month and "In "..months(l.due-d.month) or "Overdue")
-                if l.oldest then row("Months until default",tostring(l.oldest+3-d.month)) end
+                row("Next due",l.due > d.month and "In "..P.duration(l.due-d.month) or "Overdue")
+                if l.oldest then row("Time until default",P.duration(l.oldest+3-d.month)) end
                 if l.remaining and l.remaining+24 >= F.durations[l.kind][1] and not d.blocked then
                     row("Refinance loan","Review terms","refinance")
                 else row("Refinancing","Unavailable") end
@@ -496,8 +529,25 @@ function P:build()
         end
     end
     if d.reviewNotice and (self.screen=="new" or self.screen=="detail") and not self.critical then
-        self.note,self.critical=d.reviewNotice,true
+        notices[#notices+1]=d.reviewNotice
+        defaults=#notices
     end
+    if self.note~="" then
+        notices[#notices+1]=self.note
+        if self.critical then defaults=#notices end
+    end
+    local summary=P.summaryPage(self.screen,self.loan)
+    if summary then notices[#notices+1]=summary[2] end
+    if self.messageScreen~=self.screen or self.firstNotice~=notices[1] then self.messageIndex=1 end
+    self.messageScreen,self.firstNotice=self.screen,notices[1]
+    self.messageIndex=math.max(1,math.min(self.messageIndex or 1,#notices))
+    self.critical=self.messageIndex<=defaults
+    self.note=notices[self.messageIndex] or ""
+    if #notices>1 then
+        notices.urgent=defaults
+        row("Message Bar",self.messageIndex.." / "..#notices,"message",notices)
+    end
+    self.index=math.min(self.index,#rows)
     self.rows = rows
 end
 function P:action(action)
@@ -536,7 +586,12 @@ function P:execute(op,ref,action)
     local change = action == a.LFSO_LEFT and -1 or 1
     local inc = increments[self.inc or 3]
     if op == "message" then
+        -- Page changes in the field shortcut do not rebuild the equipment list.
         self.messageIndex = cycle(self.messageIndex,change,ref)
+        self.note,self.critical=ref[self.messageIndex],self.messageIndex<=ref.urgent
+        self.rows[self.index].b=self.messageIndex.." / "..#ref
+        self.fieldUI=nil
+        return
     elseif (op == "item" or op == "move") and action ~= a.LFSO_SELECT then
         for pos,i in ipairs(self.order) do
             if i == ref then
@@ -626,7 +681,12 @@ local function fieldView(panel,ratio)
             end
             u:box(20,y,1340,height,panel.critical and c.alert or c.info)
             u:box(20,y+4,4,height-8,panel.critical and c.red or c.blue)
-            u:noticeText(46,y,1288,panel.note,panel,panel.critical and c.red or c.white)
+            local left=46
+            if frame and frame.art then
+                u:icon(panel.critical and "warning" or "info",38,y+height/2-12,24,panel.critical and c.red or c.blue)
+                left=76
+            end
+            u:noticeText(left,y,1334-left,panel.note,panel,panel.critical and c.red or c.white)
             u:alignNotice(first,y)
         end
     end
@@ -650,5 +710,6 @@ function P:draw()
         u=fieldView(self,ratio)
         self.fieldUI=u
     end
-    u:draw(u.area)
+    local frame=LFSOMenu and LFSOMenu.instance
+    u:draw(u.area,nil,nil,frame and frame.art)
 end

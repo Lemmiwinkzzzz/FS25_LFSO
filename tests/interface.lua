@@ -10,7 +10,7 @@ return function(m,input,click,draw)
     end
     local function checkLimit(size)
         for i,r in ipairs(m.ui.draws) do
-            if r.text=="Max Available Loan" then
+            if r.text==(m.page=="collateral" and "Collateral value" or "Max Available Loan") then
                 local value=m.ui.draws[i+1]
                 assert(value.size==size and value.align=="right")
                 assert(value.y+value.size/2==r.y+r.size/2)
@@ -32,10 +32,16 @@ return function(m,input,click,draw)
     local d={farm=original.farm,token=original.token,openId=original.openId,month=1,
         score=800,loans={},items={},cash=10000000}
     P:receive(d)
-    assert(#m.messages==0 and not m.ui.byId.message)
+    assert(#m.messages==1 and m.messages[1]==P.context.home and not m.ui.byId.message)
     d.message="Payment recorded"
     m:refresh()
-    assert(#m.messages==1 and m.messages[1][2]=="Payment recorded")
+    assert(#m.messages==2 and m.messages[1][2]=="Payment recorded" and m.messages[2]==P.context.home)
+    assert(m.ui.byId.message and command("text","1 / 2"))
+    m.focus="message"
+    input("AXIS_LEFT_RIGHT",1)
+    assert(m.msg==2 and command("text","2 / 2") and command("text",P.context.home[2]))
+    input("AXIS_LEFT_RIGHT",1)
+    assert(m.msg==1 and command("text","Payment recorded"))
     d.message=nil
     m:refresh()
     click("equipmentLink")
@@ -43,9 +49,9 @@ return function(m,input,click,draw)
     assert(not m.ui.byId.asset1 and not m.ui.photos)
     input("BACK")
     click("loansLink")
-    assert(m.focus=="tab2" and not m.ui.byId.loan1 and #m.messages==0 and not m.ui.byId.message)
+    assert(m.focus=="tab2" and not m.ui.byId.loan1 and #m.messages==1 and not m.ui.byId.message)
     input("BACK") input("CANCEL") input("ACTIVATE")
-    assert(m.page=="collateral" and not m.primary and #m.messages==0 and command("text","No eligible equipment"))
+    assert(m.page=="collateral" and not m.primary and #m.messages==1 and m.messages[1]==P.context.collateral and command("text","No eligible equipment"))
     checkLimit(19)
     input("BACK") input("BACK")
     local name="Large tractor with heavy duty front loader"
@@ -62,9 +68,29 @@ return function(m,input,click,draw)
     end
     assert(command("text","Total repayment").y==command("text","Max Available Loan").y)
     assert(command("text","Max Available Loan").color==C.amber)
-    assert(#m.messages==1 and m.messages[1][2]==P.text.select and not m.ui.byId.message)
+    assert(#m.messages==2 and m.messages[1][2]==P.text.select and m.ui.byId.message)
+    assert(m.messages[2]==P.context.new)
+    m.focus="term"
+    m:refresh()
+    assert(#m.messages==2 and m.messages[2]==P.context.term)
+    m.focus="message"
+    input("AXIS_LEFT_RIGHT",1)
+    assert(m.msg==2 and m.messages[2]==P.context.term and command("icon","info"))
+    m.focus="amount"
+    m:refresh()
     checkLimit(19)
     input("ACTIVATE")
+    local last=command("text","Collateral summary").y
+    for _,title in ipairs({"Credit score","Items selected","Total resale value","Calculation","Collateral value","Loan amount"}) do
+        local nextY=command("text",title).y
+        assert(nextY>last and nextY<645,title)
+        last=nextY
+    end
+    local amountCount=0
+    for _,r in ipairs(m.ui.draws) do
+        if r.text and r.text:find("Loan amount",1,true) then amountCount=amountCount+1 end
+    end
+    assert(amountCount==1)
     local label=command("text",name)
     assert(label.first.." "..label.second==name and label.ty2<label.ty)
     local measure=getTextWidth
@@ -73,12 +99,12 @@ return function(m,input,click,draw)
     getTextWidth=measure
     input("ACCEPT") input("CANCEL")
     checkLimit(23)
-    assert(m.primary and #m.messages==0 and not m.ui.byId.message)
+    assert(m.primary and #m.messages==1 and not m.ui.byId.message)
     checkPanels()
     input("BACK")
     P:receive(original)
     click("loansLink")
-    assert(#m.messages==0 and m.ui.byId.loan1)
+    assert(#m.messages==1 and m.messages[1]==P.context.loans and m.ui.byId.loan1)
     click("loan1")
     checkPanels()
     assert(#P.loan.items<=1 and not m.ui.byId.order)
