@@ -220,6 +220,7 @@ function fixture:verify()
         error("Missing action "..cmd)
     end
     dofile("tests/layout.lua")(fixture,p)
+    dofile("tests/promptSizes.lua")(fixture,p)
     dofile("tests/notices.lua")(p)
     draw()
     assert(not p.ui.prompts.gamepad)

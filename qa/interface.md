@@ -25,7 +25,7 @@ Use the full equipment name in the existing column. Allow a long name to use two
 
 All notification bars have a height of 56 logical units. Center the icon, heading and message vertically. Use the available width of the page or dialog. Keep one or two lines in view. For longer messages, advance by two lines every six seconds. Center the final line if it is alone. Keep focus, amounts and controls in position. Use the message selector to change to another message.
 
-Leave the bottom row free of boxes around each control. Use 26 logical units between prompts. The mouse target extends halfway into each gap. Underline the selected confirmation action. Keep disabled actions dim.
+Leave the bottom row free of boxes around each control. Use 26 logical units between prompts when space permits. The mouse target extends halfway into each gap. Underline the selected confirmation action. Keep disabled actions dim.
 
 ## Layout reference
 
@@ -34,6 +34,6 @@ The design grid is 1380 × 760 logical units. The page fills the area to the rig
 - Keep 20 units at each page edge. Use 22 units of horizontal padding for panel titles. The two main form panels are 663 units wide with 14 units between them.
 - Use 28 units for the page title, 23 for section titles, 19 for regular rows, 17 for table headings and 29 for summary amounts. Allow smaller labels on scales. Use a larger amount for cash after payments.
 - Leave 12 units between the end of a main panel and the message bar. Use mint for a positive state, blue for information, amber for caution and red for a critical issue. Pair color with words, signs or a symbol.
-- Keep one action per prompt. LT and RT change tabs or move a row. Use 17 units of bold text and 28 units for each controller symbol. Keep the symbols square in screen pixels. If the row is too wide, reduce all symbols, text and gaps by the same factor.
+- Keep one action per prompt. LT and RT change tabs or move a row. Read the label size, font weight, controller symbol width and height, and keyboard symbol text size from the game menu. Use 17 units of bold text and 28 units per symbol as fallback values. Keep the gaps equal. Reduce the gaps first. Scale the row together only if it still exceeds the available width or height.
 
 See [verification](verification.md) for the test scope and live checks.

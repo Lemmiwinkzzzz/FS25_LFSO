@@ -313,24 +313,67 @@ function C:actionAt(x,y)
     end
 end
 
--- All labels and glyphs use the same scale, even in the longest row.
--- Use physical widths for text and spacing. Align the last action to the right.
-local function layoutPrompts(list,x,top,w,h,dx,dy)
-    local size,total,gap=17*dy,0,26*dx
-    for i,p in ipairs(list) do
-        p.symbol=list.gamepad and (p.icon=="both" and 60 or 28)*dx or getTextWidth(size,p.key)
-        p.width=p.symbol+9*dx+getTextWidth(size,p.label)
-        total=total+(i==1 and 0 or gap)+p.width
+-- Use the live menu profile in screen coordinates. Hidden buttons can
+-- retain the previous input mode, so read controller and key sizes separately.
+local function promptMetrics(list,dx,dy)
+    local buttons=g_inGameMenu and g_inGameMenu.menuButton
+    local button=buttons and buttons[1]
+    local size=button and button.textSize
+    if type(size)~="number" or not (size>0) then size=17*dy end
+    local bold=not button or button.textBold~=false
+    local keySize=size
+    local iw,ih=28*dx,28*dy
+    if button and list.gamepad then
+        local icon=button.iconSize
+        if icon and type(icon[1])=="number" and type(icon[2])=="number" and icon[1]>0 and icon[2]>0 then
+            iw,ih=icon[1],icon[2]
+        end
+    elseif button then
+        local height=button.keyGlyphSize and button.keyGlyphSize[2]
+        local factor=button.keyOverlay and button.keyOverlay.textSizeFactor
+        if type(height)=="number" and height>0 and type(factor)=="number" and factor>0 then
+            keySize=height*factor
+        end
     end
-    local scale=math.min(1,1340*w/total)
+    return size,bold,iw,ih,keySize
+end
+
+local function layoutPrompts(list,x,top,w,h,dx,dy,resize)
+    local size,bold,iw,ih,keySize=promptMetrics(list,dx,dy)
+    setTextBold(bold)
+    if not resize and list.textSize==size and list.bold==bold and list.iconWidth==iw
+        and list.iconHeight==ih and list.keySize==keySize then return end
+    list.textSize,list.bold,list.iconWidth,list.iconHeight,list.keySize=size,bold,iw,ih,keySize
+
+    local total,inner,gap,limit=0,9*dx,26*dx,1340*w
+    for _,p in ipairs(list) do
+        if list.gamepad then
+            p.symbol=p.icon=="both" and 2*iw+4*dx or iw
+        else
+            if not bold then setTextBold(true) end
+            p.symbol=getTextWidth(keySize,p.key)
+            if not bold then setTextBold(false) end
+        end
+        p.width=p.symbol+inner+getTextWidth(size,p.label)
+        total=total+p.width
+    end
+    -- Reduce spacing first. Only shrink the row if it still cannot fit.
+    if #list>1 then
+        gap=math.max(8*dx,math.min(gap,(limit-total)/(#list-1)))
+        total=total+gap*(#list-1)
+    end
+    local tallest=math.max(size,list.gamepad and ih or keySize)
+    local scale=math.min(1,limit/total,40*h/tallest)
     local cursor=x+1360*w-total*scale
-    list.size,list.dx,list.dy=size*scale,dx*scale,dy*scale
-    list.gap=gap*scale
+    list.size,list.keyFont=size*scale,keySize*scale
+    list.iw,list.ih=iw*scale,ih*scale
+    list.dx,list.dy,list.gap=dx*scale,dy*scale,gap*scale
     list.center=top-739*h
-    list.y,list.height=top-756*h,34*h
+    list.height=math.max(34*h,tallest*scale)
+    list.y=list.center-list.height/2
     for _,p in ipairs(list) do
         p.x,p.width=cursor,p.width*scale
-        p.labelX=p.x+(p.symbol+9*dx)*scale
+        p.labelX=p.x+(p.symbol+inner)*scale
         if p.field then p.field.x,p.field.w=(p.x-x)/w,p.width/w end
         cursor=p.x+p.width+list.gap
     end
@@ -339,20 +382,23 @@ end
 local function drawPrompts(list,art,focus)
     local dx,dy,size=list.dx,list.dy,list.size
     local baseline=list.center-size*.44
+    local iconY=list.center-list.ih/2
     for _,p in ipairs(list) do
         local active=p.field and p.field.id==focus
         if active then
-            drawFilledRect(p.labelX,list.center-15*dy,p.x+p.width-p.labelX,2*dy,
+            drawFilledRect(p.labelX,baseline-6*dy,p.x+p.width-p.labelX,2*dy,
                 col.lime[1],col.lime[2],col.lime[3],1)
         end
         local ink=p.disabled and col.muted or col.lime
         if list.gamepad then
             local pair=p.icon=="both"
-            stamp(art,pair and "LT" or p.icon,p.x,list.center-14*dy,28*dx,28*dy,ink)
-            if pair then stamp(art,"RT",p.x+32*dx,list.center-14*dy,28*dx,28*dy,ink) end
+            stamp(art,pair and "LT" or p.icon,p.x,iconY,list.iw,list.ih,ink)
+            if pair then stamp(art,"RT",p.x+list.iw+4*dx,iconY,list.iw,list.ih,ink) end
         else
+            if not list.bold then setTextBold(true) end
             setTextColor(ink[1],ink[2],ink[3],1)
-            renderText(p.x,baseline,size,p.key)
+            renderText(p.x,list.center-list.keyFont*.44,list.keyFont,p.key)
+            if not list.bold then setTextBold(false) end
         end
         ink=p.disabled and col.muted or active and col.lime or col.white
         setTextColor(ink[1],ink[2],ink[3],1)
@@ -434,10 +480,9 @@ function C:draw(area,focus,overlay,art)
         drawFilledRect(a+width-2*dx,b,2*dx,height,ink[1],ink[2],ink[3],1)
     end
     if self.prompts then
-        setTextBold(true)
         setTextAlignment(RenderText.ALIGN_LEFT)
         if self.modal then x,top,w,h=transform(area,false) end
-        if resize then layoutPrompts(self.prompts,x,top,w,h,dx,dy) end
+        layoutPrompts(self.prompts,x,top,w,h,dx,dy,resize)
         drawFilledRect(x,top-760*h,1380*w,42*h,col.footer[1],col.footer[2],col.footer[3],1)
         drawPrompts(self.prompts,art,focus)
     end

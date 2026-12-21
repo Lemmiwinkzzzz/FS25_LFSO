@@ -20,6 +20,8 @@ The active frame uses the gamepad list page actions for LT and RT. These trigger
 
 The page fills the full height to the right of the game tab rail. The bottom row uses the same page coordinates when a dialog is open. The 1380 × 760 coordinates define relative positions. The game area determines the display size. The mouse uses the inverse transform. Dialogs, icons and the score gauge use equal horizontal and vertical pixel scales.
 
+The bottom row reads the first menu button's text size and weight. It reads the controller and keyboard sizes separately because a hidden button can retain its previous input mode. LFSO uses the same screen coordinates as the game. It does not apply the UI scale a second time. The text measurements stay in the cache until the dimensions or content change. The field shortcut uses the same sizing rules.
+
 The tab uses the alpha channel of `gui/tab.dds`. The controller symbols and selection marks share `gui/menu.dds`. The frame loads one overlay for this texture. It reuses text measurements until a view or its dimensions change. Each dialog drops the background control list and overlapping labels before it draws the foreground on a separate layer.
 
 The server uses `Vehicle:getFullName()` for the equipment label. It keeps the equipment ID for transactions. The client resolves a local vehicle and calls `Vehicle:getImageFilename()`. The frame keeps at most five equipment overlays. A row move reuses the overlay. A row that leaves the visible area releases it. The frame releases all images when the list closes. A missing image does not disable the row.

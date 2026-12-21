@@ -1,4 +1,4 @@
-# LFSO 0.4.7.0 verification
+# LFSO 0.4.8.0 verification
 
 The automated checks use Lua with a simulated game interface. No in-game acceptance result is available.
 
@@ -13,6 +13,28 @@ The automated checks use Lua with a simulated game interface. No in-game accepta
 | Menu | Simulated first position, page order, navigation, remote updates, rebind, denial, late reply, cleanup and dedicated startup. No extra requests during 120 draws. | Confirm first position, icon, tab switching, mouse and controller focus, pause behavior, frame time and traffic. |
 | U07–U26 | Simulated direct input, analog and digital navigation, keypad limits, cancellation, five-row scrolling, repeated equipment moves, payment and refinancing reviews, default warnings and empty lists | Check native bindings, mouse drag, glyphs, dialog focus and calendar labels. Test a refresh during editing on two clients. |
 | Panel | Navigation, quote and acceptance through simulated input | Check layout, translations, resolution, key conflicts and frame time. |
+
+## Control sizes in 0.4.8.0
+
+The FS25 [TabbedMenu](https://gdn.giants-software.com/documentation_scripting_fs25.php?version=script&category=43&class=491) reference identifies the menu buttons. [ButtonElement](https://gdn.giants-software.com/documentation_scripting_fs25.php?version=script&category=43&class=424) documents the controller and keyboard dimensions. [TextElement](https://gdn.giants-software.com/documentation_scripting_fs25.php?version=script&category=43&class=497) and [ButtonOverlay](https://gdn.giants-software.com/documentation_scripting_fs25.php?version=script&category=43&class=425) document label and key text sizes.
+
+Run `python3 tools/test.py`. The [control size tests](../tests/promptSizes.lua) compare the text and icon draw calls with synthetic game menu sizes. They exercise changes to UI scale at a fixed resolution, a stale input mode, missing dimensions, button targets, cached measurements and a crowded row.
+
+An additional simulation used 38 states, six resolutions, two input modes and three scale factors (0.8, 1 and 1.25). Each row fit at the supplied sizes. The controller keypad kept its own controls. The sizes were test inputs. They do not establish the actual FS25 defaults.
+
+| Simulated workload | 0.4.7.0 | 0.4.8.0 |
+| --- | ---: | ---: |
+| Approximate overview draw time in Lua, ms | 0.0214 | 0.0221 |
+| Approximate collateral draw time in Lua, ms | 0.0267 | 0.0276 |
+| Overview draw calls | 90 | 90 |
+| Collateral draw calls including five images | 115 | 115 |
+| Local input and draw requests or inventory scans | 0 | 0 |
+| Initial views for four clients, total payload bytes | 448,316 | 448,316 |
+| Payment update for four clients, total payload bytes | 1,387 | 1,387 |
+
+The timing comparison used 1,000 eligible items and five alternating runs. Each run used the median of nine batches of 200 draws. Small differences can result from host load. The simulation excludes graphics hardware and network transport.
+
+In FS25, compare the action row on the adjacent game tab with the LFSO row at the same resolution and UI scale. Check both input modes, including the first visit after a restart. Check the width and height of the icon areas separately from the visible artwork. Verify the controls after a scale change and recheck a host and two remote clients.
 
 ## Notifications and controls in 0.4.7.0
 
