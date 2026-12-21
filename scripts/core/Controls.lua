@@ -11,6 +11,7 @@ C.colors = {
     red={1,.35,.31}, alert={.087,.024,.024}, amber={1,.51,.19},
     caution={.078,.042,.018}, blue={.37,.71,.94}, info={.013,.033,.043}, black={0,.003,.004,.82},
     header={.013,.024,.027}, border={.038,.066,.070}, key={.027,.052,.059},
+    frame={.11,.18,.19}, photo={.029,.056,.065}, selected={.19,.80,.49},
     active={.035,.092,.059}, footer={.003,.008,.009}
 }
 local col=C.colors
@@ -30,6 +31,15 @@ function C:surface(x,y,w,h,color,stroke,id)
 end
 function C:icon(key,x,y,size,ink)
     self.draws[#self.draws+1]={x=x,y=y,w=size,h=size,icon=key,color=ink or col.lime}
+end
+-- The image frame is part of the row. It never receives separate focus.
+function C:equipment(x,y,item,stroke)
+    local r={x=x,y=y,w=106,h=68,photo=true,color=stroke or col.frame}
+    if item then
+        self.photos=self.photos or {}
+        self.photos[item]=r
+    end
+    self.draws[#self.draws+1]=r
 end
 function C:line(x,y,w,text,size,color,align,bold,symbol,tint)
     local label={x=x,y=y,w=w,text=tostring(text),size=size or 20,
@@ -81,14 +91,14 @@ end
 function C.loadArt(directory)
     local ref={512,512}
     local uv={}
-    for n,key in ipairs({"A","B","X","Y","L","vertical","horizontal","D","LB","RB",
+    for n,key in ipairs({"A","B","X","Y","L","vertical","horizontal","D","LT","RT",
         "info","ok","warning","unchecked","checked","lock","left","right","drag","arrow",
         "dot","tick","dash","pointer"}) do
         uv[key]=GuiUtils.getUVs({(n-1)%8*64,floor((n-1)/8)*64,64,64},ref)
     end
     uv.strip=GuiUtils.getUVs({2,194,508,56},ref)
     uv.key=GuiUtils.getUVs({2,258,252,76},ref)
-    uv.keyRound=GuiUtils.getUVs({258,258,252,76},ref)
+    uv.keyRound=GuiUtils.getUVs({258,258,116,76},ref)
     uv.panel=GuiUtils.getUVs({2,342,332,168},ref)
     uv.tall=GuiUtils.getUVs({338,342,172,168},ref)
     return {uv=uv,overlay=Overlay.new(directory.."gui/menu.dds",0,0,1,1)}
@@ -129,15 +139,31 @@ end
 -- submit covered labels. Flush the retained background before the foreground.
 function C:beginModal(source,x,y,w,h)
     self.fields,self.byId,self.track,self.draws={},{},nil,{}
+    self.photos=nil
     self.modal=true
     for _,r in ipairs(source or {}) do
         local outside=r.x+r.w<=x-3 or r.x>=x+w+3 or r.y+(r.h or r.size)<=y-3 or r.y>=y+h+3
-        if outside or (not r.text and not r.icon and not r.gauge) then
+        if outside or (not r.text and not r.icon and not r.gauge and not r.photo) then
             self.draws[#self.draws+1]=r
         end
     end
     self:box(0,0,1380,760,col.black)
     self.layer=#self.draws
+end
+
+local function drawPhoto(r,art,cx,cy,dx,dy)
+    -- Preserve the square store icon inside a recessed landscape frame.
+    stamp(art,"keyRound",cx-53*dx,cy-34*dy,106*dx,68*dy,r.color)
+    stamp(art,"keyRound",cx-51*dx,cy-32*dy,102*dx,64*dy,col.footer)
+    stamp(art,"keyRound",cx-49*dx,cy-30*dy,98*dx,60*dy,col.photo)
+    local image=r.image
+    if image and (not getIsOverlayReady or getIsOverlayReady(image.overlayId)) then
+        image:setPosition(cx-30*dx,cy-30*dy)
+        image:setDimension(60*dx,60*dy)
+        image:render()
+    else
+        stamp(art,"dash",cx-12*dx,cy-12*dy,24*dx,24*dy,col.muted)
+    end
 end
 
 local function drawDial(r,overlay,art,cx,cy,k,aspect)
@@ -209,6 +235,8 @@ function C:draw(area,focus,overlay,art)
                 x,top,w,h=transform(area,true)
             elseif r.icon then
                 stamp(art,r.icon,a+r.w*(w-dx)/2,b-r.h*(h+dy)/2,r.w*dx,r.h*dy,c)
+            elseif r.photo then
+                drawPhoto(r,art,a+r.w*w/2,b-r.h*h/2,dx,dy)
             elseif r.gauge then
                 drawDial(r,overlay,art,a+r.w*w/2,b-r.h*h/2,k,ratio)
             elseif r.mask then

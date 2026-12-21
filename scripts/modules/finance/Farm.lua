@@ -108,6 +108,27 @@ function G:assets(id)
     return self:totals(false)[id] or 0
 end
 
+-- Transient reference for the client display. The loan uses the permanent key.
+function G:displayId(v)
+    if g_currentMission.missionInfo.isMultiplayer and NetworkUtil and NetworkUtil.getObjectId then
+        local ok,id=pcall(NetworkUtil.getObjectId,v)
+        if ok and type(id)=="number" and id>0 then return id end
+    end
+end
+
+function G:equipmentImage(item,farmId)
+    local system=g_currentMission.vehicleSystem
+    local vehicle
+    if item.net and NetworkUtil and NetworkUtil.getObject then
+        vehicle=NetworkUtil.getObject(item.net)
+    elseif system and system.getVehicleByUniqueId then
+        vehicle=system:getVehicleByUniqueId(item.key)
+    end
+    if not vehicle or not vehicle.getOwnerFarmId or not owned(vehicle,farmId)
+        or not vehicle.getImageFilename then return end
+    return vehicle:getImageFilename()
+end
+
 -- Exclude carriers whose cargo can be a separate vehicle, object or animal.
 local function unsupported(v)
     return v.spec_livestockTrailer or v.spec_baleLoader or v.spec_baleWrapper

@@ -262,7 +262,7 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 | Y | Ctrl+Enter | Primary action |
 | X | Space | Secondary action |
 | B | Esc | Cancel, close or go back |
-| LB / RB | Q / E | Previous or next page when available. In the U10 equipment list, move the highlighted collateral item up or down. |
+| LT / RT | Q / E | Previous or next LFSO tab. In Select collateral or Change sale order, move the highlighted item up or down. |
 
 **Directional focus, revised option A.** Apply this rule across LFSO. Move the left stick up, down, left or right to highlight the nearest available field in that direction on the screen. For example, right moves to the field immediately to the right. If there is no such field, keep focus in place. Skip hidden, disabled and read-only controls. Do not wrap focus to another row or follow the tab order with the stick.
 
@@ -329,7 +329,9 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 
 **U10 — Collateral sale order.** Keep the equipment list on the left and the collateral summary on the right. Put **Sale order** in the first column. Use ascending resale value as the default list order. Preserve the saved order when refinancing. Selecting or deselecting equipment must leave every row in its current position. Keep the same item highlighted and preserve the scroll position. Do not group selected items or sort the list again. Number selected items in sale order starting at 1. Leave the number blank for unselected equipment. Omit the first-item label and row arrows. Show drag handles only on selected equipment in mouse and keyboard mode.
 
-Use the D-pad to navigate the list. On a controller, only LB and RB can move rows. LB moves the highlighted item up one row. RB moves it down one row. Use Q and E for the corresponding keyboard actions. Keep the highlight on the same equipment as it moves. Renumber the rows and scroll as necessary to keep that item visible. Repeated presses stop at the first or last row. Reordering does not change the collateral selection or its value. Save the numbered sequence even when the player leaves the original row order unchanged.
+Use the D-pad to navigate the list. On a controller, only LT and RT can move rows. LT moves the highlighted item up one row. RT moves it down one row. Use Q and E for the corresponding keyboard actions. Keep the highlight on the same equipment as it moves. Renumber the rows and scroll as necessary to keep that item visible. Repeated presses stop at the first or last row. Reordering does not change the collateral selection or its value. Save the numbered sequence even when the player leaves the original row order unchanged.
+
+**U10 and U26 — Equipment images (approved, option B).** Use a dark inset with a thin border between the selection mark and equipment name. Use mint for selected collateral and red for equipment marked for repossession. Show the equipment image for the current vehicle configuration. Center the image and keep its proportions. Show a dash if the image is unavailable. Keep the equipment name, value, row size and controls in place. Apply the same layout to available equipment, selection, sale order and repossession. Load images only for the five visible rows. The image has no separate control.
 
 **U10 — Refinancing selection (approved, option B).** When the player first opens Select collateral for a refinancing offer, select all eligible collateral from the current loan. Preserve the relative sale order of the eligible items. If the current loan has no eligible collateral, start with no selection. Do not add other equipment automatically.
 
@@ -453,7 +455,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Installment order (D02) | With two $1,000 installments due, test $999, $1,000, $1,500 and $2,000 in cash. Expect total debits of $0, $1,000, $1,000 and $2,000. Verify the oldest unpaid due date and balance on the server and clients after a reload. | Measure month-end time and network traffic with multiple overdue loans. Check that collection does not require a scan of the full payment history. |
 | Automatic collection (D07) | Compare the server and client balances after each retry. Test simultaneous manual payment, a scheduled payment on the same date, reload and reconnect. Verify one debit per amount, no extra credit penalty and a final attempt before default. | Use the existing month-end loan calculation. Measure processing time and network traffic with multiple overdue loans. Check for extra requests between month-ends. |
 | Default deadline (D04) | Verify the same deadline on a dedicated server and all clients for each payment frequency. Verify that paying January in March moves the deadline from April to May when February remains unpaid. Test partial payment, a year change, save, reload, late join and full payment before default. Check that the server applies the default penalty once. | Check the deadline during the existing month-end loan calculation. Measure month-end time and network traffic with multiple overdue loans. Check that deadline tests require no extra inventory scans. |
-| Collateral list controls (U10) | Move one item from the last position to the first across a scroll boundary and back. Verify that the highlight follows the item, even with identical equipment names. Check the saved order on a second client. Check cancellation and concurrent edits. | Test repeated LB and RB presses, Q and E, and mouse dragging. Switch input modes and verify handle visibility, focus and column alignment. Measure frame time and traffic during reordering. Check that moving a row requires no new inventory scan. |
+| Collateral list controls (U10) | Move one item from the last position to the first across a scroll boundary and back. Verify that the highlight follows the item, even with identical equipment names. Check the saved order on a second client. Check cancellation and concurrent edits. | Test repeated LT and RT presses, Q and E, and mouse dragging. Switch input modes and verify handle visibility, focus and column alignment. Measure frame time and traffic during reordering. Check that moving a row requires no new inventory scan. |
 | Collateral sale order (D08) | Test the initial and edited sequences at creation and refinancing. Verify that a change in resale value cannot reorder the saved items. Save, reload and join late. Test concurrent edits, lost permissions, a payment during editing and default with all managers offline. Reject stale changes and changes after default. Verify the order, proceeds, surplus and release on every client. | Measure editing and settlement with a large selection. Verify that manual reordering requires no inventory scan per input. Test sales of one, several and all items in the saved sequence. Verify that settlement does not sort equipment again. Check for idle network traffic and duplicate sales. |
 | Contextual messages (U04) | Check message priority and navigation on each screen. Test changes from a second client. Keep each player's message selection local. | Verify stable field positions. Check that cycling through messages causes no network requests or equipment scans. |
 | Overview default warning (U08) | Compare the status on the host and remote clients. Test a default with and without pending repossession, multiple loans, a late join, a farm change and payment from a second client. Check that the default warning appears first on entry and when a default occurs. Cycle to other messages and back without moving controls. Reopen the overview and verify that the first message reflects the current loan status. | Measure refresh time when loan status changes. Check for repeated requests and per-frame equipment scans. |
@@ -501,6 +503,11 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 - U05, U07–U10, U23–U25. The [currency tests](../tests/review.lua) check signed rounding, borrowing limits and exact settlement. See the [verification record](../qa/verification.md) for multiplayer and performance checks.
 - The server still uses the original finance amounts. No save or network format changed.
 
+### Development check for 0.4.4.0
+
+- U03, U10, U22 and U26. The [equipment tests](../tests/equipment.lua) check trigger navigation, keyboard controls, visible images and resource release. The [review tests](../tests/review.lua) check a change to a vehicle reference on two clients. The server keeps the permanent equipment ID for each agreement.
+- The [verification record](../qa/verification.md) includes the simulated draw count and reply sizes. Check physical triggers, vehicle images and client performance in FS25 under O03 and O05.
+
 ## Open items
 
 **Open** — The following items require confirmation or test evidence. Record each result under its corresponding ID.
@@ -509,14 +516,12 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 | --- | --- |
 | O01 | L06 is settled. Verify type-specific term selection, three-digit requests and R06 boundaries in the game. Confirm save and reload, agreement identity, final settlement and performance on a dedicated server. |
 | O02 | Verify initial scores against actual debt and assets under S04. Test CR08 and CR09 in the game. |
-| O03 | Verify cash and loan menu choices, asset initialization order, U05 display and exact settlement, equipment identity, ownership and every sale or trade route in FS25. |
+| O03 | Verify cash and loan menu choices, asset initialization order, U05 display and exact settlement, equipment identity, vehicle images on each client, ownership and every sale or trade route in FS25. |
 | O04 | Verify L08 and D03–D12 in the game, including forced removal, cargo loss, missing equipment, retries and the U26 warning. Confirm that a reload cannot credit a sale twice. |
-| O05 | Verify U16–U25 and directional focus in the game. |
+| O05 | Verify U16–U25, directional focus, LT and RT in the game. |
 | O06 | Define the combined maintenance and used market module. Paid inspections were identified as a gameplay concern. No paid inspection requirement is approved. |
 | O07 | Deferred under P05 and L09. New leases, renewals, repair or paint finance, trade-ins, special down payment rules, cash back, deposit interest and land price changes require separate approval. They do not block the core or finance implementation. |
 | O08 | Verify direct purchase integration, treatment of buildings across parcel boundaries, release test limits and remaining implementation gaps. Keep technical results separate from player rules. |
-
-**U10 and U26 equipment images.** Show each equipment image in a bordered area that fits the row. Preserve proportions, the five visible rows, selection and sale order. Align the images in collateral and repossession. The border style is open. Before implementation, verify the image source, remote vehicle identity and behavior when an image is unavailable. Check client memory, scroll time and network traffic.
 
 ## Decision history
 
@@ -524,6 +529,8 @@ The initial record groups earlier proposals, alternatives and changes by subject
 
 | Superseded direction | Current decision |
 | --- | --- |
+| Controller bumpers for LFSO tabs and sale order | U03, U10 and U22. Use LT for previous or up and RT for next or down. Retain Q and E. |
+| Equipment names without images | U10 and U26 (option B). Show a bordered image in each visible row. |
 | Match the game currency display when cents are available | U05 (option A). Display whole currency units, round borrowing limits down and keep cent precision for settlement. |
 | Separate downloads, then selectable modules with at least one enabled | P01–P03. One download. All included modules run together. |
 | Independent used market and maintenance modules | P03. One combined module. |

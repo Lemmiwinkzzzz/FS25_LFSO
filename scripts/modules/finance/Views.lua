@@ -613,7 +613,7 @@ local function assets(m,u,d)
     u:line(554,88,240,count==0 and "0 items" or m.offset.."–"..min(count,m.offset+limit-1).." of "..count,18,C.muted,"right")
     u:surface(35,120,753,53,C.inset)
     if not readOnly then u:line(38,135,112,"Sale order",17,C.muted,"center") end
-    u:line(209,135,380,"Equipment",17,C.muted)
+    u:line(329,135,260,"Equipment",17,C.muted)
     u:line(601,135,175,"Resale value",17,C.muted,"right")
     local stride=85
     local ranked,proceeds,marked=0,0,0
@@ -621,7 +621,8 @@ local function assets(m,u,d)
         local idx=not recovery and list[i] or nil
         local key
         if order then key=l.items[idx] elseif recovery then key=l.items[i] else key=d.items[idx].key end
-        local value=P.prices[key]
+        local item=P.byKey[key]
+        local value=item and item.value
         local selected=order or recovery or (not readOnly and P.checked[idx])
         local risk=recovery and proceeds<l.amount
         if risk then proceeds,marked=proceeds+(value or 0),marked+1 end
@@ -641,7 +642,8 @@ local function assets(m,u,d)
                 u:icon(selected and "checked" or "unchecked",156,y+27,28,colorName)
             end
             if selected and not m.gamepad and not recovery then u:icon("drag",115,y+29,24,C.muted) end
-            u:line(209,y+29,381,P.names[key] or "Unavailable",19,risk and C.red or selected and not recovery and C.mint or C.white)
+            u:equipment(204,y+7,item,risk and C.red or selected and not recovery and C.selected or C.frame)
+            u:line(329,y+29,261,item and item.name or "Unavailable",19,risk and C.red or selected and not recovery and C.mint or C.white)
             u:line(595,y+29,180,value and money(value) or "—",19,C.white,"right",true)
             local function choose()
                 m.asset=i
@@ -1063,7 +1065,7 @@ function V.page(m,step)
     elseif page=="home" or page=="loans" or page=="credit" then
         local index=page=="home" and 1 or page=="loans" and 2 or 3
         local key=({"home","loans","credit"})[index+step]
-        if key then tab(m,key) else return false end
+        if key then tab(m,key) end
     else return false end
     return true
 end
@@ -1144,10 +1146,10 @@ function V.build(m)
         if m.gamepad then
             local size=(key=="A") and 24 or 32
             if key=="both" then
-                u:icon("LB",x,721,38)
-                u:icon("RB",x+42,721,38)
+                u:icon("LT",x,721,38)
+                u:icon("RT",x+42,721,38)
                 size=80
-            elseif key=="LB" or key=="RB" then
+            elseif key=="LT" or key=="RT" then
                 size=38
                 u:icon(key,x,721,size)
             else
@@ -1163,8 +1165,8 @@ function V.build(m)
     if f.adjust then hint("horizontal","← / →",m.focus=="message" and "Change message" or "Change value",229)
     elseif f.scroll then hint("vertical","↑ / ↓",f.asset and m.page=="collateral" and "Choose item" or "Scroll list",188) end
     if (m.page=="collateral" or m.page=="order") and f.asset then
-        hint("LB","Q","Move up",155)
-        hint("RB","E","Move down",170)
+        hint("LT","Q","Move up",155)
+        hint("RT","E","Move down",170)
     elseif m.page=="home" or m.page=="loans" or m.page=="credit" then
         hint("both","Q / E","Change tab",235)
     end

@@ -100,7 +100,8 @@ local function equipment(f,game,id,batch,inventory)
     if cached and cached.revision==f.revision then return cached.items end
     local items={}
     for key,item in pairs(inventory or game:inventory(id)) do
-        items[#items+1]={key=key,name=item.name,value=item.value,lock=f.pledged[key] or 0}
+        local net=game.displayId and item.vehicle and game:displayId(item.vehicle)
+        items[#items+1]={key=key,name=item.name,value=item.value,lock=f.pledged[key] or 0,net=net}
     end
     table.sort(items,function(a,b)
         if a.value~=b.value then return a.value<b.value end

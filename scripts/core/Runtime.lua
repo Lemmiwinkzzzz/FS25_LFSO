@@ -17,7 +17,7 @@ local function unchanged(a,b)
     if not a or #a~=#b then return false end
     for i,v in ipairs(a) do
         local w=b[i]
-        if v.key~=w.key or v.name~=w.name or v.value~=w.value or v.lock~=w.lock then return false end
+        if v.key~=w.key or v.name~=w.name or v.value~=w.value or v.lock~=w.lock or v.net~=w.net then return false end
     end
     return true
 end

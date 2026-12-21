@@ -9,8 +9,8 @@
     <g id="axis" fill="white" stroke="none" fill-rule="evenodd">
       <path d="M21 3h22v20l-11 6-11-6zm5 15h12l-6-8zM21 61h22V41l-11-6-11 6zm5-15h12l-6 8z"/>
     </g>
-    <rect id="shoulder" x="3" y="14" width="58" height="36" rx="9" stroke-width="3"/>
-    <path id="b" d="M39 22v20h7q11 0 6-8l-5-2q7-2 5-7-1-3-6-3zm0 10h8" stroke-width="3.8"/>
+    <path id="trigger" d="M10 53Q4 53 5 45L9 22Q10 15 17 13Q33 8 49 8Q58 8 58 17V45Q58 53 50 53Z" stroke-width="3.5"/>
+    <path id="letterT" d="M33 22h16m-8 0v20" stroke-width="4.2"/>
     <path id="chevron" d="M22 12l20 20-20 20" stroke-width="6"/>
   </defs>
   <g stroke="white" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
@@ -27,9 +27,9 @@
     <g transform="translate(320)"><use xlink:href="#pad"/><use xlink:href="#axis"/></g>
     <g transform="translate(384)"><use xlink:href="#pad"/><use xlink:href="#axis" transform="rotate(90 32 32)"/></g>
     <g transform="translate(448)"><use xlink:href="#pad"/><use xlink:href="#axis"/><use xlink:href="#axis" transform="rotate(90 32 32)"/></g>
-    <!-- Shoulders, status, selection, lock. -->
-    <g transform="translate(0 64)"><use xlink:href="#shoulder"/><path d="M16 22v20h13" stroke-width="4"/><use xlink:href="#b" transform="translate(-3)"/></g>
-    <g transform="translate(64 64)"><use xlink:href="#shoulder"/><path d="M13 42V22h7c13 0 11 12 1 12h-8m9 0 7 8" stroke-width="4"/><use xlink:href="#b" transform="translate(-2)"/></g>
+    <!-- Triggers, status, selection, lock. -->
+    <g transform="translate(0 64)"><use xlink:href="#trigger"/><path d="M18 22v20h12" stroke-width="4.2"/><use xlink:href="#letterT"/></g>
+    <g transform="translate(64 64)"><use xlink:href="#trigger" transform="translate(64 0) scale(-1 1)"/><path d="M15 42V22h7c11 0 11 12 0 12h-7m8 0 6 8" stroke-width="4"/><use xlink:href="#letterT" transform="translate(2)"/></g>
     <g transform="translate(128 64)"><use xlink:href="#ring"/><path d="M32 29v15M32 19v1"/></g>
     <g transform="translate(192 64)"><use xlink:href="#ring"/><path d="M18 32l9 9 19-20"/></g>
     <g transform="translate(256 64)"><use xlink:href="#ring"/><path d="M32 18v16M32 44v1"/></g>
@@ -49,7 +49,7 @@
   <g fill="white">
     <rect x="2" y="194" width="508" height="56" rx="5"/>
     <rect x="2" y="258" width="252" height="76" rx="5"/>
-    <rect x="258" y="258" width="252" height="76" rx="10"/>
+    <rect x="258" y="258" width="116" height="76" rx="6"/>
     <rect x="2" y="342" width="332" height="168" rx="3"/>
     <rect x="338" y="342" width="172" height="168" rx="3"/>
   </g>

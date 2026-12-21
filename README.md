@@ -2,7 +2,7 @@
 
 # Lemmi's Farm Systems Overhaul (LFSO)
 
-**PC · Development build 0.4.3.0 · Lemmiwinkzzzz**
+**PC · Development build 0.4.4.0 · Lemmiwinkzzzz**
 
 [Download the LFSO test package](FS25_LFSO.zip) · [Design decisions](docs/DESIGN_DECISIONS.md) · [Verification](qa/verification.md)
 
@@ -18,7 +18,9 @@ Install the intact `FS25_LFSO.zip` in the mods folder. Enable LFSO on a test sav
 - Select **New cash loan**. Set the amount, term and payment frequency. Select equipment. Move a row to change sale order. Review the loan before acceptance.
 - Open **Loans** to see five agreements at a time, oldest first. Open an agreement to make a payment, change the sale order or check refinancing. Check the fee and net loan cost before acceptance.
 - Open **Credit report** to check the five factors. It uses the last completed calculation. Pending events appear after month-end.
-- Use the left stick to move focus. Use the D-pad to change a selection or scroll a list. Use LB and RB to move equipment in the sale order. Type amounts directly on a keyboard. On a controller, press A on an amount to open the keypad. Y accepts the amount. A separate confirmation is required for a transaction.
+- Use the left stick to move focus. Use the D-pad to change a selection or scroll a list. Use LT for the previous tab and RT for the next tab. In a sale order list, LT moves the highlighted item up and RT moves it down. Use Q and E on the keyboard.
+- Equipment images have a mint border for selected collateral and a red border for items marked for repossession. A dash indicates that the image is unavailable.
+- Type amounts directly on a keyboard. On a controller, press A on an amount to open the keypad. Y accepts the amount. A separate confirmation is required for a transaction.
 - If cash or collateral changes during review, check the updated amounts and confirm again. The server cancels the old offer.
 - For a default, read the first message. Open the loan and select **View repossession** if a sale is pending. Unload and detach marked equipment. Full payment before the deadline cancels repossession.
 - In the field panel, use Up and Down to select a row. Use Left and Right to adjust it. Use Enter to activate and Backspace to return. In the menu, use the corresponding buttons.

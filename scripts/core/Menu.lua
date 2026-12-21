@@ -53,8 +53,39 @@ local function active(self)
     return P.visible and P.frame==self and self.ui and P.data and not P.waiting
         and P.data.farm==g_currentMission:getFarmId()
 end
+-- Keep at most one handle per visible equipment row. Preserve the handles
+-- when the order changes. A server snapshot replaces the item objects.
+local function loadPhoto(item,farmId)
+    local file=LFSOFarm:equipmentImage(item,farmId)
+    if type(file)~="string" or file=="" or (ShopController and file==ShopController.EMPTY_FILENAME) then return end
+    local image=Overlay.new(file,0,0,1,1)
+    if image and image.overlayId and image.overlayId~=0 then return image end
+end
+local function updatePhotos(frame,visible)
+    local cache=frame.photos
+    if cache then
+        for item,image in pairs(cache) do
+            if not visible or not visible[item] then
+                image:delete()
+                cache[item]=nil
+            end
+        end
+    end
+    if not visible then frame.photos=nil return end
+    cache=cache or {}
+    frame.photos=cache
+    for item,row in pairs(visible) do
+        if not cache[item] then
+            -- A missing vehicle or an invalid store configuration must not block input.
+            local ok,image=pcall(loadPhoto,item,P.data.farm)
+            if ok then cache[item]=image end
+        end
+        row.image=cache[item]
+    end
+end
 function M:refresh()
     if P.frame~=self then
+        updatePhotos(self,nil)
         self.ui,self.pad,self.lastData,self.typed,self.drag=nil,nil,nil,nil,nil
         self.primary,self.secondary,self.messages,self.underlay=nil,nil,nil,nil
         self.priorChecked,self.priorOrder,self.pressed,self.ctrl=nil,nil,nil,nil
@@ -64,6 +95,7 @@ function M:refresh()
     end
     self.gamepad=gamepad()
     V.build(self)
+    updatePhotos(self,self.ui.photos)
     local key=table.concat({self.page or "",self.primaryText or "",self.secondaryText or "",self.selectLabel or "",
         self.primary and "on" or "off",self.pad and "pad" or "form",P.waiting and "busy" or ""},"|")
     if key==self.buttonState then return end
@@ -201,7 +233,7 @@ function M:mouseEvent(x,y,down,up,button,used)
 end
 
 function M:route(action,value)
-    if not active(self) then return false end
+    if not action or not active(self) then return false end
     local a=InputAction
     if action==a.MENU_AXIS_UP_DOWN or action==a.MENU_AXIS_LEFT_RIGHT then
         if math.abs(value)<0.5 then return true end
@@ -218,8 +250,20 @@ function M:route(action,value)
     if action==a.MENU_CANCEL then return self:handle("primary") end
     if action==a.MENU_ACTIVATE then return self:handle("secondary") end
     if action==a.MENU_BACK then return self:handle("back") end
-    if action==a.MENU_PAGE_PREV then return self:handle("page",-1) end
-    if action==a.MENU_PAGE_NEXT then return self:handle("page",1) end
+    -- The game routes triggers through list navigation. Its ordinary page
+    -- actions are shared by Q/E and the bumpers. Leave the latter to FS25.
+    local previous=action==a.MENU_LIST_PAGE_PREV or action==a.MENU_LIST_PAGE_START_GAMEPAD
+    local nextPage=action==a.MENU_LIST_PAGE_NEXT or action==a.MENU_LIST_PAGE_END_GAMEPAD
+    if previous or nextPage then
+        if self.pad or self.modal or value==0 then return true end
+        if not gamepad() and (action==a.MENU_LIST_PAGE_PREV or action==a.MENU_LIST_PAGE_NEXT) then return false end
+        return self:handle("page",previous and -1 or 1)
+    end
+    if action==a.MENU_PAGE_PREV or action==a.MENU_PAGE_NEXT then
+        if self.pad or self.modal then return true end
+        if gamepad() then return false end
+        return self:handle("page",action==a.MENU_PAGE_PREV and -1 or 1)
+    end
     return false
 end
 
@@ -298,6 +342,7 @@ function M.uninstall()
     if g_gui and frame.axisHook and g_gui.onMenuInput==frame.axisHook then
         g_gui.onMenuInput=frame.originalMenuInput
     end
+    updatePhotos(frame,nil)
     if frame.art then frame.art.overlay:delete() frame.art=nil end
     if frame.scaleImage then frame.scaleImage:delete() frame.scaleImage=nil end
     M.menu,M.instance = nil,nil

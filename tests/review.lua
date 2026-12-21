@@ -138,10 +138,13 @@ return function(menuFixture,farms,vehicle,vehicles,tractor)
     -- Draft, selection, and order preservation after unrelated change.
     local v=vehicle("new",1)
     v.getSellPrice=function() return 25000 end
+    local network,ref=NetworkUtil,411
+    NetworkUtil={getObjectId=function(eq) if eq==v then return ref end end}
     reopen()
     primary() typeAmount(12000) secondary() accept() cmd("PAGE_NEXT")
     local other={uid=1,getIsServer=no,sendEvent=function(self,e) self.reply=C.unpack(e.payload) end}
     R:dispatch(other,"22|view|")
+    assert(other.reply.items[1].key=="new" and other.reply.items[1].net==ref)
     local first=other.reply.token
     local inventory,scans=G.inventory,0
     function G:inventory(id)
@@ -158,6 +161,12 @@ return function(menuFixture,farms,vehicle,vehicles,tractor)
     R:dispatch(other,other.reply.token.."|pay|1,100")
     assert(other.reply.items and not other.reply.itemsFrom and P.data.items[2].key=="new")
     assert(P.selected[1]==2 and P.order[1]==1 and m.focus=="asset2" and P.amount==1200000)
+    -- Only the temporary vehicle reference changes. Replace the row on both clients.
+    ref=412
+    R:dispatch(other,other.reply.token.."|pay|1,100")
+    assert(other.reply.items[2].net==ref and not other.reply.itemsFrom)
+    assert(P.data.items[2].net==ref and P.selected[1]==2 and m.focus=="asset2")
+    NetworkUtil=network
     farms[1].userIdToPlayer[1].isFarmManager=false
     R:permissionsChanged()
     assert(not R.core.sessions[other] and other.reply.error and other.reply.openId==22)

@@ -65,7 +65,7 @@ function P:toggle(on,frame)
         self.openId=self.nextOpen
     end
     self.selectionRank,self.resale,self.reloading=nil,nil,nil
-    self.token,self.names,self.prices = 0,nil,nil
+    self.token,self.byKey = 0,nil
     self.checked,self.order,self.terms,self.amount,self.pay=nil,nil,nil,nil,nil
     self.rows,self.selected,self.data,self.loan,self.offer,self.waiting = {},{},nil,nil,nil,false
     self.index = 1
@@ -177,13 +177,13 @@ function P:readView(data)
     local update=data.changed or data.reviewAgain or self.reloading
     self.reloading=nil
     if data.error or data.farm ~= g_currentMission:getFarmId() then
-        self.names,self.prices,self.checked,self.order,self.selected=nil,nil,nil,nil,{}
+        self.byKey,self.checked,self.order,self.selected=nil,nil,nil,{}
         self.amount,self.pay,self.terms,self.selectionRank,self.resale=nil,nil,nil,nil,nil
     end
     self.waiting,self.token = false,data.token
     self.critical = false
     if data.error or data.farm ~= g_currentMission:getFarmId() then
-        self.data,self.offer,self.loan,self.names = nil,nil,nil,nil
+        self.data,self.offer,self.loan = nil,nil,nil
         self.rows,self.heading,self.note = {},"Finance unavailable",data.error or "Farm changed"
         return
     end
@@ -211,9 +211,9 @@ function P:readView(data)
         if prior and prior.items==data.items and data.itemsFrom then
             available,count=prior.overview.resale,prior.overview.count
         else
-            self.names,self.prices={},{}
+            self.byKey={}
             for _,item in ipairs(data.items) do
-                self.names[item.key],self.prices[item.key]=item.name,item.value
+                self.byKey[item.key]=item
                 if item.lock==0 then available,count=available+item.value,count+1 end
             end
         end
@@ -345,7 +345,7 @@ function P:build()
         row(self.loan and "Review refinancing" or "Review loan",#self.selected.." selected",covered and "quote" or nil)
         for pos,i in ipairs(self.order) do
             local mark = self.checked[i] and "[X]  " or "[ ]  "
-            row(pos.."   "..mark..self.names[d.items[i].key],money(d.items[i].value),"item",i)
+            row(pos.."   "..mark..d.items[i].name,money(d.items[i].value),"item",i)
         end
         if #self.selected == 0 then self.note = "Collateral required. Select equipment before review."
         elseif self.amount>cap then self.note,self.critical = "Insufficient collateral. Reduce the amount or select more equipment.",true
@@ -380,7 +380,7 @@ function P:build()
         row("Save sale order","","saveorder")
         for pos,i in ipairs(self.order) do
             local key = self.loan.items[i]
-            row(pos.."   "..(self.names[key] or "Unavailable"),"","move",i)
+            row(pos.."   "..(self.byKey[key] and self.byKey[key].name or "Unavailable"),"","move",i)
         end
         self.note = "Move a row to change its position. The first item sells first."
     else
@@ -398,9 +398,9 @@ function P:build()
             row("Repossession",l.deadline <= d.month and "Recovery incomplete" or "End of this month")
             local total = 0
             for pos,key in ipairs(l.items) do
-                local value = self.prices[key]
+                local value = self.byKey[key] and self.byKey[key].value
                 local marked = total < l.amount
-                row(pos.."   "..(self.names[key] or "Unavailable"),marked and "Marked for repossession" or "")
+                row(pos.."   "..(self.byKey[key] and self.byKey[key].name or "Unavailable"),marked and "Marked for repossession" or "")
                 if marked then total = total+(value or 0) end
             end
             row("Estimated sale proceeds",money(total))
@@ -426,7 +426,7 @@ function P:build()
                 else row("Refinancing","Unavailable") end
                 if #l.items>1 then row("Sale order","Change order","order") end
             end
-            for pos,key in ipairs(l.items) do row("Collateral "..pos,self.names[key] or "Unavailable") end
+            for pos,key in ipairs(l.items) do row("Collateral "..pos,self.byKey[key] and self.byKey[key].name or "Unavailable") end
         end
     end
     self.rows = rows

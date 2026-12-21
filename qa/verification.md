@@ -1,4 +1,4 @@
-# LFSO 0.4.3.0 verification
+# LFSO 0.4.4.0 verification
 
 The automated checks use Lua with a simulated game interface. No in-game acceptance result is available.
 
@@ -13,6 +13,29 @@ The automated checks use Lua with a simulated game interface. No in-game accepta
 | Menu | Simulated first position, page order, navigation, remote updates, rebind, denial, late reply, cleanup and dedicated startup. No extra requests during 120 draws. | Confirm first position, icon, tab switching, mouse and controller focus, pause behavior, frame time and traffic. |
 | U07–U26 | Simulated direct input, analog and digital navigation, keypad limits, cancellation, five-row scrolling, repeated equipment moves, payment and refinancing reviews, default warnings and empty lists | Check native bindings, mouse drag, glyphs, dialog focus and calendar labels. Test a refresh during editing on two clients. |
 | Panel | Navigation, quote and acceptance through simulated input | Check layout, translations, resolution, key conflicts and frame time. |
+
+## Equipment and controls in 0.4.4.0
+
+Run `python3 tools/test.py`. See [equipment](../tests/equipment.lua), [menu](../tests/menu.lua) and [multiplayer](../tests/review.lua).
+
+- Simulated LT and RT actions changed LFSO tabs and moved rows in both editable lists. The highlight followed the equipment. The ordinary controller page actions did not change the LFSO tab or order. The keyboard retained Q and E.
+- The list opened five simulated images. During 120 draws it did no further vehicle lookup or image load. Moving a row within the visible list reused its image. Scrolling one row past the visible area released one image and loaded one. Closing the list released all five. Missing, deleted, unavailable and wrong-farm vehicles left the controls usable.
+- The layout check covered 21 screen states at six sizes. The simulated overlay check used three aspect ratios. A change to a network reference replaced the equipment data on the host and remote client. The selection and row focus stayed on the same permanent ID.
+
+Additional simulations used 1,000 equipment records and the same inputs on both builds. The byte counts measure the serialized reply payload. They exclude transport headers. The draw counts include text, rectangles and overlay calls. They exclude the native menu.
+
+| Measurement | 0.4.3.0 | 0.4.4.0 |
+| --- | ---: | ---: |
+| First inventory reply for one manager, bytes | 90,194 | 101,090 |
+| Payment replies for four managers with unchanged equipment, bytes | 1,387 | 1,387 |
+| Inventory scans for that payment | 1 | 1 |
+| Inventory scans or requests for local movement and drawing | 0 | 0 |
+| Overview draw calls | 85 | 85 |
+| Collateral draw calls with five rows | 87 | 107 |
+
+The initial reply includes the numeric vehicle references. Each visible image adds three frame draws and one image draw. All four managers received the new balance. The simulation cannot measure actual texture memory, rendering time or network latency.
+
+In FS25, compare the image with the same configuration in Vehicles. Test a late join, scrolling, removal, loss of access and reopening on two clients. Check physical trigger presses, release, keyboard switching and the game tab controls. Measure frame time and client memory during repeated scrolling. Verify that the dedicated server loads no menu images.
 
 ## Currency display in 0.4.3.0
 
@@ -55,7 +78,7 @@ The updated controls used more Lua time per draw and keypad edit. The two new DD
 ### In-game test
 
 1. Open the first tab. Check the farm outline in selected and inactive states. Check for exposed margins beside the rail and above the game actions. Change the UI scale and reopen the page.
-2. Compare the overview at normal and wide aspect ratios. Check the score marker and the button outlines. Verify the left stick, D-pad and shoulder symbols. Switch to the mouse and check the same controls.
+2. Compare the overview at normal and wide aspect ratios. Check the score marker and the button outlines. Verify the left stick, D-pad and trigger symbols. Switch to the mouse and check the same controls.
 3. Select two items in a list of six. Move a row, scroll, clear a check and verify the sale order. Compare the lock and check positions on the recovery and collateral pages.
 4. Open the loan and payment keypads. Use each corner digit. Check the information row and both control rows. Cancel, reopen and accept. Check for visible form text inside the keypad and both confirmations.
 5. Repeat on two clients. Change the balance during review. Verify the second confirmation and one debit. Record frame time and network use under the release checks below.

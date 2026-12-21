@@ -37,7 +37,8 @@ end}
 Input={KEY_backspace=8,KEY_tab=9,MOUSE_BUTTON_LEFT=1}
 GS_INPUT_HELP_MODE_GAMEPAD=2
 g_inputBinding.getInputHelpMode=function() return fixture.gamepad and 2 or 1 end
-for _,key in ipairs({"CANCEL","ACTIVATE","ACCEPT","BACK","AXIS_LEFT_RIGHT","AXIS_UP_DOWN","PAGE_NEXT","PAGE_PREV"}) do
+for _,key in ipairs({"CANCEL","ACTIVATE","ACCEPT","BACK","AXIS_LEFT_RIGHT","AXIS_UP_DOWN","PAGE_NEXT","PAGE_PREV",
+    "LIST_PAGE_PREV","LIST_PAGE_NEXT","LIST_PAGE_START_GAMEPAD","LIST_PAGE_END_GAMEPAD"}) do
     InputAction["MENU_"..key]="MENU_"..key
 end
 function TabbedMenuFrameElement.new(_,mt)
@@ -251,6 +252,9 @@ function fixture:verify()
     assert(p.focus=="amount")
     input("ACCEPT")
     assert(p.pad and p.pad.maximum==0 and p.pad:valid())
+    input("LIST_PAGE_NEXT")
+    input("LIST_PAGE_START_GAMEPAD")
+    assert(p.pad and p.page=="new")
     input("AXIS_LEFT_RIGHT",1)
     input("ACCEPT")
     assert(p.pad.value==200 and P.amount==1000000)
@@ -296,6 +300,7 @@ function fixture:verify()
         d.items[i]={key="tool"..i,name="Tool "..i,value=10000000+i,lock=0}
     end
     P:receive(d)
+    dofile("tests/equipment.lua")(fixture,p,input,click,draw)
     click("loansLink")
     assert(p.ui.byId.loan5 and not p.ui.byId.loan6)
     p:mouseEvent(p.ui.track.x/1380,1-(p.ui.track.y+p.ui.track.h-1)/760,true,false,1,false)
@@ -312,7 +317,7 @@ function fixture:verify()
     for i=1,7 do input("AXIS_UP_DOWN",-1) end
     input("ACCEPT")
     assert(P.selected[1]==8 and p.focus=="asset8")
-    for i=1,7 do input("PAGE_PREV") end
+    for i=1,7 do input("LIST_PAGE_PREV") end
     assert(P.order[1]==8 and p.focus=="asset1" and P.selected[1]==8)
     input("ACCEPT")
     assert(P.order[1]==8 and #P.selected==0)
@@ -344,7 +349,10 @@ function fixture:verify()
     assert(p.messages[1][1]=="Loan in default" and p.messages[1][3])
     input("CANCEL")
     assert(p.page=="recovery" and p.messages[1][1]=="Risk of cargo loss")
+    assert(p.ui.photos[d.items[1]].color==LFSOControls.colors.red)
     input("CANCEL")
+    assert(p.page=="confirm" and p.focus=="back")
+    input("LIST_PAGE_END_GAMEPAD")
     assert(p.page=="confirm" and p.focus=="back")
     input("ACCEPT")
     assert(p.page=="recovery" and P.data.cash==balance)
