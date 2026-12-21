@@ -1,0 +1,63 @@
+-- Use a separate client view. These local changes must not send a request.
+return function(m,input,click,draw)
+    local P,C=LFSOPanel,LFSOControls.colors
+    local original,seq=P.data,LFSORuntime.core.sequence
+    local function command(key,value)
+        for _,r in ipairs(m.ui.draws) do
+            if r[key]==value then return r end
+        end
+        error("Missing "..key.." "..tostring(value))
+    end
+    local function checkPanels()
+        local panels={}
+        for _,r in ipairs(m.ui.draws) do
+            if r.mask and r.color==C.tile and r.y==178 then panels[#panels+1]=r end
+        end
+        assert(#panels==2)
+        local left,right=panels[1],panels[2]
+        assert(left.w==right.w and left.h==right.h and right.x-left.x-left.w==14)
+        assert(left.y+left.h+12==657)
+    end
+    local d={farm=original.farm,token=original.token,openId=original.openId,month=1,
+        score=800,loans={},items={},cash=10000000}
+    P:receive(d)
+    click("loansLink")
+    assert(m.focus=="tab2" and not m.ui.byId.loan1 and m.messages[1][1]=="New cash loan")
+    input("BACK") input("CANCEL") input("ACTIVATE")
+    assert(m.page=="collateral" and not m.primary and m.messages[1][1]=="Equipment")
+    input("BACK") input("BACK")
+    local name="Large tractor with heavy duty front loader"
+    d.items[1]={key="one",name=name,value=5000000,lock=0}
+    P:receive(d)
+    input("CANCEL")
+    checkPanels()
+    local amount=command("id","amount")
+    for _,id in ipairs({"amount","term","frequency"}) do
+        local box,target=command("id",id),m.ui.byId[id]
+        assert(box.x==amount.x and box.w==amount.w and box.h==amount.h)
+        assert(target.x<box.x and target.x+target.w==box.x+box.w)
+        assert(target.framed and target.y==box.y and target.h==box.h)
+    end
+    assert(command("text","Total repayment").y==command("text","Max Available Loan").y)
+    assert(command("text","Max Available Loan").color==C.amber)
+    input("ACTIVATE")
+    local label=command("text",name)
+    assert(label.first.." "..label.second==name and label.ty2<label.ty)
+    local measure=getTextWidth
+    getTextWidth=function() error("Idle image row measured its label again") end
+    draw()
+    getTextWidth=measure
+    input("ACCEPT") input("CANCEL")
+    assert(m.primary and m.messages[1][3]=="ok" and command("icon","ok").color==C.mint)
+    checkPanels()
+    input("BACK")
+    P:receive(original)
+    click("loansLink") click("loan1")
+    checkPanels()
+    input("ACTIVATE")
+    checkPanels()
+    assert(command("text","Total payment today").y==command("text","Interest saved").y)
+    input("BACK") input("BACK") input("BACK")
+    assert(m.page=="home" and LFSORuntime.core.sequence==seq)
+    print("PASS: shared forms, input bounds, aligned totals, empty states and cached two-line names")
+end

@@ -1,4 +1,4 @@
-# LFSO 0.4.4.0 verification
+# LFSO 0.4.5.0 verification
 
 The automated checks use Lua with a simulated game interface. No in-game acceptance result is available.
 
@@ -13,6 +13,30 @@ The automated checks use Lua with a simulated game interface. No in-game accepta
 | Menu | Simulated first position, page order, navigation, remote updates, rebind, denial, late reply, cleanup and dedicated startup. No extra requests during 120 draws. | Confirm first position, icon, tab switching, mouse and controller focus, pause behavior, frame time and traffic. |
 | U07–U26 | Simulated direct input, analog and digital navigation, keypad limits, cancellation, five-row scrolling, repeated equipment moves, payment and refinancing reviews, default warnings and empty lists | Check native bindings, mouse drag, glyphs, dialog focus and calendar labels. Test a refresh during editing on two clients. |
 | Panel | Navigation, quote and acceptance through simulated input | Check layout, translations, resolution, key conflicts and frame time. |
+
+## Interface alignment in 0.4.5.0
+
+Run `python3 tools/test.py`. The [interface tests](../tests/interface.lua) check common form bounds, selector positions, totals, empty states, color changes, two-line names and text measurement reuse. The [game tests](../tests/game.lua) also check the compact field shortcut cache. The [interface review](interface.md) lists the differences from the approved screens.
+
+An additional simulation exported 38 menu states at six sizes, from 1280 × 720 to 3840 × 2160, including 1280 × 800 and 3440 × 1440. All 228 combinations passed the page boundary, mouse target center and text overlap checks with the test font metrics. The smallest measured text in this sample was 16 logical units. Longer names, different fonts and other currency formats can change that result.
+
+| Simulated workload | 0.4.4.0 | 0.4.5.0 |
+| --- | ---: | ---: |
+| Overview draw calls | 85 | 86 |
+| Collateral draw calls including five images | 107 | 109 |
+| Overview draw, approximate Lua ms | 0.018 | 0.021 |
+| Collateral draw, approximate Lua ms | 0.023 | 0.026 |
+| Heap growth per idle overview draw to 0.01 KiB | 0.00 | 0.00 |
+| Local input and draw requests or scans | 0 | 0 |
+| Initial replies for four clients, bytes | 404,360 | 404,360 |
+| Payment replies for four clients, bytes | 1,387 | 1,387 |
+| Inventory scans for the payment | 1 | 1 |
+| Server view generation, approximate Lua ms | 2.01 | 1.99 |
+| Save serialization, approximate Lua ms | 0.78 | 0.71 |
+
+Both builds used the same 1,000-item workload. The server view and save probes used ten loans. The draw times are medians of nine batches of 200 draws. The added arrow and wrapped machine names increased drawing work. These results include simulated callbacks only. The byte counts exclude transport headers. The server and save code did not change. Timing differences can include host load.
+
+Check the actual game font, colors, native footer, key prompts and focus at each UI scale. Test real store images and long names. Measure frame time, video memory, save duration and network traffic on a host and a dedicated server with two clients. Verify that the second client sees the same data after payment, role loss and reconnect.
 
 ## Equipment and controls in 0.4.4.0
 

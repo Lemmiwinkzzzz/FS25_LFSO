@@ -32,7 +32,10 @@
     <g transform="translate(64 64)"><use xlink:href="#trigger" transform="translate(64 0) scale(-1 1)"/><path d="M15 42V22h7c11 0 11 12 0 12h-7m8 0 6 8" stroke-width="4"/><use xlink:href="#letterT" transform="translate(2)"/></g>
     <g transform="translate(128 64)"><use xlink:href="#ring"/><path d="M32 29v15M32 19v1"/></g>
     <g transform="translate(192 64)"><use xlink:href="#ring"/><path d="M18 32l9 9 19-20"/></g>
-    <g transform="translate(256 64)"><use xlink:href="#ring"/><path d="M32 18v16M32 44v1"/></g>
+    <g transform="translate(256 64)">
+      <path d="M29 8Q32 3 35 8L61 54Q63 58 57 58H7Q1 58 3 54Z" stroke-width="4"/>
+      <path d="M32 23v15M32 48v1"/>
+    </g>
     <g transform="translate(320 64)"><rect x="7" y="7" width="50" height="50" rx="6" stroke-width="4"/></g>
     <g transform="translate(384 64)" stroke="none" fill="white" fill-rule="evenodd"><path d="M13 5h38q8 0 8 8v38q0 8-8 8H13q-8 0-8-8V13q0-8 8-8zm2 28 12 13 23-25-5-5-18 20-7-8z"/></g>
     <g transform="translate(448 64)"><path d="M17 29V19a15 15 0 1 1 30 0v10" stroke-width="6"/><path fill-rule="evenodd" fill="white" stroke="none" d="M14 25h36q6 0 6 6v23q0 6-6 6H14q-6 0-6-6V31q0-6 6-6zm15 18v7h6v-7a5 5 0 1 0-6 0z"/></g>
@@ -47,10 +50,11 @@
     <g transform="translate(448 128)"><path d="M15 19h34l-17 26z" fill="white" stroke="none"/></g>
   </g>
   <g fill="white">
-    <rect x="2" y="194" width="508" height="56" rx="5"/>
+    <rect x="2" y="194" width="508" height="56" rx="3"/>
     <rect x="2" y="258" width="252" height="76" rx="5"/>
     <rect x="258" y="258" width="116" height="76" rx="6"/>
-    <rect x="2" y="342" width="332" height="168" rx="3"/>
-    <rect x="338" y="342" width="172" height="168" rx="3"/>
+    <rect x="386" y="258" width="124" height="76" rx="3"/>
+    <rect x="2" y="342" width="332" height="168" rx="2.5"/>
+    <rect x="338" y="342" width="172" height="168" rx="2.5"/>
   </g>
 </svg>

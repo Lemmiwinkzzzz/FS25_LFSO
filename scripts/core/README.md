@@ -26,6 +26,8 @@ For equipment, the client resolves a local vehicle and calls `Vehicle:getImageFi
 
 In multiplayer, the equipment list can include a temporary numeric network reference. A change to that reference invalidates the cached list. Only the client loads the image. No image paths or textures cross the network. Transactions and saves still use the permanent equipment ID.
 
+The field shortcut uses the menu text renderer and palette without loading any textures. It caches commands until the rows, selection, waiting state, heading, message or aspect ratio change. Closing it clears this cache. Both views measure long labels on first draw and after layout changes. They split text at a space when a second line is available.
+
 The DDS files ship with the source. To rebuild them after changing the original SVG files, use `python3 tools/menu_art.py` with Inkscape and Pillow. Run the normal package checks after generation.
 
 ## Client

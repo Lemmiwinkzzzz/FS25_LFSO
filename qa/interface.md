@@ -1,0 +1,27 @@
+# LFSO finance interface review
+
+The comparison uses the approved [screen decisions](../docs/DESIGN_DECISIONS.md#interface) and simulated draws from 0.4.4.0 and 0.4.5.0. FS25 must still confirm the final appearance.
+
+| Area | Difference in 0.4.4.0 | Change in 0.4.5.0 |
+| --- | --- | --- |
+| Page spacing | The gap between the main panels and the message bar varied from 4 to 10 units. The two status bars had different heights. | Use a 12-unit gap and a 48-unit status bar on both pages. Keep the overview default warning in the message bar. |
+| Text and color | Some totals used the same type as ordinary values. Credit terms used different colors on different pages. | Use bold totals and white amounts. Repeat the same credit rating color and mint terms. Use amber for cost increases and red for urgent actions. |
+| Shape and focus | Large fields looked like buttons. A square focus outline covered rounded rows. | Frame editable values at the right. Keep labels visible and retain the full row for mouse input. Follow the shape of the row in lists. Use a triangle for warnings. |
+| Overview and loans | Status, headings and column spacing changed between tabs. The empty list gave instructions for a loan that did not exist. | Align status bars, add a score-to-terms arrow and use fixed headings with row arrows. Keep five visible loans. Indicate how to start when no loans exist. |
+| Loan settings and refinancing | The settings and cost totals ended at different heights. A locked balance looked like a normal field. | Keep selectors at the same positions on both forms. Show a lock with the balance. Align the two totals. Keep the signed payment change smaller than the payment. |
+| Loan details and payment | Status occupied a data row. The totals had less emphasis than in the concept. | Place status next to the panel title. Align payment and interest totals. Show exact whole years for full-year terms and retain months for partial years. |
+| Review and confirmation | The cash equation was left aligned across separated cells. The refinancing warning used a text character. | Center the three related amounts. Use matching confirmation headers, icons, totals and controls. Keep Back as the initial selection. |
+| Equipment, sale order and repossession | Long names could shrink to fit a single line. The lock legend and count ran together. | Allow two lines without moving images, checkboxes, locks or prices. Separate the count from the legend. Show the current item and position during a move. |
+| Credit report | Some lists had no header band. Weight, points and maximum points had little distinction. | Use common table headings and numeric columns across all five factors. Separate earned and maximum points. Retain the two-decimal ratio and point values. |
+| Keypad, notices and controls | Some messages split at an arbitrary character count. The field shortcut used a separate palette. | Fit one or two lines in the same area. Keep the keypad information row fixed. Use the same color roles and selection treatment in the shortcut. |
+
+## Layout reference
+
+The design grid is 1380 × 760 logical units. The actual page fills the space between the game tab rail and footer. The grid does not specify a fixed screen resolution.
+
+- Keep 20 units at each page edge. Use 22 units of horizontal padding for panel titles. The two main form panels are 663 units wide with 14 units between them.
+- Use 28 units for the page title, 23 for section titles, 19 for regular rows, 17 for table headings and 29 for summary amounts. Allow smaller labels on scales. Use a larger amount for cash after payments.
+- Leave 12 units between the end of a main panel and the message bar. Use mint for a positive state, blue for information, amber for caution and red for a critical issue. Pair color with words, signs or a symbol.
+- Keep one action per prompt. LT and RT change tabs or move a row. The native game footer retains transaction actions. The keypad and confirmations have their own control rows. The compact field shortcut retains its keyboard commands.
+
+See [verification](verification.md) for the test scope and live checks.

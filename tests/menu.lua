@@ -187,6 +187,7 @@ function fixture:verify()
         draw()
     end
     dofile("tests/layout.lua")(fixture,p)
+    dofile("tests/interface.lua")(p,input,click,draw)
     local seq=LFSORuntime.core.sequence
     for i=1,120 do draw() end
     assert(LFSORuntime.core.sequence==seq,"Drawing made extra requests")

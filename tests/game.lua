@@ -92,7 +92,14 @@ ChangeLoanEvent:run()
 local function action(k) P:action(k) listener:draw() end
 action("OPEN")
 assert(P.visible and #P.data.loans==1)
+local field,measure=P.fieldUI,getTextWidth
+assert(field and field.index==P.index)
+getTextWidth=function() error("Idle field shortcut repeated text measurements") end
+listener:draw()
+assert(P.fieldUI==field)
+getTextWidth=measure
 action("SELECT")
+assert(P.fieldUI~=field)
 action("UP")
 action("SELECT")
 action("UP")

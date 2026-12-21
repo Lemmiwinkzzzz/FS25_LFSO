@@ -508,6 +508,12 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 - U03, U10, U22 and U26. The [equipment tests](../tests/equipment.lua) check trigger navigation, keyboard controls, visible images and resource release. The [review tests](../tests/review.lua) check a change to a vehicle reference on two clients. The server keeps the permanent equipment ID for each agreement.
 - The [verification record](../qa/verification.md) includes the simulated draw count and reply sizes. Check physical triggers, vehicle images and client performance in FS25 under O03 and O05.
 
+### Development check for 0.4.5.0
+
+- U01–U04. The [interface review](../qa/interface.md) compares the current pages with the approved layouts. It records the common spacing, type sizes, focus, color roles and exceptions. The field shortcut shares the text layout and colors. The main menu retains the native action row.
+- U07–U26. The controls retain the same actions and the server keeps the same calculations. The forms align the values and totals. The loan, equipment and credit lists retain their focus and scrolling rules. Each empty list identifies the missing data. A list without eligible equipment disables **Use selection**.
+- The [verification record](../qa/verification.md) distinguishes simulated measurements from live checks under O03 and O05. No gameplay setting was added.
+
 ## Open items
 
 **Open** — The following items require confirmation or test evidence. Record each result under its corresponding ID.

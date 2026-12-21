@@ -58,6 +58,7 @@ function P:toggle(on,frame)
     local previous = self.frame
     self.frame = on and frame or nil
     if not on and self.visible and (g_server or g_client) then LFSORuntime:send(self.openId or 0,"close") end
+    self.fieldUI=nil
     self.visible = on
     self.openId=nil
     if on and not g_server then
@@ -518,10 +519,40 @@ function P:execute(op,ref,action)
     if not self.frame or op=="item" then self:build() end
 end
 
-local function label(x,y,size,text,right)
-    setTextAlignment(right and RenderText.ALIGN_RIGHT or RenderText.ALIGN_LEFT)
-    local w = getTextWidth(size,text)
-    renderText(x,y,w > 0.28 and size*0.28/w or size,text)
+-- The field shortcut uses the same text layout and colors as the menu.
+-- It can also run when the menu texture is unavailable.
+local function fieldView(panel,ratio)
+    local u,c=LFSOControls.new(),LFSOControls.colors
+    local w=math.min(.80,1.16/ratio)
+    u.area={absPosition={(1-w)/2,.11},absSize={w,.78},aspect=ratio}
+    u.rows,u.index,u.waiting=panel.rows,panel.index,panel.waiting
+    u.heading,u.note,u.critical=panel.heading,panel.note,panel.critical
+    u:box(0,0,1380,760,c.bg)
+    u:box(0,0,1380,65,c.header)
+    u:line(30,13,1300,"LFSO  /  Farm finance",30,c.white,nil,true)
+    u:line(30,78,1320,panel.waiting and "Waiting for server" or panel.heading or "",23,c.white,nil,true)
+    u:box(20,121,1340,496,c.tile)
+    if not panel.waiting then
+        local start=math.max(1,panel.index-10)
+        for i=start,math.min(start+10,#panel.rows) do
+            local y,entry=127+(i-start)*44,panel.rows[i]
+            local active=i==panel.index
+            if active then
+                u:box(30,y,1320,42,c.lime)
+                u:box(32,y+2,1316,38,c.focus)
+            end
+            u:line(46,y+8,685,entry.a,21,active and c.white or c.muted,nil,active)
+            u:line(742,y+8,592,entry.b,21,active and c.mint or c.white,"right",true)
+        end
+        if panel.note and panel.note~="" then
+            u:box(20,629,1340,60,panel.critical and c.alert or c.info)
+            u:box(20,629,4,60,panel.critical and c.red or c.blue)
+            u:wrappedLine(46,635,1288,panel.note,panel.critical and c.red or c.white,20)
+        end
+    end
+    u:box(0,701,1380,59,c.footer)
+    u:line(30,718,1320,"Up / Down   Move focus        Left / Right   Change value        Enter   Select        Backspace   Back",19,c.white,nil,true)
+    return u
 end
 function P:draw()
     if self.data and (self.data.farm ~= g_currentMission:getFarmId() or
@@ -530,28 +561,11 @@ function P:draw()
         return
     end
     if self.frame or (g_gui and g_gui:getIsGuiVisible()) then return end
-    drawFilledRect(0.18,0.11,0.64,0.78,0.018,0.05,0.05,0.97)
-    drawFilledRect(0.18,0.88,0.64,0.01,1,0.68,0.2,1)
-    setTextAlignment(RenderText.ALIGN_LEFT)
-    setTextColor(1,0.74,0.35,1)
-    renderText(0.205,0.825,0.027,"LFSO    /    FINANCE")
-    setTextColor(1,1,1,1)
-    renderText(0.205,0.78,0.022,self.waiting and "Waiting for server" or self.heading or "")
-    if not self.waiting then
-        local start = math.max(1,self.index-10)
-        for i=start,math.min(start+10,#self.rows) do
-            local y = 0.719-(i-start)*0.043
-            if i == self.index then drawFilledRect(0.194,y-0.009,0.612,0.04,0.085,0.31,0.28,1) end
-            label(0.205,y,0.019,self.rows[i].a)
-            label(0.795,y,0.019,self.rows[i].b,true)
-        end
-        setTextAlignment(RenderText.ALIGN_LEFT)
-        setTextColor(1,0.78,0.45,1)
-        if self.critical then setTextColor(1,0.35,0.3,1) end
-        local w = getTextWidth(0.017,self.note or "")
-        renderText(0.205,0.216,w > 0.59 and 0.017*0.59/w or 0.017,self.note or "")
+    local u,ratio=self.fieldUI,g_screenAspectRatio or 16/9
+    if not u or u.rows~=self.rows or u.index~=self.index or u.waiting~=self.waiting or u.area.aspect~=ratio
+        or u.heading~=self.heading or u.note~=self.note or u.critical~=self.critical then
+        u=fieldView(self,ratio)
+        self.fieldUI=u
     end
-    setTextColor(0.8,0.87,0.86,1)
-    renderText(0.205,0.155,0.016,"Up / Down   Navigate       Left / Right   Adjust       Enter   Select       Backspace   Back")
-    setTextColor(1,1,1,1)
+    u:draw(u.area)
 end

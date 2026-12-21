@@ -4,15 +4,17 @@ LFSOControls = {}
 local C = LFSOControls
 C.__index = C
 local floor,abs = math.floor,math.abs
+-- Shared linear RGB values for the menu and the field shortcut.
 C.colors = {
-    bg={.006,.013,.016}, tile={.019,.032,.035}, edge={.066,.102,.106},
-    inset={.009,.019,.023}, white={.93,.96,.95}, muted={.56,.64,.63},
-    mint={.25,.78,.51}, lime={.57,.92,.13}, green={.024,.068,.048},
-    red={1,.35,.31}, alert={.087,.024,.024}, amber={1,.51,.19},
-    caution={.078,.042,.018}, blue={.37,.71,.94}, info={.013,.033,.043}, black={0,.003,.004,.82},
-    header={.013,.024,.027}, border={.038,.066,.070}, key={.027,.052,.059},
-    frame={.11,.18,.19}, photo={.029,.056,.065}, selected={.19,.80,.49},
-    active={.035,.092,.059}, footer={.003,.008,.009}
+    bg={.0048,.0144,.0168}, tile={.0116,.0307,.0331}, header={.008,.025,.027},
+    inset={.006,.021,.024}, footer={.0024,.0075,.008}, black={0,.003,.004,.82},
+    white={.905,.94,.922}, muted={.55,.655,.65}, border={.036,.068,.072},
+    edge={.071,.135,.139}, key={.016,.046,.050}, input={.0048,.013,.015},
+    mint={.242,.792,.518}, lime={.57,.92,.13}, blue={.37,.71,.94},
+    red={1,.31,.26}, amber={1,.46,.11}, alert={.040,.019,.020},
+    caution={.037,.024,.016}, info={.010,.032,.042}, green={.008,.039,.029},
+    active={.029,.086,.058}, focus={.021,.061,.043},
+    frame={.11,.18,.19}, photo={.029,.056,.065}, selected={.19,.80,.49}
 }
 local col=C.colors
 function C.new()
@@ -24,8 +26,9 @@ end
 function C:surface(x,y,w,h,color,stroke,id)
     local ratio=w/h
     local mask
-    if h>=140 then mask=ratio<1.5 and "tall" or "panel"
-    elseif ratio>5 then mask="strip"
+    if ratio>=6 then mask="strip"
+    elseif h>=140 then mask=ratio<1.5 and "tall" or "panel"
+    elseif h>=81 then mask="inset"
     else mask=ratio<2 and "keyRound" or "key" end
     self.draws[#self.draws+1]={x=x,y=y,w=w,h=h,color=color,mask=mask,stroke=stroke,id=id}
 end
@@ -46,6 +49,12 @@ function C:line(x,y,w,text,size,color,align,bold,symbol,tint)
         color=color or col.white,align=align,bold=bold==true}
     if symbol then label.symbol,label.tint=symbol,tint or col.lime end
     self.draws[#self.draws+1]=label
+end
+-- Keep a fixed box for one or two lines. Measure only when geometry changes.
+function C:wrappedLine(x,y,w,text,ink,size)
+    self:line(x,y,w,text,size or 18,ink or col.white)
+    local r=self.draws[#self.draws]
+    r.wrap,r.h=true,48
 end
 function C:field(id,x,y,w,h,run,adjust,scroll)
     local f={id=id,x=x,y=y,w=w,h=h,run=run,adjust=adjust,scroll=scroll}
@@ -99,6 +108,7 @@ function C.loadArt(directory)
     uv.strip=GuiUtils.getUVs({2,194,508,56},ref)
     uv.key=GuiUtils.getUVs({2,258,252,76},ref)
     uv.keyRound=GuiUtils.getUVs({258,258,116,76},ref)
+    uv.inset=GuiUtils.getUVs({386,258,124,76},ref)
     uv.panel=GuiUtils.getUVs({2,342,332,168},ref)
     uv.tall=GuiUtils.getUVs({338,342,172,168},ref)
     return {uv=uv,overlay=Overlay.new(directory.."gui/menu.dds",0,0,1,1)}
@@ -188,6 +198,20 @@ local function layoutLabel(r,x,top,w,h,dx,dy)
     local size=r.size*dy
     local measured=getTextWidth(size,r.text)
     local room=r.w*tw
+    if r.wrap then
+        r.first,r.second=nil,nil
+        if measured>room then
+            local mid,split=#r.text/2,nil
+            for pos in r.text:gmatch("()%s+") do
+                if not split or abs(pos-mid)<abs(split-mid) then split=pos end
+            end
+            if split then
+                r.first,r.second=r.text:sub(1,split-1),r.text:sub(split+1)
+                measured=math.max(getTextWidth(size,r.first),getTextWidth(size,r.second))
+            end
+        end
+        b=b-(r.h*th-size)/2+(r.second and 12*dy or 0)
+    end
     if r.symbol then
         room=room-36*dx
         r.iconX,r.iconY=a+(room-math.min(room,measured))/2,b-(r.size*h+26*dy)/2
@@ -200,7 +224,8 @@ local function layoutLabel(r,x,top,w,h,dx,dy)
     elseif r.align=="center" then
         r.anchor,a=RenderText.ALIGN_CENTER,a+r.w*tw/2
     end
-    r.tx,r.ty=a,b-(r.size*th+r.font)/2
+    r.tx,r.ty=a,b-((r.wrap and size or r.size*th)+r.font)/2
+    if r.second then r.ty2=r.ty-24*dy end
 end
 
 function C:draw(area,focus,overlay,art)
@@ -225,7 +250,8 @@ function C:draw(area,focus,overlay,art)
                 ink=c
                 setTextColor(c[1],c[2],c[3],c[4] or 1)
             end
-            renderText(r.tx,r.ty,r.font,r.text)
+            renderText(r.tx,r.ty,r.font,r.first or r.text)
+            if r.second then renderText(r.tx,r.ty2,r.font,r.second) end
         else
             local a,b=x+r.x*w,top-r.y*h
             if i==self.layer then
@@ -248,7 +274,7 @@ function C:draw(area,focus,overlay,art)
                     a,b=a+border*dx,b-border*dy
                     width,height=width-2*border*dx,height-2*border*dy
                 end
-                stamp(art,r.mask,a,b-height,width,height,c)
+                stamp(art,r.mask,a,b-height,width,height,active and c==col.input and col.focus or c)
             else drawFilledRect(a,b-r.h*h,r.w*w,r.h*h,c[1],c[2],c[3],c[4] or 1) end
         end
     end
