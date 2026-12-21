@@ -25,6 +25,63 @@ function P.moneyChange(cents)
     return (cents>=50 and "+" or "")..P.money(cents)
 end
 local money = P.money
+-- Share the same short messages between the menu and the field shortcut.
+local text = {
+    noEquipment="No eligible equipment.",
+    select="Select equipment to secure the loan.",
+    short="Select more collateral.",
+    fee="Insufficient cash for the refinancing fee.",
+    order="Item 1 sells first.",
+    credit="You keep your payment history. Your score can fall at month-end.",
+    cargo="Ensure all marked equipment is unattached and all cargo is unloaded to avoid unintended losses.",
+    payoff="Payment stops repossession. The default stays on record.",
+    blocked="Clear the default first.",
+    cash="Insufficient cash.",
+    review="Review the loan again.",
+    selection="Check the collateral.",
+    amount="Check the payment amount."
+}
+P.text = text
+
+-- Group replies only when the same action corrects the problem. Keep
+-- server responses intact for validation and pass unknown errors through.
+local replies = {
+    ["Invalid selection"]=text.selection, ["Invalid item"]=text.selection,
+    ["Check the collateral"]=text.selection,
+    ["Request expired"]=text.review, ["Offer expired"]=text.review,
+    ["Loan changed"]=text.review,
+    ["Insufficient collateral"]=text.short,
+    ["Insufficient cash. Review the amount again."]=text.cash,
+    ["Cash changed. Review the new balance before confirming."]="Cash changed. Check the balance.",
+    ["Insufficient cash for the refinancing fee"]=text.fee,
+    ["Clear the default first"]=text.blocked,
+    ["Purchase financing requires a verified purchase"]="Purchase verification required.",
+    ["Only full payoff can cancel a pending sale"]="Pay in full to stop repossession.",
+    ["Farm changed"]="Reopen finance.",
+    ["View expired. Reopen finance."]="Reopen finance."
+}
+function P.reply(message)
+    return replies[message] or message
+end
+
+function P.excess(q)
+    return "The collateral value exceeds the loan by "..money(q.cap-q.amount).."."
+end
+
+function P.nextTerms(score)
+    local band=F.nextRating(score)
+    if band then
+        return "At "..band.min.." points, new loans have "..band.rate.."% interest and a collateral limit of "..band.limit.."%."
+    end
+end
+
+function P.defaultNotice(l,d,label,by)
+    label=label or "Loan #"..l.id.." in default"
+    if l.state=="shortfall" then return label..". Pay the remaining "..money(l.amount).."." end
+    if l.deadline<=d.month then return label..". The server will retry repossession at month-end." end
+    return label..". Pay "..money(l.amount).." by "..(by or "the end of this month").." to stop repossession."
+end
+
 local function months(n) return n == 1 and "1 month" or n.." months" end
 local function schedule(amount,step)
     return money(amount)..(step == 1 and " monthly" or step == 3 and " quarterly" or " annually")
@@ -185,7 +242,7 @@ function P:readView(data)
     self.critical = false
     if data.error or data.farm ~= g_currentMission:getFarmId() then
         self.data,self.offer,self.loan = nil,nil,nil
-        self.rows,self.heading,self.note = {},"Finance unavailable",data.error or "Farm changed"
+        self.rows,self.heading,self.note = {},"Finance unavailable",P.reply(data.error or "Farm changed")
         return
     end
     if data.credit then
@@ -226,9 +283,22 @@ function P:readView(data)
         data.overview = {resale=available,available=money(available),count=count,balance=money(balance),overdue=money(overdue)}
         if update and prior and prior.farm==data.farm then
             if screen=="offer" and not data.reviewAgain then
-                data.message="Loan details changed. Review the updated terms."
+                data.message=text.review
             end
             restoreDraft(self,prior,screen,loan)
+            if self.screen~="home" and data.message and data.message~="" then
+                -- The form recalculates these warnings from the updated values.
+                -- A stored copy would stay on screen after the player fixes them.
+                local reason=P.reply(data.message)
+                local onForm=self.screen=="new" and (reason==text.fee or reason==text.short
+                    or (reason==text.cash and self.loan) or (reason==text.selection and #self.order==0))
+                local onPayment=self.frame and self.frame.page=="payment" and reason==text.cash
+                    and self.pay and self.pay>data.cash
+                if not onForm and not onPayment then
+                    data.reviewNotice=reason
+                end
+                data.message=nil
+            end
         end
         if self.screen=="home" then
             self.order,self.checked,self.terms,self.amount,self.pay=nil,nil,nil,nil,nil
@@ -267,13 +337,6 @@ function P:beginDraft(loan)
     end
 end
 
-local function pendingNotice(l,d)
-    local prefix = "Loan #"..l.id.." in default. "
-    if l.state == "shortfall" then return prefix.."Balance due: "..money(l.amount) end
-    if l.deadline <= d.month then return prefix.."Recovery incomplete. The server will retry at month-end." end
-    return prefix.."Pay "..money(l.amount).." before the end of this month to stop repossession."
-end
-
 function P:canReview()
     local fee=self.loan and 100000+math.floor(self.amount/50+.5) or 0
     return self.amount>=100 and self.amount<=1000000000000
@@ -303,35 +366,36 @@ function P:build()
         self.heading = "Credit score  "..d.score.." / 850   "..rating.name.."     |     Cash  "..money(d.cash)
         local notices = {}
         for _,l in ipairs(d.loans) do
-            if l.state == "settling" then notices[#notices+1] = pendingNotice(l,d) end
+            if l.state == "settling" then notices[#notices+1] = P.defaultNotice(l,d) end
         end
         for _,l in ipairs(d.loans) do
-            if l.state == "shortfall" then notices[#notices+1] = pendingNotice(l,d) end
+            if l.state == "shortfall" then notices[#notices+1] = P.defaultNotice(l,d) end
         end
         local defaults = #notices
-        if d.message and d.message ~= "" then notices[#notices+1] = d.message end
+        if d.message and d.message ~= "" then notices[#notices+1] = P.reply(d.message) end
+        local eligible
         for _,l in ipairs(d.loans) do
             if l.state == "active" and l.past > 0 then
-                notices[#notices+1] = "Loan #"..l.id.." overdue. Pay "..money(l.past).." to bring it current."
-            elseif defaults == 0 and l.remaining and F.durations[l.kind][1] <= l.remaining+24 then
-                notices[#notices+1] = "Loan #"..l.id.." can be refinanced. Compare the cost before you accept."
+                notices[#notices+1] = "Loan #"..l.id.." overdue. Pay "..money(l.past).."."
+            elseif not eligible and l.remaining and F.durations[l.kind][1] <= l.remaining+24 then
+                eligible=l
             end
         end
         if defaults == 0 then
             row("New cash loan",rating.rate.."% annual interest","new")
-            notices[#notices+1] = "Your credit rating sets the rate and the "..rating.limit.."% collateral limit."
-        else
-            notices[#notices+1] = "You cannot borrow while a loan is in default."
+            if #notices==0 then
+                notices[1] = eligible and "You can refinance loan #"..eligible.id.."." or P.nextTerms(d.score)
+            end
         end
         for _,l in ipairs(d.loans) do
             local status = l.state ~= "active" and "In default" or l.past > 0 and "Overdue" or "Current"
             row("#"..l.id.."   "..l.kind.."   /   "..status,money(l.amount),"detail",l)
         end
         if #d.loans == 0 then row("No outstanding loans") end
-        self.messageIndex = math.min(self.messageIndex or 1,#notices)
+        self.messageIndex = math.max(1,math.min(self.messageIndex or 1,#notices))
         self.critical = self.messageIndex <= defaults
-        self.note = notices[self.messageIndex]
-        row("Messages",self.messageIndex.." / "..#notices,"message",notices)
+        self.note = notices[self.messageIndex] or ""
+        if #notices>1 then row("Messages",self.messageIndex.." / "..#notices,"message",notices) end
     elseif self.screen == "new" then
         local term = self.terms[self.term]
         local cap = F.capacity(d.score,self.resale)
@@ -348,10 +412,11 @@ function P:build()
             local mark = self.checked[i] and "[X]  " or "[ ]  "
             row(pos.."   "..mark..d.items[i].name,money(d.items[i].value),"item",i)
         end
-        if #self.selected == 0 then self.note = "Collateral required. Select equipment before review."
-        elseif self.amount>cap then self.note,self.critical = "Insufficient collateral. Reduce the amount or select more equipment.",true
-        elseif not covered then self.note,self.critical = "Insufficient cash for the refinancing fee.",true
-        else self.note = "Sale order runs from top to bottom. Move a row to change its position." end
+        if #self.order==0 then self.note=text.noEquipment
+        elseif #self.selected==0 then self.note=text.select
+        elseif self.amount>cap then self.note,self.critical=text.short,true
+        elseif not covered then self.note,self.critical=text.fee,true
+        elseif #self.selected>1 then self.note=text.order end
     elseif self.screen == "offer" then
         local q = self.offer
         self.heading = "Review   /   "..q.kind.."     |     Annual interest rate  "..q.rate.."%"
@@ -362,12 +427,12 @@ function P:build()
             row("Refinancing fee",money(q.fee))
             row("Cash after refinancing",money(d.cash-q.fee))
             row("Net Loan Cost",P.moneyChange(q.netCost))
-            self.note = "Refinancing keeps your payment history. Your credit score can decrease at month-end."
+            self.note = text.credit
             if q.excess then row("Collateral above loan",money(q.cap-q.amount)) end
-            if not funded then self.note,self.critical="Insufficient cash for the refinancing fee.",true end
+            if not funded then self.note,self.critical=text.fee,true end
         else
             row("Cash after loan",money(d.cash+q.amount))
-            if q.excess then self.note = "The collateral value exceeds the loan by "..money(q.cap-q.amount).."." end
+            if q.excess then self.note = P.excess(q) end
         end
         row("Loan term",months(q.term))
         row(q.replace and "New payment" or "Payment",schedule(q.payment,q.step))
@@ -383,7 +448,7 @@ function P:build()
             local key = self.loan.items[i]
             row(pos.."   "..(self.byKey[key] and self.byKey[key].name or "Unavailable"),"","move",i)
         end
-        self.note = "Move a row to change its position. The first item sells first."
+        self.note = text.order
     else
         local l = self.loan
         self.heading = "Loan #"..l.id.."     |     "..l.kind
@@ -391,7 +456,7 @@ function P:build()
             row("Confirm payment",money(self.pay),"confirm")
             row("Cash after payment",money(d.cash-self.pay))
             row("Balance after payment",money(l.amount-self.pay))
-            if l.state == "settling" then self.note = "Full payment cancels repossession. The default stays on your record." end
+            if l.state == "settling" then self.note = text.payoff end
         elseif self.screen == "recovery" then
             self.heading = "Repossession   /   Loan #"..l.id
             row("Pay in full",money(l.amount),"payoff")
@@ -406,11 +471,11 @@ function P:build()
             end
             row("Estimated sale proceeds",money(total))
             row("Estimated cash returned",money(math.max(0,total-l.amount)))
-            self.note,self.critical = "Ensure all marked equipment is unattached and all cargo is unloaded to avoid unintended losses.",true
+            self.note,self.critical = text.cargo,true
         else
             if l.state == "settling" then
                 row("View repossession",money(l.amount),"recovery")
-                self.note,self.critical = pendingNotice(l,d),true
+                self.note,self.critical = P.defaultNotice(l,d),true
             else
                 row("Pay in full",money(l.amount),"payoff")
                 if l.past > 0 and l.state == "active" then row("Pay overdue amount",money(l.past),"catchup") end
@@ -430,6 +495,9 @@ function P:build()
             for pos,key in ipairs(l.items) do row("Collateral "..pos,self.byKey[key] and self.byKey[key].name or "Unavailable") end
         end
     end
+    if d.reviewNotice and (self.screen=="new" or self.screen=="detail") and not self.critical then
+        self.note,self.critical=d.reviewNotice,true
+    end
     self.rows = rows
 end
 function P:action(action)
@@ -444,6 +512,7 @@ function P:navigate(action)
     if action == a.LFSO_BACK then
         if self.screen == "home" then self:toggle(false) return end
         if self.screen == "offer" then self:send("edit") return end
+        self.data.reviewNotice=nil
         local back = {confirm=self.loan and self.loan.state=="settling" and "recovery" or "detail",
                       recovery="detail",order="detail",new=self.loan and "detail" or "home"}
         self.screen,self.index = back[self.screen] or "home",1
@@ -460,6 +529,10 @@ end
 
 function P:execute(op,ref,action)
     local a=InputAction
+    if op=="term" or op=="step" or op=="amount" or op=="partial" or op=="quote"
+        or (op=="item" and action==a.LFSO_SELECT) then
+        self.data.reviewNotice=nil
+    end
     local change = action == a.LFSO_LEFT and -1 or 1
     local inc = increments[self.inc or 3]
     if op == "message" then

@@ -311,12 +311,13 @@ function fixture:verify()
     assert(p.page=="credit" and P.data.credit.snapshot.history==50)
     seq=LFSORuntime.core.sequence
     local notices=p.messages
-    local expected={"Credit updates","Credit score","Credit history","Credit mix","Credit terms"}
+    local expected={"Credit updates","Credit mix"}
     local function checkFactor(i)
         assert(p.messages==notices and #p.messages==#expected)
-        assert(p.msg==(i==5 and 1 or i))
+        assert(p.msg==(i==4 and 2 or 1))
         for j,n in ipairs(notices) do
-            assert(n[1]==expected[j] and not n[2]:find("Refinancing"))
+            assert(n[1]==expected[j] and #n[2]<=44)
+            assert(not n[2]:find("Refinancing") and not n[2]:find("Points lost"))
         end
     end
     checkFactor(1)
@@ -347,7 +348,7 @@ function fixture:verify()
     local updated={rows={},carry=report.carry,year=report.year,snapshot=report.snapshot}
     for i=1,9 do updated.rows[i]={month=i,event="Paid",change=1} end
     P:receive({farm=P.data.farm,token=P.token,credit=updated})
-    assert(p.messages~=notices and #p.messages==5)
+    assert(p.messages~=notices and #p.messages==#expected)
     notices=p.messages
     checkFactor(1)
     axis("LEFT_RIGHT",1,true)
@@ -496,8 +497,11 @@ function fixture:verify()
     model.items,model.state,model.deadline={"tractor"},"settling",d.month+1
     P:receive(d)
     assert(p.messages[1][1]=="Loan in default" and p.messages[1][3])
+    assert(#p.messages==1 and p.messages[1][2]:find(P.money(model.amount),1,true))
     input("CANCEL")
     assert(p.page=="recovery" and p.messages[1][1]=="Risk of cargo loss")
+    assert(#p.messages==2 and p.messages[1][2]=="Ensure all marked equipment is unattached and all cargo is unloaded to avoid unintended losses.")
+    assert(p.messages[2][2]=="The default stays on record after payoff.")
     assert(p.ui.photos[d.items[1]].color==LFSOControls.colors.red)
     local values=p.ui.equipmentValues[d.items[1]]
     assert(values.adjusted==P.money(LFSOFinance.capacity(d.score,d.items[1].value)))

@@ -1,4 +1,4 @@
-# LFSO 0.4.11.0 verification
+# LFSO 0.4.12.0 verification
 
 The automated checks use Lua with a simulated game interface. No in-game acceptance result is available.
 
@@ -13,6 +13,26 @@ The automated checks use Lua with a simulated game interface. No in-game accepta
 | Menu | Simulated first position, page order, navigation, remote updates, rebind, denial, late reply, cleanup and dedicated startup. No extra requests during 120 draws. | Confirm first position, icon, tab switching, mouse and controller focus, pause behavior, frame time and traffic. |
 | U07–U26 | Simulated direct input, analog and digital navigation, keypad limits, cancellation, five-row scrolling, repeated equipment moves, payment and refinancing reviews, default warnings and empty lists | Check native bindings, mouse drag, glyphs, dialog focus and calendar labels. Test a refresh during editing on two clients. |
 | Panel | Navigation, quote and acceptance through simulated input | Check layout, translations, resolution, key conflicts and frame time. |
+
+## Short notifications in 0.4.12.0
+
+The comparison used the same 38 simulated states for both builds. Each state contributed its complete menu message list once. The count includes separate states for the five credit factors. It does not measure how often players see messages in a game.
+
+| Measure | 0.4.11.0 | 0.4.12.0 |
+| --- | ---: | ---: |
+| Menu message conditions in the [inventory](notifications.md) | 64 | 42 |
+| Messages across the 38 states | 79 | 35 |
+| Median words per message | 12 | 7 |
+| States with no message | 3 | 13 |
+| Messages on each completed credit report | 5 | 2 |
+
+The inventory count uses the same menu IDs in each build. It includes the two locations for server replies. Shared text appears once with all applicable IDs. The earlier 145 entries also included inline indicators, the field shortcut, transaction results and access errors. The length check counts words separated by spaces in the displayed body. It excludes titles and counters.
+
+**Navigation and layout.** The list stayed stable across 179 focus positions. The layout check covered six resolutions, three UI scales and two input modes. The simulation reported no overlap or reduced text size in 1,368 cases.
+
+**Multiplayer.** With 1,000 equipment items and four simulated managers, a payment used one inventory scan and four replies in each build. Each run transferred 1,387 payload bytes after the payment. All four balances agreed. The tests also cover access loss, a changed sale value, a cash shortfall and a new review. The server, loan rules, save data and network format are unchanged.
+
+**Performance.** On Select collateral, the simulation counted 110 text, rectangle and interface image calls per idle frame, down from 122. Five equipment images remained in use. Local input caused no inventory scans or server requests. These counts do not measure game frame rate. Verify the [interface checks](interface.md#short-notifications-in-04120) in game on a host and a remote client.
 
 ## Trigger release, equipment values and notifications in 0.4.11.0
 

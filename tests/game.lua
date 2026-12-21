@@ -247,17 +247,35 @@ local frozen=F.balance(loan)
 view=transmit("0|view|")
 assert(view.loans[1].deadline==view.month+1)
 -- Verify the primary default message and local cycling on a simulated client.
+assert(P.reply("Invalid selection")==P.reply("Invalid item"))
+assert(P.reply("Request expired")==P.reply("Offer expired"))
+assert(P.reply("Farm access changed")=="Farm access changed")
+assert(P.reply("Other error")=="Other error")
 local home=g_currentMission.getFarmId
 g_currentMission.getFarmId=function() return 2 end
 P.visible=true
 P:receive(view)
 assert(P.critical and P.note:find("in default") and P.rows[1].op=="detail")
+local savedView=P.data
+P.data={cash=10000000,loans={},score=850}
+P:build()
+assert(P.note=="" and P.messageIndex==1 and P.rows[#P.rows].op~="message")
+P.data=savedView
+P:build()
 local seq=R.core.sequence
+assert(P.rows[#P.rows].op~="message" and P.note:find("end of this month"))
+-- A separate transaction response is still reachable after the urgent notice.
+view.message="Payment recorded"
+P:build()
+assert(P.rows[#P.rows].op=="message")
 P.index=#P.rows
 P:navigate("RIGHT")
-assert(not P.critical and P.note:find("cannot borrow"))
+assert(not P.critical and P.note=="Payment recorded")
 P:navigate("LEFT")
 assert(P.critical and R.core.sequence==seq)
+view.message=""
+P:build()
+assert(P.rows[#P.rows].op~="message")
 P.index=1
 P:navigate("SELECT")
 P:navigate("SELECT")

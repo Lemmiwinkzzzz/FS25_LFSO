@@ -144,9 +144,21 @@ return function(menuFixture,farms,vehicle,vehicles,tractor)
     primary()
     assert(m.page=="new" and P.amount==400000 and P.selected[1]==1 and not m.primary)
     assert(P.data.reviewAgain and G:cash(1)==cash*100 and #P.data.loans==1)
+    assert(#m.messages==1 and m.messages[1][2]==P.text.short)
     click("amount") keys(3000)
+    assert(m.primary and #m.messages==0)
     primary()
     assert(m.page=="offer" and P.offer.amount==300000 and P.offer.resale==450000)
+    -- A new valuation can still cover the loan. Warn once and retain
+    -- the message through navigation until an edit or another review.
+    tractor.getSellPrice=function() return 5000 end
+    primary()
+    assert(m.page=="new" and m.primary and #m.messages==1 and m.messages[1][2]=="Resale value changed")
+    m:refresh()
+    assert(#m.messages==1 and not m.ui.byId.message)
+    assert(m.focus=="amount")
+    keys(2900)
+    assert(m.primary and P.amount==290000 and #m.messages==0)
     tractor.getSellPrice=price
     -- Draft, selection, and order preservation after unrelated change.
     local v=vehicle("new",1)
@@ -284,6 +296,8 @@ return function(menuFixture,farms,vehicle,vehicles,tractor)
     farms[1].cash=1
     primary()
     assert(P.screen=="new" and P.data.reviewAgain and not m.primary)
+    assert(#m.messages==1 and m.messages[1][2]==P.text.fee and m.messages[1][3]==true)
+    assert(not m.ui.byId.message)
     assert(#P.selected==2 and farms[1].cash==1 and data[1].loans[1].eligible)
     m:onFrameClose()
     menuFixture.open,menuFixture.gamepad=false,false

@@ -45,8 +45,17 @@ Use 19 logical units for the regular label and bold value in a detail row. Apply
 
 - Press RT twice to move from Overview through Loans to Credit report. Press LT twice to return. Repeat this sequence. Hold each trigger for several seconds. Each hold should move one position. Repeat the check on a collateral list with at least three items.
 - Check the two value columns on all equipment lists. At a score of 655, a resale value of $10,000 gives an adjusted value of $8,000. Reorder an item and check that both amounts stay with it. Check that a price change or a new credit rating updates the result.
-- Change credit factors. The selected message position should follow the sequence 1, 2, 3, 4, 1. The total should remain 5. Select a different message and move between sections. The message should remain selected until a different factor is selected. Check that Recent agreements selects the month-end update. Point deductions stay in the table.
+- The credit report in this build had five messages. Use the 0.4.12.0 checks for the current list.
 - Move focus across the other screens and scroll lists. The number of messages should remain unchanged until an action or a data change creates or clears a message.
+
+## Short notifications in 0.4.12.0
+
+- Check Loans, Available equipment and a valid cash loan. Verify that the empty message area has no focus target. The controls must keep their position.
+- Move through the five factors. The selected message positions should be 1, 1, 1, 2, 1. The total stays at 2. Change the message manually and move between sections. The message should stay selected until the factor changes.
+- Reduce the resale value during review. Check that the form shows one warning if the amount now exceeds coverage. Correct the amount and check that the warning clears. If coverage is still sufficient, check for the price change message.
+- Reduce available cash below the refinancing fee during review. Verify one fee warning and a disabled review action.
+- Check each loan in default. Preserve the deadline and payoff amount on Overview. Check the cargo warning first on Repossession. Check the credit consequence second.
+- Compare the field shortcut with the menu. Verify that a single message has no selector and a second message makes the selector available.
 
 ## Layout reference
 
