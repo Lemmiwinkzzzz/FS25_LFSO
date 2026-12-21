@@ -362,7 +362,7 @@ function P:build()
             row("Refinancing fee",money(q.fee))
             row("Cash after refinancing",money(d.cash-q.fee))
             row("Net Loan Cost",P.moneyChange(q.netCost))
-            self.note = "Refinancing adds one agreement and keeps your payment history. Your score can decrease at month-end."
+            self.note = "Refinancing keeps your payment history. Your credit score can decrease at month-end."
             if q.excess then row("Collateral above loan",money(q.cap-q.amount)) end
             if not funded then self.note,self.critical="Insufficient cash for the refinancing fee.",true end
         else
@@ -391,7 +391,7 @@ function P:build()
             row("Confirm payment",money(self.pay),"confirm")
             row("Cash after payment",money(d.cash-self.pay))
             row("Balance after payment",money(l.amount-self.pay))
-            self.note = l.state == "settling" and "Full payment cancels repossession. The default stays on your record." or "This payment reduces your available cash."
+            if l.state == "settling" then self.note = "Full payment cancels repossession. The default stays on your record." end
         elseif self.screen == "recovery" then
             self.heading = "Repossession   /   Loan #"..l.id
             row("Pay in full",money(l.amount),"payoff")

@@ -398,6 +398,22 @@ local function loans(m,u,d)
 end
 local factors={"Payment history","Debt-to-asset ratio","Credit history length","Credit mix","Recent agreements"}
 local weights={40,30,15,5,10}
+-- Payment history and Recent agreements share the month-end rule.
+-- Selecting a factor never changes the report's set of messages.
+local factorMessage={1,2,3,4,1}
+local function reportNotices(m,r,nextBand,total,score)
+    if r.notices then m.messages=r.notices return end
+    notice(m,"Credit updates","New agreements and payments affect your score at month-end.")
+    notice(m,"Credit score","The five factors add "..points(total).." points to the base score of 300. The total rounds to "..score..".")
+    notice(m,"Credit history","Credit history grows each month, even without a loan.")
+    notice(m,"Credit mix","You earn points once per loan type. You keep the points after you pay off the loan.")
+    local terms="Changes to your credit score do not change the rate on existing loans."
+    if nextBand then
+        terms="At "..nextBand.min.." points, new loans have a "..nextBand.rate.."% annual rate and a "..nextBand.limit.."% collateral limit. Existing rates stay fixed."
+    end
+    notice(m,"Credit terms",terms)
+    r.notices=m.messages
+end
 local function report(m,u,d)
     local r=d.credit
     local s=r.snapshot
@@ -428,7 +444,7 @@ local function report(m,u,d)
         m.factor=max(1,min(#factors,k+step))
         focus(m,"factor"..m.factor)
     end
-    if m.lastFactor~=k then m.msg,m.lastFactor=1,k end
+    if m.lastFactor~=k then m.msg,m.lastFactor=factorMessage[k],k end
     card(u,20,280,689,bodyBottom-280,"Credit factors",true)
     u:surface(34,320,661,34,C.inset)
     u:line(48,326,280,"Factor",17,C.muted,nil,true)
@@ -449,7 +465,7 @@ local function report(m,u,d)
     card(u,725,280,635,bodyBottom-280,factors[k],true)
     local x,w=747,591
     if k==1 or k==4 then u:surface(x-8,320,w+16,34,C.inset) end
-    local calculation="The five factors add "..points(total).." points to the base score of 300. The total rounds to "..d.score.."."
+    reportNotices(m,r,nextBand,total,d.score)
     if k==1 then
         u:line(1100,288,228,(d.period and "Year " or "Finance year ")..r.year,19,C.muted,"right")
         local n=#r.rows+1
@@ -479,8 +495,6 @@ local function report(m,u,d)
         end
         local net=(s.history-r.carry)*2.2
         row(u,x,550,w,"Net change this year",signed(net),tone(-net))
-        notice(m,"Payment history","Carryover was "..points(r.carry*2.2).." points. Payment history updates at the end of each month.")
-        if n>6 then notice(m,"History","Move focus to the event list to scroll through this year’s payments.") end
     elseif k==2 then
         row(u,x,337,w,"Total debt",money(s.debt))
         row(u,x,394,w,"Total asset value",money(s.assets))
@@ -488,7 +502,6 @@ local function report(m,u,d)
         u:surface(x,508,w,73,C.inset)
         u:line(x+12,518,w-24,"Divide total debt by total asset value.",18,C.muted)
         u:line(x+12,547,w-24,"A lower ratio can increase your credit score.",18,C.muted)
-        notice(m,"Credit score",calculation)
     elseif k==3 then
         u:line(1087,288,250,floor(s.age/12).." years   "..(s.age%12).." months",19,C.muted,"right")
         u:line(x,330,228,"Points accrued",19)
@@ -507,7 +520,6 @@ local function report(m,u,d)
         row(u,x,465,w,"Points per year",points(8.25))
         row(u,x,507,w,"Time to maximum",years(120-s.age))
         row(u,x,549,w,"Points available",points(82.5-r.points[k]))
-        notice(m,"Credit history","Credit history grows each month, even without a loan. It reaches its maximum at 10 years.")
     elseif k==4 then
         local count=0
         u:line(x,326,224,"Loan type",17,C.muted,nil,true)
@@ -525,7 +537,6 @@ local function report(m,u,d)
             u:line(x+426,y,165,points(used and 6.875 or 0),19,C.white,"right",true)
         end
         row(u,x,545,w,"Loan types used",count.." of 4")
-        notice(m,"Credit mix","You earn points once per loan type. You keep the points after you pay off the loan.")
     else
         u:line(1089,288,244,(s.recent>=16 and "16+" or s.recent).." in the last 12 months",18,C.muted,"right")
         for i=1,16 do
@@ -542,15 +553,7 @@ local function report(m,u,d)
             if here then u:line(left+55,y,101,"Your farm",17,C.mint) end
             u:line(left+164,y,119,points(.55*F.recentLoss(i)),17,here and C.mint or C.white,"right",true)
         end
-        notice(m,"Points lost","The first agreement costs no points. Agreements 2–6 cost 5.50 each. Each later agreement costs 2.75, up to 55.00.")
-        notice(m,"Recent agreements","Refinancing counts as a new agreement for 12 months.")
     end
-    if k~=2 then notice(m,"Credit score",calculation) end
-    notice(m,"Credit terms","Your rating sets a "..band.rate.."% annual rate and a "..band.limit.."% collateral limit for new loans.")
-    if nextBand then
-        notice(m,"Next rating","At "..nextBand.min.." points, the rate falls to "..nextBand.rate.."% and the collateral limit rises to "..nextBand.limit.."%.")
-    end
-    notice(m,"Credit updates","New agreements and payments affect your score at month-end.")
     u:box(x,591,w,1,C.edge)
     u:line(x,605,302,"Points contributed",19,C.white,nil,true)
     u:line(x+303,603,169,points(r.points[k]),21,C.mint,"right",true)
@@ -670,7 +673,6 @@ local function funding(m,u,d)
             notice(m,"Payment change","Monthly amounts for comparison    Current "..money(floor(nextBill(old,d)/old.step+.5)).."    New "..money(floor(payment/step+.5)))
         end
     end
-    notice(m,"Collateral","The loan limit equals the selected resale value times your credit limit percentage.")
     action(m,"primary",old and "Review refinancing" or "Review loan",ok and function()
         if old then m.underlay=u.draws end
         go(m,"quote")
@@ -705,33 +707,48 @@ local function equipmentSummary(u,d,count)
     row(u,922,519,416,"Collateral limit",F.rating(d.score).limit.."%",C.mint)
     limitRow(u,922,582,416,d,d.blocked)
 end
-local function assets(m,u,d)
+-- Reuse formatted amounts for rows still in view. A new snapshot can
+-- change the score without changing the equipment or its resale value.
+local function equipmentValues(item,score,visible,previous)
+    if not item or not item.value then return "—","—" end
+    local values=previous and previous[item]
+    if not values or values.resale~=item.value or values.score~=score then
+        values={resale=item.value,score=score,price=money(item.value),adjusted=money(F.capacity(score,item.value))}
+    end
+    visible[item]=values
+    return values.price,values.adjusted
+end
+local function assets(m,u,d,previousValues)
     local l=P.loan
     local recovery=m.page=="recovery"
     local order=m.page=="order"
     local readOnly=m.page=="equipment"
     local list=readOnly and m.equipment or P.order
     local count=recovery and #l.items or #list
+    u.equipmentValues={}
     local current=min(count,m.asset or 1)
     local limit=5
     scrollTo(m,current,count,limit)
     local range=count==0 and "0 items" or m.offset.."–"..min(count,m.offset+limit-1).." of "..count
-    local firstY,stride,width=175,85,753
+    local width=824
+    local firstY,stride,headY=175,85,135
+    local nameX=readOnly and 194 or 310
+    local resaleX,adjustedX,valueWidth=553,708,138
     if readOnly then
-        firstY,stride,width=130,102,824
+        firstY,stride,headY=130,102,94
         u:surface(20,70,864,bodyBottom-70,C.tile,C.border)
         u:surface(35,82,width,44,C.inset)
         u:line(46,94,115,"Equipment",17,C.muted,nil,true)
         u:line(171,94,330,range,17,C.muted)
-        u:line(670,94,176,"Resale value",17,C.muted,"right",true)
     else
-        card(u,20,70,799,bodyBottom-70,m.page=="collateral" and "Available equipment" or "Collateral")
-        u:line(554,88,240,range,18,C.muted,"right")
+        card(u,20,70,864,bodyBottom-70,m.page=="collateral" and "Available equipment" or "Collateral")
+        u:line(622,88,240,range,18,C.muted,"right")
         u:surface(35,120,width,53,C.inset)
-        u:line(38,135,112,"Sale order",17,C.muted,"center",true)
-        u:line(329,135,260,"Equipment",17,C.muted,nil,true)
-        u:line(601,135,175,"Resale value",17,C.muted,"right",true)
+        u:line(38,135,112,"Sale Order",17,C.muted,"center",true)
+        u:line(nameX,headY,225,"Equipment",17,C.muted,nil,true)
     end
+    u:line(resaleX,headY,valueWidth,"Resale Value",17,C.muted,"right",true)
+    u:line(adjustedX,headY,valueWidth,"Adjusted Value",17,C.muted,"right",true)
     local ranked,proceeds,marked=0,0,0
     for i=recovery and 1 or m.offset,recovery and count or min(count,m.offset+limit-1) do
         local idx=not recovery and list[i] or nil
@@ -755,15 +772,18 @@ local function assets(m,u,d)
             if not selected and not focused and i+1<min(count+1,m.offset+limit) then u:box(42,y+stride-2,width-14,1,C.border) end
             if not readOnly then u:line(55,mid-12,78,selected and ranked or "",20,colorName,"center",true) end
             if risk then
-                u:icon("lock",156,y+27,28,C.red)
+                u:icon("lock",148,y+27,28,C.red)
             elseif not order and not recovery and not readOnly then
-                u:icon(selected and "checked" or "unchecked",156,y+27,28,colorName)
+                u:icon(selected and "checked" or "unchecked",148,y+27,28,colorName)
             end
             if selected and not m.gamepad and not recovery then u:icon("drag",115,y+29,24,C.muted) end
-            u:equipment(readOnly and 46 or 200,mid,item,risk and C.red or selected and not recovery and C.selected or C.frame,readOnly)
-            u:wrappedLine(readOnly and 194 or 329,mid-24,readOnly and 450 or 259,item and item.name or "Unavailable",
+            u:equipment(readOnly and 46 or 186,mid,item,risk and C.red or selected and not recovery and C.selected or C.frame,readOnly)
+            u:wrappedLine(nameX,mid-24,resaleX-nameX-12,item and item.name or "Unavailable",
                 risk and C.red or selected and not recovery and C.mint or C.white,19)
-            u:line(readOnly and 666 or 595,mid-12,180,value and money(value) or "—",19,C.white,"right",true)
+            -- Display only. The loan limit still uses the combined resale value.
+            local price,adjusted=equipmentValues(item,d.score,u.equipmentValues,previousValues)
+            u:line(resaleX,mid-12,valueWidth,price,19,C.white,"right",true)
+            u:line(adjustedX,mid-12,valueWidth,adjusted,19,value and not recovery and C.mint or C.muted,"right",true)
             local function choose()
                 m.asset=i
                 if not recovery and not order and not readOnly then go(m,"item",idx) end
@@ -786,21 +806,19 @@ local function assets(m,u,d)
     end
     if readOnly then
         equipmentSummary(u,d,count)
-        if count>0 then notice(m,"Available equipment","This list shows equipment available for use as collateral.") end
     elseif recovery then
         u:icon("lock",43,603,23,C.red)
         u:line(76,603,520,"Collateral marked for repossession",19,C.red,nil,true)
-        u:line(606,603,170,marked.." of "..count,19,C.white,"right",true)
-        card(u,835,70,525,273,"Repossession summary")
-        row(u,857,145,481,"Repossession",deadline(l,d),C.red)
-        row(u,857,206,481,"Estimated sale proceeds",money(proceeds))
-        row(u,857,267,481,"Estimated cash returned",money(max(0,proceeds-l.amount)),C.mint,"total")
-        card(u,835,355,525,bodyBottom-355,"Pay in full to cancel repossession")
-        row(u,857,432,481,"Available cash",money(d.cash))
-        row(u,857,494,481,"Full payoff amount",money(l.amount))
-        row(u,857,556,481,"Cash after payoff",money(d.cash-l.amount),d.cash<l.amount and C.red or C.mint,"total")
+        u:line(676,603,170,marked.." of "..count,19,C.white,"right",true)
+        card(u,900,70,460,273,"Repossession summary")
+        row(u,922,145,416,"Repossession",deadline(l,d),C.red)
+        row(u,922,206,416,"Estimated sale proceeds",money(proceeds))
+        row(u,922,267,416,"Estimated cash returned",money(max(0,proceeds-l.amount)),C.mint,"total")
+        card(u,900,355,460,bodyBottom-355,"Pay in full to cancel repossession")
+        row(u,922,432,416,"Available cash",money(d.cash))
+        row(u,922,494,416,"Full payoff amount",money(l.amount))
+        row(u,922,556,416,"Cash after payoff",money(d.cash-l.amount),d.cash<l.amount and C.red or C.mint,"total")
         notice(m,"Risk of cargo loss","Ensure all marked equipment is unattached and all cargo is unloaded to avoid unintended losses.",true)
-        notice(m,"Repossession",deadline(l,d)..". Pay the full balance before the sale to stop repossession.")
         notice(m,"Full payment","Full payment releases the collateral. The default stays on your credit record.")
         action(m,"primary","Pay in full",d.cash>=l.amount and function()
             m.underlay=u.draws
@@ -808,30 +826,30 @@ local function assets(m,u,d)
             visit(m,"confirm","back")
         end or nil)
     elseif order then
-        card(u,835,70,525,bodyBottom-70,"Sale order")
-        row(u,857,150,481,"Collateral items",count)
-        row(u,857,222,481,"Loan balance",money(l.amount))
+        card(u,900,70,460,bodyBottom-70,"Sale order")
+        row(u,922,150,416,"Collateral items",count)
+        row(u,922,222,416,"Loan balance",money(l.amount))
         if list[current] then
             local entry=P.byKey[l.items[list[current]]]
-            u:surface(857,289,481,96,C.inset)
-            u:line(871,302,453,"Highlighted item",17,C.muted)
-            u:wrappedLine(871,332,453,entry and entry.name or "Unavailable",C.white,19)
-            row(u,857,432,481,"Sale order",current.." of "..count,C.mint,"last")
+            u:surface(922,289,416,96,C.inset)
+            u:line(936,302,388,"Highlighted item",17,C.muted)
+            u:wrappedLine(936,332,388,entry and entry.name or "Unavailable",C.white,19)
+            row(u,922,432,416,"Sale order",current.." of "..count,C.mint,"last")
         end
         action(m,"primary","Save order",function() go(m,"saveorder") end)
     else
         local cap,resale=V.capacity()
-        card(u,835,70,525,bodyBottom-70,"Collateral summary")
-        row(u,857,150,481,"Items selected",#P.selected)
-        row(u,857,222,481,"Total resale value",money(resale))
-        creditTerms(u,857,289,481,d,true)
+        card(u,900,70,460,bodyBottom-70,"Collateral summary")
+        row(u,922,150,416,"Items selected",#P.selected)
+        row(u,922,222,416,"Total resale value",money(resale))
+        creditTerms(u,922,289,416,d,true)
         local ink=#P.selected==0 and C.amber or cap<P.amount and C.red or C.mint
-        u:line(857,432,267,P.loan and "Collateral value" or "Max Available Loan",19,ink==C.mint and C.white or ink,nil,true)
+        u:line(922,432,207,P.loan and "Collateral value" or "Max Available Loan",19,ink==C.mint and C.white or ink,nil,true)
         local displayedCap=P.loan and money(cap) or P.loanLimit(cap)
         rowValue(u,1133,432,205,#P.selected==0 and "—" or displayedCap,ink,true)
-        u:box(857,483,481,1,C.edge)
-        u:line(857,507,115,"Calculation",18,C.muted)
-        u:line(979,507,359,#P.selected==0 and "—" or
+        u:box(922,483,416,1,C.edge)
+        u:line(922,507,115,"Calculation",18,C.muted)
+        u:line(1044,507,294,#P.selected==0 and "—" or
             money(resale).." × "..F.rating(d.score).limit.."% → "..displayedCap,19,C.white,"right",true)
         if count>0 and #P.selected==0 then notice(m,"Collateral required","Select equipment before you review the loan.","warning")
         elseif count>0 and cap<P.amount then notice(m,"Insufficient collateral","Select more equipment or reduce the loan amount.",true) end
@@ -840,9 +858,15 @@ local function assets(m,u,d)
     if count>0 and not recovery and not readOnly then
         if #P.selected>=128 and not order then notice(m,"Collateral","You can select up to 128 items.",true) end
         notice(m,"Sale order","If the farm defaults, item 1 sells first. Move an item to change the sale order.")
-        if not order then
-            notice(m,"Credit score","Your rating sets the collateral limit at "..F.rating(d.score).limit.."% of the selected resale value.")
+    end
+    if count>0 then
+        local note="Your credit score sets Adjusted Value at "..F.rating(d.score).limit.."% of resale value."
+        if recovery or order then
+            note=note.." The sale estimate uses resale value."
+        else
+            note=note.." The loan limit uses the unrounded total."
         end
+        notice(m,"Adjusted Value",note)
     end
 end
 
@@ -892,15 +916,11 @@ local function detail(m,u,d)
         row(u,textLeft,509,inner,"Cash fee",can and money(100000+percentage) or "—",can and C.white or C.muted,"total")
         if can then
             action(m,"primary","Refinance loan",function() loanForm(m,l) end)
-            notice(m,"Refinancing","Compare the new cost with the cost of the remaining payments before you accept.")
         elseif not active then notice(m,"Loan in default","Pay the remaining debt to restore access to new loans.",true)
         elseif d.blocked then notice(m,"Refinancing","Clear the default balance before refinancing.")
         elseif l.oldest then notice(m,"Overdue","Pay the overdue amount to bring the loan up to date.",true)
         elseif l.remaining then notice(m,"Refinancing","No available term fits the remaining time plus 24 months.")
-        else
-            local band=F.nextRating(l.highest)
-            notice(m,"Refinancing",band and ("Reach "..band.name.." at "..band.min.." points. You need "..(band.min-d.score).." more points.") or "This loan has already reached the highest rating.")
-        end
+        elseif not band then notice(m,"Refinancing","This loan has already reached the highest rating.") end
         if not can then
             action(m,"primary","Refinance loan",nil)
         else
@@ -926,9 +946,6 @@ local function detail(m,u,d)
     row(u,textRight,414,inner,"Early repayment fee",money(0))
     row(u,textRight,458,inner,"Remaining interest",l.total and money(l.total-l.amount) or "—")
     row(u,textRight,509,inner,"Total remaining repayment",l.total and money(l.total) or "—",C.white,"total")
-    if l.total then
-        notice(m,"Repayment",money(l.total).." includes the "..money(l.amount).." balance and "..money(l.total-l.amount).." in interest.")
-    end
 end
 
 -- A message selector changes the selected notice. Only overflow within
@@ -1061,9 +1078,7 @@ local function payment(m,u,d)
     row(u,textRight,518,607,"Time saved",savedTime)
     row(u,textRight,594,607,"Interest saved",savedMoney,C.mint,"total")
     notice(m,valid and (full and "Full payment" or "Extra payment") or "Payment amount",msg,not valid)
-    notice(m,"Early repayment","There is no fee for an extra payment or full payoff.")
-    if #l.items>0 then notice(m,"Collateral","Full payment releases the collateral. A partial payment keeps it on the loan.") end
-    if interest then notice(m,"Interest saved","This payment reduces future interest by "..savedMoney..".") end
+    if #l.items>0 and not full then notice(m,"Collateral","Full payment releases the collateral. A partial payment keeps it on the loan.") end
     action(m,"primary","Review payment",valid and function()
         m.underlay=u.draws
         visit(m,"confirm","back")
@@ -1087,7 +1102,7 @@ local function offer(m,u,d)
         for k in pairs(b) do if not a[k] then added=added+1 end end
         local same=q.step==old.step
         local diff=paymentChange(old,q.payment,q.step)
-        notice(m,"Credit score","Refinancing adds one agreement and keeps your payment history. Your score can decrease at month-end.","warning")
+        notice(m,"Credit score","Refinancing keeps your payment history. Your credit score can decrease at month-end.","warning")
         if d.cash<q.fee then notice(m,"Refinancing fee","Insufficient cash for the refinancing fee.",true) end
         if q.excess then notice(m,"Excess collateral","The collateral value exceeds the loan by "..money(q.cap-q.amount)..".","warning") end
         dialog(m,u,"Confirm refinancing",same and intervals[q.step].." payments" or "Payments")
@@ -1275,6 +1290,7 @@ function V.build(m)
     m.messages,m.primary,m.secondary,m.modal={},nil,nil,false
     m.primaryText,m.secondaryText=nil,nil
     local u=LFSOControls.new()
+    local previousValues=m.ui and m.ui.equipmentValues
     m.ui=u
     u:box(0,0,1380,760,C.bg)
     if not d or P.waiting then
@@ -1300,14 +1316,13 @@ function V.build(m)
         return
     end
     header(m,u)
-    pages[m.page](m,u,d)
+    pages[m.page](m,u,d,previousValues)
     if (d.changed or d.reviewAgain) and d.message and d.message~="" and (m.page=="new" or m.page=="payment") then
         table.insert(m.messages,1,{"Review required",d.message,true})
     end
     if m.modal then confirmActions(m,u) return end
     m.underlay=nil
-    if #m.messages==0 then notice(m,"Farm finance","Review the values before you confirm.") end
-    messageBar(m,u,20,657,1340)
+    if #m.messages>0 then messageBar(m,u,20,657,1340) end
     if m.pad then
         m.pad.snapshot,m.pad.background=d,u.draws
         keypad(m,u)

@@ -110,6 +110,8 @@ end
 
 function M:drawBody(body)
     if self.ui and self.routeInput then
+        -- Count displayed frames even while the farm simulation is paused.
+        self.triggers.frame=self.triggers.frame+1
         if self.gamepad~=gamepad() then self:refresh() end
         self.ui:draw(self:viewport(),self.pad and "key"..self.pad.key or self.focus,self.scaleImage,self.art)
     end
@@ -264,12 +266,35 @@ local function triggerDirection(action)
 end
 local function releaseTrigger(held,action)
     local direction=triggerDirection(action)
-    if direction then held[direction]=nil end
+    if direction then held[direction].frame=nil end
+end
+
+-- Some menu bindings stop sending samples on release. Measure silence from
+-- the LAST sample. A continuous pull and a single slow frame cannot repeat.
+local function triggerPress(held,direction,value)
+    local state=held[direction]
+    local travel=math.abs(value or 0)
+    if travel<=.1 then state.frame=nil return false end
+    local now=g_time or 0
+    if state.frame then
+        local frames,elapsed=held.frame-state.frame,now-state.time
+        -- Require two clear frames as well as a gap in samples. When the
+        -- clock stops, use eight displayed frames in place of elapsed time.
+        local quiet=frames>=3 and (elapsed>=100 or (elapsed==0 and frames>=8))
+        if not quiet then
+            state.frame,state.time=held.frame,now
+            return false
+        end
+        state.frame=nil
+    end
+    if travel<.9 then return false end
+    state.frame,state.time=held.frame,now
+    return true
 end
 local function listenForRelease(frame)
     -- A GUI release is a separate action event. It need not reach inputEvent
     -- as a zero value. Own only these listeners while this page is open.
-    local held={}
+    local held={frame=0,[-1]={},[1]={}}
     frame.triggers=held
     for _,key in ipairs({"MENU_LIST_PAGE_PREV","MENU_LIST_PAGE_NEXT",
             "MENU_LIST_PAGE_START_GAMEPAD","MENU_LIST_PAGE_END_GAMEPAD"}) do
@@ -288,10 +313,7 @@ function M:route(action,value)
     local direction=triggerDirection(action)
     if direction and self.triggers then
         if not gamepad() and (action==a.MENU_LIST_PAGE_PREV or action==a.MENU_LIST_PAGE_NEXT) then return false end
-        local travel=math.abs(value or 0)
-        if travel<=.1 then self.triggers[direction]=nil return true end
-        if travel<.9 or self.triggers[direction] then return true end
-        self.triggers[direction]=true
+        if not triggerPress(self.triggers,direction,value) then return true end
         if not self.pad and not self.modal and active(self) then self:handle("page",direction) end
         return true
     end
@@ -339,6 +361,16 @@ function M:onFrameOpen()
             return original(owner,action,value,used)
         end
         menu.inputEvent=self.routeInput
+        -- Gui can also deliver the release directly to the menu target.
+        local release=menu.inputReleaseEvent
+        if release then
+            self.previousRelease=release
+            self.routeRelease=function(owner,action,...)
+                if owner.currentPage==self and self.triggers then releaseTrigger(self.triggers,action) end
+                return release(owner,action,...)
+            end
+            menu.inputReleaseEvent=self.routeRelease
+        end
     end
     P:toggle(true,self)
 end
@@ -353,6 +385,8 @@ local function unhook(menu,frame)
         frame.hiddenPanel=nil
     end
     if frame.routeInput and menu.inputEvent==frame.routeInput then menu.inputEvent=frame.previousInput end
+    if frame.routeRelease and menu.inputReleaseEvent==frame.routeRelease then menu.inputReleaseEvent=frame.previousRelease end
+    frame.previousRelease,frame.routeRelease=nil,nil
     frame.previousInput,frame.routeInput,frame.pressed=nil,nil,nil
 end
 function M:onFrameClose()

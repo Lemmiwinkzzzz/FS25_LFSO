@@ -2,9 +2,9 @@
 
 # Lemmi's Farm Systems Overhaul (LFSO)
 
-**PC · Development build 0.4.10.0 · Lemmiwinkzzzz**
+**PC · Development build 0.4.11.0 · Lemmiwinkzzzz**
 
-[Download the LFSO test package](FS25_LFSO.zip) · [Design decisions](docs/DESIGN_DECISIONS.md) · [Interface review](qa/interface.md) · [Verification](qa/verification.md)
+[Download the LFSO test package](FS25_LFSO.zip) · [Design decisions](docs/DESIGN_DECISIONS.md) · [Interface review](qa/interface.md) · [Notifications](qa/notifications.md) · [Verification](qa/verification.md)
 
 **Use a disposable save.** First use on an existing farm clears the standard loan and converts leased equipment to owned equipment. Default can permanently remove equipment and cargo. Back up the complete save before testing. Do not use this build on a live farm.
 
@@ -17,11 +17,11 @@ Install the intact `FS25_LFSO.zip` in the mods folder. Enable LFSO on a test sav
 - Open the first LFSO tab. Press B or Esc in Loans or Credit report to return to Overview. Press B or Esc in Overview to return to the game. Left Alt + F opens the field shortcut.
 - Select **New cash loan**. Set the amount, term and payment frequency. Select equipment. Move a row to change sale order. Review the loan before acceptance.
 - Open **Loans** to see five agreements at a time, oldest first. Open an agreement to make a payment, check refinancing or use **Change collateral sale order** in the separate Collateral row. Check the fee and net loan cost before acceptance.
-- The Overview gauge shows the score only. Open **Credit report** and use D-pad up and down to select one of the five factors. Use the left stick to move between the list, payment history and messages. It uses the last completed calculation. Pending events appear after month-end.
+- The Overview gauge shows the score only. Open **Credit report** and use D-pad up and down to select one of the five factors. Use the left stick to move between the list, payment history and messages. The report uses the last completed calculation. A change of factor selects its message in the same list. Pending events appear after month-end.
 - LFSO shows the controls in one row at the bottom right. The row uses the game menu text and icon sizes when available. The underline shows the action that A or Enter will select. Payment and refinancing confirmations start on **Back**. The game controls return when you leave the tab.
-- Notification bars show up to two lines. Longer text advances every six seconds and repeats. To read a different message, move the focus to the message selector and press the D-pad left or right.
+- Notification bars show up to two lines. Moving between fields or rows keeps the same message count. Longer text advances every six seconds and repeats. To read a different message, move the focus to the message selector and press the D-pad left or right.
 - Use the left stick to move focus. Use the D-pad to change a selection or scroll a list. Use LT for the previous tab and RT for the next tab. In a sale order list, LT moves the highlighted item up and RT moves it down. Release the trigger before each move. Use Q and E on the keyboard.
-- Select **View equipment** to see eligible equipment, credit score and borrowing capacity. Equipment names include the brand when available. Equipment images have a mint border for selected collateral and a red border for items marked for repossession. A dash indicates that the image is unavailable.
+- Select **View equipment** to see eligible equipment, credit score and borrowing capacity. The **Adjusted Value** column shows the resale value of each item multiplied by the current collateral limit. The loan limit uses the unrounded total. A sale uses resale value. Equipment names include the brand when available. Equipment images have a mint border for selected collateral and a red border for items marked for repossession. A dash indicates that the image is unavailable.
 - Type amounts directly on a keyboard. On a controller, press A on an amount to open the keypad. Y accepts the amount. A separate confirmation is required for a transaction.
 - If cash or collateral changes during review, check the updated amounts and confirm again. The server cancels the old offer.
 - For a default, read the first message. Open the loan and select **View repossession** if a sale is pending. Unload and detach marked equipment. Full payment before the deadline cancels repossession.

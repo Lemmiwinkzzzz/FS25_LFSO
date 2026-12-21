@@ -41,6 +41,13 @@ Use 19 logical units for the regular label and bold value in a detail row. Apply
 - The Overview gauge has no action. The Credit report tab opens the report. The left stick enters or leaves the factor list. D-pad up and down change the factor and the details together. The message and history controls keep their own D-pad actions.
 - Check that each LT or RT press gives one tab or one row change. Hold the trigger across a server reply. Release the trigger and press again. Check B and Esc from a dialog, the loan list, Credit report and Overview.
 
+## Controller, item values and messages in 0.4.11.0
+
+- Press RT twice to move from Overview through Loans to Credit report. Press LT twice to return. Repeat this sequence. Hold each trigger for several seconds. Each hold should move one position. Repeat the check on a collateral list with at least three items.
+- Check the two value columns on all equipment lists. At a score of 655, a resale value of $10,000 gives an adjusted value of $8,000. Reorder an item and check that both amounts stay with it. Check that a price change or a new credit rating updates the result.
+- Change credit factors. The selected message position should follow the sequence 1, 2, 3, 4, 1. The total should remain 5. Select a different message and move between sections. The message should remain selected until a different factor is selected. Check that Recent agreements selects the month-end update. Point deductions stay in the table.
+- Move focus across the other screens and scroll lists. The number of messages should remain unchanged until an action or a data change creates or clears a message.
+
 ## Layout reference
 
 The design grid is 1380 × 760 logical units. The page fills the area to the right of the game tab rail down to the bottom edge. The grid does not specify a fixed screen resolution.

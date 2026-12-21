@@ -89,6 +89,49 @@ return function(fixture,m,input,click,draw)
     assert(m.page=="loans")
     input("LIST_PAGE_PREV")
     assert(m.page=="home")
+    -- Bypass the normal input helper. It sends a release after every press.
+    local nextKey,prevKey=InputAction.MENU_LIST_PAGE_NEXT,InputAction.MENU_LIST_PAGE_PREV
+    local oldTime=g_time
+    g_time=3000
+    local function frames(n,action,step)
+        for i=1,n do
+            g_time=g_time+(step or 16)
+            if action then assert(g_gui:onMenuInput(action,1,0,true)) end
+            draw()
+        end
+    end
+    local function press(action)
+        frames(10)
+        frames(10,action)
+    end
+    for i=1,3 do
+        press(nextKey)
+        frames(100,InputAction.MENU_LIST_PAGE_END_GAMEPAD)
+        frames(2,nextKey,350)
+        assert(m.page=="loans","A held trigger repeated")
+        press(nextKey)
+        assert(m.page=="credit","RT stayed locked after release")
+        press(prevKey)
+        assert(m.page=="loans")
+        press(prevKey)
+        assert(m.page=="home","LT stayed locked after release")
+    end
+    frames(12,nil,0)
+    frames(5,nextKey,0)
+    frames(10,nil,0)
+    frames(5,nextKey,0)
+    assert(m.page=="credit")
+    -- A native release allows an immediate new press with no quiet frames.
+    assert(g_inGameMenu:inputReleaseEvent(prevKey))
+    frames(1,prevKey)
+    assert(m.page=="loans")
+    assert(g_inGameMenu:inputReleaseEvent(prevKey) and g_inGameMenu.lastRelease==prevKey)
+    frames(1,prevKey)
+    assert(m.page=="home")
+    input("LIST_PAGE_NEXT",0)
+    input("LIST_PAGE_PREV",0)
+    g_time=oldTime
+    print("PASS: repeated LT and RT without release callbacks, long holds, pauses and native releases")
     fixture.gamepad=false
     input("PAGE_NEXT")
     assert(m.page=="loans")
@@ -102,11 +145,43 @@ return function(fixture,m,input,click,draw)
         for _,r in ipairs(m.ui.draws) do if r.text==text then return r end end
         error("Missing label "..text)
     end
+    local function checkValues(i,item)
+        local resale,adjusted=line("Resale Value"),line("Adjusted Value")
+        assert(resale.x+resale.w<adjusted.x and resale.y==adjusted.y)
+        local f=m.ui.byId["asset"..i]
+        local values={}
+        for _,r in ipairs(m.ui.draws) do
+            if r.text and r.y>f.y and r.y<f.y+f.h and r.align=="right" then
+                values[r.x]=r.text
+            end
+        end
+        assert(values[resale.x]==P.money(item.value))
+        assert(values[adjusted.x]==P.money(LFSOFinance.capacity(view.score,item.value)))
+    end
     assert(line("Credit score").y<line("Borrowing capacity").y)
+    checkValues(1,items[1])
     local first=m.ui.photos[items[1]]
     assert(first.x==line("Equipment").x and first.w==128 and first.h==86)
     assert(first.y+first.h/2==m.ui.byId.asset1.y+m.ui.byId.asset1.h/2)
     assert(m.photos[items[2]].uv and m.photos[items[3]].uv and not m.photos[items[1]].uv)
+    local score,price=view.score,items[1].value
+    items[1].value=1000000
+    for _,band in ipairs({{300,7500},{580,8000},{670,8500},{740,9000},{800,9500}}) do
+        view.score=band[1]
+        m:refresh()
+        local values=m.ui.equipmentValues[items[1]]
+        assert(values.adjusted==P.money(band[2]*100))
+        checkValues(1,items[1])
+        m:refresh()
+        assert(m.ui.equipmentValues[items[1]]==values)
+    end
+    items[1].value=1200000
+    m:refresh()
+    assert(m.ui.equipmentValues[items[1]].adjusted==P.money(1140000))
+    view.score,items[1].value=score,price
+    m:refresh()
+    assert(opened==5 and reads==5)
+    checkValues(1,items[1])
     available=true
     for _,ratio in ipairs({16/9,16/10,3440/1440}) do
         g_screenAspectRatio=ratio
@@ -126,6 +201,7 @@ return function(fixture,m,input,click,draw)
     input("ACTIVATE")
     prompts()
     assert(m.page=="collateral" and opened==10)
+    checkValues(1,items[1])
     for i=1,120 do draw() end
     assert(opened==10 and reads==10 and drawn==620)
     local img=m.photos[items[1]]
@@ -142,8 +218,26 @@ return function(fixture,m,input,click,draw)
     assert(m.ui.photos[items[1]].image==img and opened==10)
     input("LIST_PAGE_PREV")
     assert(m.focus=="asset1" and P.order[1]==1)
+    g_time=10000
+    local noticeCount=#m.messages
+    for i=2,5 do
+        press(nextKey)
+        assert(m.focus=="asset"..i and P.order[i]==1)
+        assert(#m.messages==noticeCount)
+        checkValues(i,items[1])
+    end
+    for i=4,1,-1 do
+        press(prevKey)
+        assert(m.focus=="asset"..i and P.order[i]==1)
+    end
+    input("LIST_PAGE_NEXT",0)
+    input("LIST_PAGE_PREV",0)
+    g_time=oldTime
+    assert(m.ui.photos[items[1]].image==img and opened==10)
     for i=1,5 do input("AXIS_UP_DOWN",-1) end
     assert(m.focus=="asset6" and m.offset==2 and img.deleted)
+    assert(not m.ui.equipmentValues[items[1]])
+    checkValues(6,items[P.order[6]])
     assert(opened==11 and closed==6 and reads==11)
     assert(m.photos[items[6]].file=="icon-306.dds")
     input("BACK")
@@ -173,6 +267,7 @@ return function(fixture,m,input,click,draw)
     assert(m.messages[1][1]=="Collateral")
     click("order")
     assert(m.page=="order")
+    checkValues(1,items[1])
     fixture:checkDetail(m.ui,"Sale order",432)
     prompts()
     input("LIST_PAGE_END_GAMEPAD")

@@ -82,8 +82,21 @@ return function(menuFixture,farms,vehicle,vehicles,tractor)
     assert(cents==1172053)
     assert(drawText("Max Available Loan")=="11720")
     click("equipmentLink")
+    local function checkEquipment()
+        local cols={}
+        for _,r in ipairs(m.ui.draws) do
+            if r.text=="Resale Value" or r.text=="Adjusted Value" then cols[r.x]=r.text end
+        end
+        local amounts={}
+        for _,r in ipairs(m.ui.draws) do
+            if cols[r.x] and r.text and r.size==19 then amounts[cols[r.x]]=r.text end
+        end
+        assert(amounts["Resale Value"]=="14651" and amounts["Adjusted Value"]=="11721")
+    end
+    checkEquipment()
     assert(drawText("Max Available Loan")=="11720")
     back() primary() secondary() accept()
+    checkEquipment()
     assert(drawText("Total resale value")=="14651" and drawText("Max Available Loan")=="11720")
     primary()
     assert(P.resale==1465067 and drawText("Max Available Loan")=="11720")
@@ -200,10 +213,8 @@ return function(menuFixture,farms,vehicle,vehicles,tractor)
     data[1]=F.new(0,20000000,10000000)
     reopen()
     click("loansLink") click("loan1") secondary() typeAmount(99000)
-    assert(m.messages[1][2]:find("1006",1,true) and m.ui.byId.message)
-    click("message")
-    cmd("AXIS_LEFT_RIGHT",1,false)
-    assert(m.msg~=1)
+    assert(m.messages[1][2]:find("1006",1,true))
+    assert(#m.messages==1 and not m.ui.byId.message)
     primary() primary()
     local d=P.data
     assert(d.loans[1].principal==100000 and drawText("Scheduled this month")=="1006")

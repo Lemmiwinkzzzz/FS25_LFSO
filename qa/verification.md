@@ -1,4 +1,4 @@
-# LFSO 0.4.10.0 verification
+# LFSO 0.4.11.0 verification
 
 The automated checks use Lua with a simulated game interface. No in-game acceptance result is available.
 
@@ -13,6 +13,33 @@ The automated checks use Lua with a simulated game interface. No in-game accepta
 | Menu | Simulated first position, page order, navigation, remote updates, rebind, denial, late reply, cleanup and dedicated startup. No extra requests during 120 draws. | Confirm first position, icon, tab switching, mouse and controller focus, pause behavior, frame time and traffic. |
 | U07–U26 | Simulated direct input, analog and digital navigation, keypad limits, cancellation, five-row scrolling, repeated equipment moves, payment and refinancing reviews, default warnings and empty lists | Check native bindings, mouse drag, glyphs, dialog focus and calendar labels. Test a refresh during editing on two clients. |
 | Panel | Navigation, quote and acceptance through simulated input | Check layout, translations, resolution, key conflicts and frame time. |
+
+## Trigger release, equipment values and notifications in 0.4.11.0
+
+**Controller.** A simulation of the 0.4.10.0 code reproduced the reported fault when the input stream stopped without a release or zero value. Each direction worked once. The old test helper supplied a release after each press. The new tests bypass that helper. See [equipment tests](../tests/equipment.lua) and [menu tests](../tests/menu.lua).
+
+The active page also observes the menu release described in the [FS25 GUI reference](https://gdn.giants-software.com/documentation_scripting_fs25.php?version=script&category=43&class=436). A release or a reading at or below 10% allows an immediate new press. If the release does not arrive, the next sample can start a new press after 100 ms of silence with at least two complete frames without samples. If the clock stops, the fallback uses eight displayed frames. Activation still requires 90% travel. These are LFSO assumptions. Verify the actual event spacing on a physical controller. An unusually long gap between held samples could look like a new press. A very fast second pull without a release event could be ignored.
+
+**Equipment.** The [review tests](../tests/review.lua) check the exact resale value, displayed adjusted value and maximum loan. For $14,650.67 at 80%, the displayed values are $14,651 and $11,721. The loan maximum is $11,720. The five rating bands, item movement, a price change, the visible row cache and the use of resale value for recovery passed the simulation.
+
+**Messages.** The [notification inventory](notifications.md) lists messages and conditions. Focus checks covered 191 field positions across 38 simulated screen states. No focus change altered the list. The tests also check factor changes, manual message selection and a longer history after a report update. All five factors use the same five messages. Payment history and Recent agreements select the month-end update. There is no general message to fill an empty bar.
+
+**Layout.** The 38 states passed the text overlap and boundary checks at six resolutions, three scales and two input modes. Confirm actual game text, controller input and multiplayer behavior in FS25.
+
+### Performance and multiplayer
+
+The comparison used a simulated fleet of 1,000 machines and the same Lua test environment. Timings are approximate medians of nine batches. The draw counts use simulated rendering functions. They exclude GPU work.
+
+| Workload | 0.4.10.0 | 0.4.11.0 |
+| --- | --- | --- |
+| Overview draw | 94 calls, 0.0219 ms | 94 calls, 0.0233 ms |
+| Collateral draw | 116 calls and 5 images, 0.0300 ms | 122 calls and 5 images, 0.0301 ms |
+| Change selection | 0.0874 ms | 0.0964 ms |
+| Move an item and release | 0.0909 ms | 0.0953 ms |
+| Local changes and drawing | 0 inventory scans, 0 network requests | 0 inventory scans, 0 network requests |
+| One payment with four clients | 1 scan, 4 replies, 1,387 payload bytes | 1 scan, 4 replies, 1,387 payload bytes |
+
+The new column adds one heading and up to five values. Visible rows reuse formatted amounts until the item, price or score changes. Both builds showed 0.00 KiB of idle heap growth per draw at the test precision. The four clients received matching balances. The initial payload total was 448,316 bytes in each build. No live server or game performance result is available.
 
 ## Equipment, loan details and navigation in 0.4.10.0
 

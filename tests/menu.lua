@@ -110,6 +110,8 @@ function pager:updatePageMapping()
 end
 local nativePanel={visible=true,setVisible=function(self,v) self.visible=v end}
 local menu={inputEvent=no,pagingElement=pager,pageFrames={},pageTypeControllers={},pageTabs={},buttonsPanel=nativePanel}
+local function nativeRelease(self,action) self.lastRelease=action return true end
+menu.inputReleaseEvent=nativeRelease
 function menu:onClickBack() self.exits=(self.exits or 0)+1 end
 g_inGameMenu=menu
 local function nativeAction(gui,action,value) return menu:inputEvent(action,value,false) end
@@ -308,6 +310,16 @@ function fixture:verify()
     click("tab3")
     assert(p.page=="credit" and P.data.credit.snapshot.history==50)
     seq=LFSORuntime.core.sequence
+    local notices=p.messages
+    local expected={"Credit updates","Credit score","Credit history","Credit mix","Credit terms"}
+    local function checkFactor(i)
+        assert(p.messages==notices and #p.messages==#expected)
+        assert(p.msg==(i==5 and 1 or i))
+        for j,n in ipairs(notices) do
+            assert(n[1]==expected[j] and not n[2]:find("Refinancing"))
+        end
+    end
+    checkFactor(1)
     fixture.gamepad=true
     local function axis(key,value,analog)
         assert(g_gui:onMenuInput(InputAction["MENU_AXIS_"..key],value,0,analog))
@@ -316,34 +328,42 @@ function fixture:verify()
     for i=2,5 do
         axis("UP_DOWN",-1,false)
         assert(p.factor==i and p.focus=="factor"..i and p.ui.byId[p.focus].group=="factors")
+        checkFactor(i)
     end
     axis("UP_DOWN",-1,false)
     assert(p.factor==5 and p.focus=="factor5")
     axis("UP_DOWN",-1,true)
     assert(p.factor==5 and p.focus=="message")
+    axis("LEFT_RIGHT",1,false)
+    assert(p.messages==notices and p.msg==2 and p.factor==5)
     axis("UP_DOWN",1,true)
-    assert(p.focus=="factor5")
+    assert(p.focus=="factor5" and p.msg==2)
     for i=4,1,-1 do
         axis("UP_DOWN",1,false)
         assert(p.factor==i and p.focus=="factor"..i)
+        checkFactor(i)
     end
     local report=P.data.credit
-    local saved=report.rows
-    report.rows={}
-    for i=1,9 do report.rows[i]={month=i,event="Paid",change=1} end
-    p:refresh()
+    local updated={rows={},carry=report.carry,year=report.year,snapshot=report.snapshot}
+    for i=1,9 do updated.rows[i]={month=i,event="Paid",change=1} end
+    P:receive({farm=P.data.farm,token=P.token,credit=updated})
+    assert(p.messages~=notices and #p.messages==5)
+    notices=p.messages
+    checkFactor(1)
     axis("LEFT_RIGHT",1,true)
     assert(p.focus=="history")
     axis("UP_DOWN",-1,false)
     assert(p.factor==1 and p.history==2)
+    checkFactor(1)
     axis("LEFT_RIGHT",-1,true)
     assert(p.focus=="factor1")
-    report.rows=saved
     fixture.gamepad=false
     for i=1,5 do
         click("factor"..i)
         assert(p.factor==i and LFSORuntime.core.sequence==seq)
+        checkFactor(i)
     end
+    P:receive({farm=P.data.farm,token=P.token,credit=report})
     input("BACK")
     assert(p.page=="home" and not menu.exits)
     fixture.gamepad=true
@@ -479,6 +499,13 @@ function fixture:verify()
     input("CANCEL")
     assert(p.page=="recovery" and p.messages[1][1]=="Risk of cargo loss")
     assert(p.ui.photos[d.items[1]].color==LFSOControls.colors.red)
+    local values=p.ui.equipmentValues[d.items[1]]
+    assert(values.adjusted==P.money(LFSOFinance.capacity(d.score,d.items[1].value)))
+    local proceeds
+    for i,r in ipairs(p.ui.draws) do
+        if r.text=="Estimated sale proceeds" then proceeds=p.ui.draws[i+1].text end
+    end
+    assert(proceeds==values.price and proceeds~=values.adjusted)
     input("CANCEL")
     assert(p.page=="confirm" and p.focus=="back")
     input("LIST_PAGE_END_GAMEPAD")
@@ -494,7 +521,7 @@ function fixture:verify()
     clickAction("back")
     assert(menu.exits==4)
     p:onFrameClose()
-    assert(not next(releases) and not p.triggers)
+    assert(not next(releases) and not p.triggers and menu.inputReleaseEvent==nativeRelease)
     g_inputBinding.registerActionEvent,g_inputBinding.removeActionEventsByTarget=register,removeEvents
     assert(nativePanel.visible and #p.buttons==0)
     assert(not P.visible and not P.data and not p.ui and menu.inputEvent==no)
