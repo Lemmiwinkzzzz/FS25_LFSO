@@ -2,7 +2,7 @@
 
 # Lemmi's Farm Systems Overhaul (LFSO)
 
-**PC · Development build 0.4.2.0 · Lemmiwinkzzzz**
+**PC · Development build 0.4.3.0 · Lemmiwinkzzzz**
 
 [Download the LFSO test package](FS25_LFSO.zip) · [Design decisions](docs/DESIGN_DECISIONS.md) · [Verification](qa/verification.md)
 
@@ -25,7 +25,7 @@ Install the intact `FS25_LFSO.zip` in the mods folder. Enable LFSO on a test sav
 
 The earliest test saves lack installment dates. The build rejects these records if a loan is overdue. Saves from 0.3.0.0 retain the last score. The first detailed report for those saves becomes available at the next month-end.
 
-The server supplies payment dates when the calendar is available. Otherwise the menu shows relative dates. Check the year change in FS25. Input uses whole currency units. The ledger retains cents. Verify precision and input bindings in FS25.
+The server supplies payment dates when the calendar is available. Otherwise the menu shows relative dates. Check the year change in FS25. Enter whole currency units. The menu rounds money to the nearest unit and rounds borrowing limits down. Calculations retain cents. Select **Use payoff amount** to clear the exact balance. Verify the display and input bindings in FS25.
 
 ## Development
 

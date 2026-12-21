@@ -42,9 +42,22 @@ return function(menuFixture,farms,vehicle,vehicles,tractor)
     end
     local function drawText(needle)
         for i,r in ipairs(m.ui.draws) do
-            if r.text and tostring(r.text):find(needle,1,true) then return m.ui.draws[i+1].text end
+            if i>(m.ui.layer or 0) and r.text and tostring(r.text):find(needle,1,true) then return m.ui.draws[i+1].text end
         end
     end
+
+    -- U05. The currency formatter gets whole units. Calculations keep integer cents.
+    local locale=g_i18n
+    g_i18n={formatMoney=function(_,amount,precision)
+        assert(precision==0 and amount==math.floor(amount))
+        return string.format("%.0f $",amount)
+    end}
+    assert(P.money(0)=="0 $" and P.money(49)=="0 $" and P.money(50)=="1 $")
+    assert(P.money(-49)=="0 $" and P.money(-50)=="-1 $" and P.money(-151)=="-2 $")
+    assert(P.moneyChange(49)=="0 $" and P.moneyChange(50)=="+1 $")
+    assert(P.money(1465067)=="14651 $" and P.loanLimit(F.capacity(655,1465067))=="11720 $")
+    assert(P.money(1000000000000)=="10000000000 $")
+    g_i18n=locale
 
     -- Test the server calendar and the relative-date fallback.
     local env=g_currentMission.environment
@@ -62,6 +75,28 @@ return function(menuFixture,farms,vehicle,vehicles,tractor)
     assert(m.page=="equipment" and m.ui.byId.asset1 and not m.ui.byId.asset1.drag)
     back()
     assert(m.page=="home" and m.focus=="equipmentLink" and startup==R.core.sequence)
+    -- Use a fractional cap on the overview, equipment page, cash form and keypad.
+    tractor.getSellPrice=function() return 14650.67 end
+    reopen()
+    local cents=F.capacity(P.data.score,1465067)
+    assert(cents==1172053)
+    assert(drawText("Max Available Loan")=="11720")
+    click("equipmentLink")
+    assert(drawText("Max Available Loan")=="11720")
+    back() primary() secondary() accept()
+    assert(drawText("Total resale value")=="14651" and drawText("Max Available Loan")=="11720")
+    primary()
+    assert(P.resale==1465067 and drawText("Max Available Loan")=="11720")
+    click("amount") pad(true) accept()
+    assert(m.pad.maximum==cents and drawText("Max Available Loan")=="11720")
+    back()
+    keys(11721)
+    assert(not P:canReview() and not m.primary)
+    keys(11720)
+    assert(P:canReview() and m.primary)
+    primary()
+    assert(P.offer.cap==cents and P.offer.amount==1172000 and P.offer.resale==1465067)
+    tractor.getSellPrice=price
     -- Revise a valid loan request with each input method.
     for _,method in ipairs({"keyboard","keypad"}) do
         reopen()
@@ -129,26 +164,45 @@ return function(menuFixture,farms,vehicle,vehicles,tractor)
     farms[1].userIdToPlayer[1].isFarmManager=true
     vehicles[n+1]=nil
 
+    -- The exact payoff action closes a fractional balance in one transaction.
+    -- A typed whole amount must never silently change to the full balance.
+    for _,debt in ipairs({99983,100017}) do
+        data[1]=F.new(0,20000000,debt)
+        farms[1].cash=100000
+        pad(false) reopen()
+        click("loansLink") click("loan1") secondary() typeAmount(1000)
+        assert(P.pay==100000 and m.messages[1][2]:find("Use payoff amount",1,true))
+        assert((m.primary~=nil)==(debt>100000))
+        secondary()
+        assert(P.pay==debt and m.primary)
+        pad(true) accept()
+        assert(m.pad.digits=="1000" and m.pad.value==debt and m.pad:valid())
+        primary() primary()
+        assert(m.page=="confirm" and P.pay==debt and drawText("Total payment today")=="1000")
+        primary()
+        assert(#P.data.loans==0 and G:cash(1)==10000000-debt)
+    end
+    print("PASS: currency rounding, borrowing limits, whole input and exact payoff")
     -- Open a loan, partially prepay, and compare the next payment to the actual bill.
     farms[1].cash=100000
     data[1]=F.new(0,20000000,10000000)
     reopen()
     click("loansLink") click("loan1") secondary() typeAmount(99000)
-    assert(m.messages[1][2]:find("1005.83",1,true) and m.ui.byId.message)
+    assert(m.messages[1][2]:find("1006",1,true) and m.ui.byId.message)
     click("message")
     cmd("AXIS_LEFT_RIGHT",1,false)
     assert(m.msg~=1)
     primary() primary()
     local d=P.data
-    assert(d.loans[1].principal==100000 and drawText("Scheduled this month")=="1005.83")
+    assert(d.loans[1].principal==100000 and drawText("Scheduled this month")=="1006")
     click("loansLink")
     local listing=false
     for _,r in ipairs(m.ui.draws) do
-        if r.text=="1005.83" then listing=true end
+        if r.text=="1006" then listing=true end
     end
     assert(listing)
     click("loan1")
-    assert(drawText("Monthly payment")=="1005.83" and P.loan.paymentCount==1)
+    assert(drawText("Monthly payment")=="1006" and P.loan.paymentCount==1)
     local copy=C.unpack(C.pack(data[1]))
     local nextbill=-F.advance(copy,copy.month+1,100000000,function()return 0 end,noop)
     assert(nextbill==100583 and #copy.loans==0)
@@ -156,7 +210,7 @@ return function(menuFixture,farms,vehicle,vehicles,tractor)
     farms[1].cash=100000
     reopen()
     primary() typeAmount(5000) secondary() accept() primary() primary()
-    assert(m.page=="offer" and drawText("Cash after loan")=="105000.00")
+    assert(m.page=="offer" and drawText("Cash after loan")=="105000")
     farms[1].cash=farms[1].cash-50000
     primary()
     assert(m.page=="new" and P.data.cash==5000000 and #P.data.loans==1)
@@ -165,7 +219,7 @@ return function(menuFixture,farms,vehicle,vehicles,tractor)
     -- A payment after an unrelated expense.
     reopen()
     click("loansLink") click("loan2") secondary() typeAmount(1000) primary()
-    assert(m.page=="confirm" and drawText("Cash after payment")=="54000.00")
+    assert(m.page=="confirm" and drawText("Cash after payment")=="54000")
     farms[1].cash=farms[1].cash-20000
     primary()
     assert(m.page=="payment" and P.data.cash==3500000 and P.pay==100000)

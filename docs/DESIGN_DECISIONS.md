@@ -246,8 +246,10 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 | U02 | Use native FS25 scaling and resolution adaptation. Keep related figures together. Align numeric values. Give status a text label and a recognizable symbol or color. Maintain visible focus and consistent confirmation actions. |
 | U03 | Support the full interface with a controller, keyboard and mouse. Display the relevant input symbols. Use recognizable left-stick and D-pad shapes, including directional cues. Reserve the bottom control row for controls only. |
 | U04 | Across LFSO, use the fixed message bar above the controls as the primary location for contextual messages. Use it for instructions, warnings, help and credit effects. Show the most important applicable message first. Avoid duplicate alerts in other parts of the screen. Show the message position when several messages apply. Treat the message bar as one field. Move focus to it with the left stick. While it has focus, use D-pad left or right to cycle through messages. Keep the selected loan settings when the player reads a message. Keep fields and controls stationary. The shared keypad uses the fixed information row in U07. |
-| U05 | Match the game's currency precision. If the game does not allow cents, round to the nearest whole currency unit. Keep input, displayed totals and settlement consistent. Verify game behavior before finalizing precision. |
+| U05 | **Option A.** Show money in whole currency units in all finance views. Round amounts to the nearest unit. Round a maximum available loan down. Keep cents in calculations, server checks, saved balances and payments. Keep the U25 point and ratio formats. |
 | U06 | Separate editing, review and acceptance. Return to the previous view on cancellation. Closing a screen must not accept an offer. Keep controller focus safe when an action becomes unavailable. |
+
+**U05 example.** The combined resale value is $14,650.67. The display shows $14,651. At 80% the limit is $11,720.53. The maximum whole loan is $11,720. Calculate from the combined exact values before rounding. The displayed rows can differ from the displayed total by a unit. Use **Use payoff amount** to pay the exact balance. A manually entered amount remains the amount typed.
 
 ### Control reference
 
@@ -494,6 +496,11 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 - U10 and U26. Collateral and recovery use the same row positions for selection controls and locks. The five visible rows retain the manual order.
 - The [verification record](../qa/verification.md) covers simulated layouts, input, performance and four clients. Live checks remain open. This correction changes no finance rule or setting.
 
+### Development check for 0.4.3.0
+
+- U05, U07–U10, U23–U25. The [currency tests](../tests/review.lua) check signed rounding, borrowing limits and exact settlement. See the [verification record](../qa/verification.md) for multiplayer and performance checks.
+- The server still uses the original finance amounts. No save or network format changed.
+
 ## Open items
 
 **Open** — The following items require confirmation or test evidence. Record each result under its corresponding ID.
@@ -502,12 +509,14 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 | --- | --- |
 | O01 | L06 is settled. Verify type-specific term selection, three-digit requests and R06 boundaries in the game. Confirm save and reload, agreement identity, final settlement and performance on a dedicated server. |
 | O02 | Verify initial scores against actual debt and assets under S04. Test CR08 and CR09 in the game. |
-| O03 | Verify cash and loan menu choices, asset initialization order, currency precision, equipment identity, ownership and every sale or trade route in FS25. |
+| O03 | Verify cash and loan menu choices, asset initialization order, U05 display and exact settlement, equipment identity, ownership and every sale or trade route in FS25. |
 | O04 | Verify L08 and D03–D12 in the game, including forced removal, cargo loss, missing equipment, retries and the U26 warning. Confirm that a reload cannot credit a sale twice. |
 | O05 | Verify U16–U25 and directional focus in the game. |
 | O06 | Define the combined maintenance and used market module. Paid inspections were identified as a gameplay concern. No paid inspection requirement is approved. |
 | O07 | Deferred under P05 and L09. New leases, renewals, repair or paint finance, trade-ins, special down payment rules, cash back, deposit interest and land price changes require separate approval. They do not block the core or finance implementation. |
 | O08 | Verify direct purchase integration, treatment of buildings across parcel boundaries, release test limits and remaining implementation gaps. Keep technical results separate from player rules. |
+
+**U10 and U26 equipment images.** Show each equipment image in a bordered area that fits the row. Preserve proportions, the five visible rows, selection and sale order. Align the images in collateral and repossession. The border style is open. Before implementation, verify the image source, remote vehicle identity and behavior when an image is unavailable. Check client memory, scroll time and network traffic.
 
 ## Decision history
 
@@ -515,6 +524,7 @@ The initial record groups earlier proposals, alternatives and changes by subject
 
 | Superseded direction | Current decision |
 | --- | --- |
+| Match the game currency display when cents are available | U05 (option A). Display whole currency units, round borrowing limits down and keep cent precision for settlement. |
 | Separate downloads, then selectable modules with at least one enabled | P01–P03. One download. All included modules run together. |
 | Independent used market and maintenance modules | P03. One combined module. |
 | Standard financial processing alongside LFSO | P04 and S01–S05. Replace the standard system. Preserve the new-game starting choice. |

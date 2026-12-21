@@ -1,6 +1,6 @@
 # LFSO finance
 
-See the [design record](../../../docs/DESIGN_DECISIONS.md) for gameplay rules. Use integer cents in the ledger. Check currency display and collection in the game before release.
+See the [design record](../../../docs/DESIGN_DECISIONS.md) for gameplay rules. The ledger uses integer cents. The menu and field panel show whole currency units. A maximum loan rounds down. Other amounts round to the nearest unit. The exact payoff remains available even when the displayed balance is rounded.
 
 ## Loans and credit
 

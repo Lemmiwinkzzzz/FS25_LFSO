@@ -245,7 +245,7 @@ local A=LFSOAmount
 A.__index=A
 function A.new(value,payment,maximum,cash)
     return setmetatable({value=value,payment=payment,maximum=maximum,cash=cash,
-        digits=tostring(floor(value/100)),fresh=true,key=1},A)
+        digits=tostring(LFSOPanel.wholeUnits(value)),fresh=true,key=1},A)
 end
 function A:enter(n)
     local s=self.fresh and "" or self.digits

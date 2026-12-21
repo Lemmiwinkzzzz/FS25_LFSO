@@ -12,8 +12,9 @@ local function points(v)
     return (v<0 and "-" or "")..string.format("%d.%02d",floor(n/100),n%100)
 end
 local function signed(n) return (n>0 and "+" or "")..points(n) end
-local function change(n) return (n>0 and "+" or "")..money(n) end
+local change=P.moneyChange
 local function tone(n) return n>0 and C.amber or n<0 and C.mint or C.white end
+local function costTone(n) return math.abs(n)<50 and C.white or tone(n) end
 local function term(n) return n==1 and "1 month" or n.." months" end
 local months={"January","February","March","April","May","June","July","August","September","October","November","December"}
 local function monthName(period)
@@ -241,7 +242,7 @@ local function overview(m,u,d)
     end
     row(u,719,start+61,619,"Available equipment",money(available))
     row(u,719,start+61+gap,619,"Collateral limit",rating.limit.."% of resale value")
-    row(u,719,start+61+2*gap,619,"Max Available Loan",first and "Unavailable" or money(F.capacity(d.score,available)),first and C.red or C.mint,true)
+    row(u,719,start+61+2*gap,619,"Max Available Loan",first and "Unavailable" or P.loanLimit(F.capacity(d.score,available)),first and C.red or C.mint,true)
     overviewLink(m,u,"loansLink",36,585,"View loans",function() tab(m,"loans") end)
     overviewLink(m,u,"equipmentLink",713,585,"View equipment",function()
         m.equipment={}
@@ -514,9 +515,9 @@ local function funding(m,u,d)
         local interval=old.step==step and intervals[step] or "Monthly"
         summary(u,{{"Current "..intervals[old.step]:lower().." payment",money(nextBill(old,d)),nil,293},
             {"New "..intervals[step]:lower().." payment",money(payment),nil,429,196},
-            {"Net Loan Cost",change(net),tone(net),258},{"Cash after refinancing",money(d.cash-fee),nil,360}})
+            {"Net Loan Cost",change(net),costTone(net),258},{"Cash after refinancing",money(d.cash-fee),nil,360}})
         local unit=interval=="Monthly" and "month" or interval=="Quarterly" and "quarter" or "year"
-        u:line(550,121,169,change(diff).." / "..unit,17,tone(diff),"right")
+        u:line(550,121,169,change(diff).." / "..unit,17,costTone(diff),"right")
     else
         summary(u,{{"Available cash",money(d.cash),nil,313},{"New "..intervals[step]:lower().." payment",money(payment),nil,350},
             {"First payment due",date(d,step),nil,368},{"Cash after loan",money(d.cash+amount),C.mint,309}})
@@ -572,7 +573,7 @@ local function funding(m,u,d)
     local ink=#P.selected==0 and C.amber or cap<amount and C.red or C.mint
     local x,y=42,605
     u:line(x,y,347,old and "Collateral value" or "Max Available Loan",22,ink)
-    u:line(x+351,y-3,264,#P.selected==0 and "—" or money(cap),25,ink,"right",true)
+    u:line(x+351,y-3,264,#P.selected==0 and "—" or (old and money(cap) or P.loanLimit(cap)),25,ink,"right",true)
     if #P.selected==0 then notice(m,"Collateral required","Select equipment before you review the loan.","warning")
     elseif cap<amount then notice(m,"Insufficient collateral","Select more equipment or reduce the loan amount.",true)
     elseif old and fee>d.cash then notice(m,"Insufficient cash","The farm must pay the refinancing fee in full.",true) end
@@ -580,6 +581,7 @@ local function funding(m,u,d)
     if old then
         local net=amount+interest+fee-old.total
         local delta=net==0 and "The total cost is unchanged." or
+            math.abs(net)<50 and "The change in total cost is less than one unit." or
             "You pay "..money(math.abs(net))..(net>0 and " more" or " less").." over the full term."
         notice(m,"Net Loan Cost",delta.." The new total includes the "..money(fee).." cash fee.",net>0 and "warning")
         if step~=old.step then
@@ -663,7 +665,7 @@ local function assets(m,u,d)
         row(u,857,146,479,"Available items",count)
         row(u,857,217,479,"Total resale value",d.overview.available)
         creditTerms(u,857,294,479,d,true)
-        row(u,857,450,479,"Max Available Loan",d.blocked and "Unavailable" or money(F.capacity(d.score,d.overview.resale)))
+        row(u,857,450,479,"Max Available Loan",d.blocked and "Unavailable" or P.loanLimit(F.capacity(d.score,d.overview.resale)))
         notice(m,"Available equipment","Only eligible equipment without an existing loan is listed.")
     elseif recovery then
         u:icon("lock",43,612,25,C.red)
@@ -697,11 +699,12 @@ local function assets(m,u,d)
         creditTerms(u,857,289,479,d,true)
         local ink=#P.selected==0 and C.amber or cap<P.amount and C.red or C.mint
         u:line(857,432,286,P.loan and "Collateral value" or "Max Available Loan",20,ink,nil,true)
-        u:line(1133,427,203,#P.selected==0 and "—" or money(cap),26,ink,"right",true)
+        local displayedCap=P.loan and money(cap) or P.loanLimit(cap)
+        u:line(1133,427,203,#P.selected==0 and "—" or displayedCap,26,ink,"right",true)
         u:box(857,483,479,1,C.edge)
         u:line(857,507,126,"Calculation",18,C.muted)
         u:line(985,507,351,#P.selected==0 and "—" or
-            money(resale).." × "..F.rating(d.score).limit.."% = "..money(cap),19,C.white,"right",true)
+            money(resale).." × "..F.rating(d.score).limit.."% → "..displayedCap,19,C.white,"right",true)
         if #P.selected==0 then notice(m,"Collateral required","Select equipment before you review the loan.","warning")
         elseif cap<P.amount then notice(m,"Insufficient collateral","Select more equipment or reduce the loan amount.",true) end
         action(m,"primary","Use selection",function() open(m,"new","collateral") end)
@@ -824,6 +827,12 @@ local function confirmActions(m,u)
     if not u.byId[m.focus] then m.focus="back" end
 end
 
+-- A manually entered whole amount can look identical to a fractional payoff.
+-- Keep the typed amount exact. Only the payoff action selects the full balance.
+local function nearPayoff(amount,debt)
+    return amount>0 and amount~=debt and P.wholeUnits(amount)==P.wholeUnits(debt)
+end
+
 local function payment(m,u,d)
     local l=P.loan
     local full=P.pay==l.amount
@@ -839,7 +848,11 @@ local function payment(m,u,d)
         nextInterest=total-(l.amount-P.pay)
     end
     local msg
-    if not valid then msg="Check the available cash, payment amount and full payoff amount."
+    if P.pay>d.cash then msg="Insufficient cash."
+    elseif nearPayoff(P.pay,l.amount) then
+        msg=m.page=="confirm" and "A balance will remain after this payment." or
+            "To close the loan, select “Use payoff amount”."
+    elseif not valid then msg="Check the available cash, payment amount and full payoff amount."
     elseif full then msg=l.state=="settling" and "Payment cancels repossession. The default stays on your record." or
         (#l.items>0 and "Full payment closes the loan and releases all collateral." or "Full payment closes the loan.")
     elseif l.past>0 then msg="Payments clear the oldest unpaid installment first."
@@ -913,11 +926,11 @@ local function offer(m,u,d)
             same and intervals[q.step].." payments" or "Payments",warning)
         row(u,185,270,474,"Current "..intervals[old.step]:lower().." payment",money(nextBill(old,d)))
         row(u,185,333,474,"New "..intervals[q.step]:lower().." payment",money(q.payment))
-        row(u,185,396,474,(same and intervals[q.step] or "Monthly").." payment change",change(diff),tone(diff))
+        row(u,185,396,474,(same and intervals[q.step] or "Monthly").." payment change",change(diff),costTone(diff))
         row(u,719,270,474,"Available cash",money(d.cash))
         row(u,719,333,474,"Refinancing fee",money(q.fee))
         row(u,719,396,474,"Cash after refinancing",money(d.cash-q.fee),d.cash<q.fee and C.red or C.mint)
-        row(u,185,480,1008,"Net Loan Cost (includes fee)",change(q.netCost),tone(q.netCost))
+        row(u,185,480,1008,"Net Loan Cost (includes fee)",change(q.netCost),costTone(q.netCost))
         row(u,185,535,1008,"Collateral",added.." Added, "..removed.." Removed")
     else
         summary(u,{{"Available cash",money(d.cash),nil,445},{"Loan amount",money(q.amount),C.mint,445},{"Cash after loan",money(d.cash+q.amount),C.mint,450}})
@@ -983,8 +996,11 @@ local function keypad(m,u)
     local missing=not a.payment and a.maximum==0
     local ink=missing and C.amber or a.value>a.maximum and C.red or C.mint
     u:line(437,189,276,a.payment and "Full payoff amount" or "Max Available Loan",19,ink)
-    u:line(716,187,228,missing and "—" or money(a.maximum),21,ink,"right",true)
-    if a.payment and a.value>a.cash then u:line(438,218,490,"Insufficient cash",16,C.red) end
+    u:line(716,187,228,missing and "—" or (a.payment and money(a.maximum) or P.loanLimit(a.maximum)),21,ink,"right",true)
+    if a.payment and a.value>a.cash then u:line(438,218,490,"Insufficient cash",16,C.red)
+    elseif a.payment and nearPayoff(a.value,a.maximum) then
+        u:line(438,218,490,"For full payment, cancel and select “Use payoff amount”.",16,C.amber)
+    end
     for i=0,9 do
         local ix=i==0 and 10 or i-1
         local x,y=434+174*(ix%3),246+77*floor(ix/3)

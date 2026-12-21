@@ -1,4 +1,4 @@
-# LFSO 0.4.2.0 verification
+# LFSO 0.4.3.0 verification
 
 The automated checks use Lua with a simulated game interface. No in-game acceptance result is available.
 
@@ -13,6 +13,18 @@ The automated checks use Lua with a simulated game interface. No in-game accepta
 | Menu | Simulated first position, page order, navigation, remote updates, rebind, denial, late reply, cleanup and dedicated startup. No extra requests during 120 draws. | Confirm first position, icon, tab switching, mouse and controller focus, pause behavior, frame time and traffic. |
 | U07–U26 | Simulated direct input, analog and digital navigation, keypad limits, cancellation, five-row scrolling, repeated equipment moves, payment and refinancing reviews, default warnings and empty lists | Check native bindings, mouse drag, glyphs, dialog focus and calendar labels. Test a refresh during editing on two clients. |
 | Panel | Navigation, quote and acceptance through simulated input | Check layout, translations, resolution, key conflicts and frame time. |
+
+## Currency display in 0.4.3.0
+
+Run `python3 tools/test.py`. The [review tests](../tests/review.lua) check the display and server amounts separately.
+
+- The currency formatter receives a whole value and zero decimal places. Half units round away from zero. A signed change that rounds to zero has no sign. Credit points and the debt-to-asset ratio keep their previous precision.
+- A resale value of $14,650.67 gives a limit of $11,720.53 at 80%. The overview, equipment page, collateral list, loan form and keypad showed a maximum of $11,720. A request for $11,721 remained blocked. The quote for $11,720 retained the exact resale value and limit.
+- Balances of $999.83 and $1,000.17 both displayed as $1,000. Manual input retained the typed amount. The payoff control selected each exact amount. Each confirmed payment closed the loan and posted the exact debit once.
+- A scheduled debit of $1,005.83 displayed as $1,006 on the payment preview, overview, list and details. The ledger still debited $1,005.83. The earlier results below describe prior builds.
+- The layout simulation covered 21 screen states at six sizes. No currency label in the simulated screen output showed cents. Live checks must include currency format, exact balances, and concurrent payment on a host and a dedicated server.
+
+With 1,000 items, the simulated menu used 85 overview draw commands in each build. The local controls and draws caused no network requests or inventory scans. Lua time per overview draw was approximately 0.019 ms in 0.4.2.0 and 0.017 ms in 0.4.3.0. These are medians of nine batches of 200 draws. They exclude the game renderer and do not establish a performance gain. The same payment with four simulated managers took one inventory scan and 1,387 reply bytes in each build. All clients received the updated balance.
 
 ## Menu corrections in 0.4.2.0
 

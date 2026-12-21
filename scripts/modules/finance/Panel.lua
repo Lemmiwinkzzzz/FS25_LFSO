@@ -4,9 +4,25 @@ local P = LFSOPanel
 local names = {"OPEN","UP","DOWN","LEFT","RIGHT","SELECT","BACK"}
 local F,steps = LFSOFinance,{1,3,12}
 local increments = {100,10000,100000,1000000,10000000}
-function P.money(n)
-    if g_i18n and g_i18n.formatMoney then return g_i18n:formatMoney(n/100,2) end
-    return string.format("%.2f",n/100)
+-- U05. Convert integer cents only at the display boundary. Never feed the
+-- formatted amount back into a payment, quote or collateral calculation.
+local function formatUnits(units)
+    if g_i18n and g_i18n.formatMoney then return g_i18n:formatMoney(units,0) end
+    return string.format("%.0f",units)
+end
+function P.wholeUnits(cents)
+    local units=math.floor((math.abs(cents)+50)/100)
+    if cents<0 and units>0 then units=-units end
+    return units
+end
+function P.money(cents)
+    return formatUnits(P.wholeUnits(cents))
+end
+function P.loanLimit(cents)
+    return formatUnits(math.floor(cents/100))
+end
+function P.moneyChange(cents)
+    return (cents>=50 and "+" or "")..P.money(cents)
 end
 local money = P.money
 local function months(n) return n == 1 and "1 month" or n.." months" end
@@ -319,7 +335,7 @@ function P:build()
         local term = self.terms[self.term]
         local cap = F.capacity(d.score,self.resale)
         local covered = self:canReview()
-        local maximum = #self.selected == 0 and "—" or money(cap)
+        local maximum = #self.selected == 0 and "—" or P.loanLimit(cap)
         self.heading = (self.loan and "Refinance loan #"..self.loan.id or "New cash loan").."    |    Max Available Loan  "..maximum
         row("Credit score  "..d.score.." / 850",rating.rate.."% interest   /   "..rating.limit.."% collateral limit")
         row("Loan term",term==12 and "1 year" or math.floor(term/12).." years","term")
@@ -344,7 +360,7 @@ function P:build()
             row("Current payment",schedule(F.nextPayment(self.loan,d.month),self.loan.step))
             row("Refinancing fee",money(q.fee))
             row("Cash after refinancing",money(d.cash-q.fee))
-            row("Net Loan Cost",(q.netCost>0 and "+" or "")..money(q.netCost))
+            row("Net Loan Cost",P.moneyChange(q.netCost))
             self.note = "Refinancing adds one agreement and keeps your payment history. Your score can decrease at month-end."
             if q.excess then row("Collateral above loan",money(q.cap-q.amount)) end
             if not funded then self.note,self.critical="Insufficient cash for the refinancing fee.",true end
