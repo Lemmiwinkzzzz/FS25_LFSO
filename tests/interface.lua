@@ -8,6 +8,17 @@ return function(m,input,click,draw)
         end
         error("Missing "..key.." "..tostring(value))
     end
+    local function checkLimit(size)
+        for i,r in ipairs(m.ui.draws) do
+            if r.text=="Max Available Loan" then
+                local value=m.ui.draws[i+1]
+                assert(value.size==size and value.align=="right")
+                assert(value.y+value.size/2==r.y+r.size/2)
+                return
+            end
+        end
+        error("Missing loan limit")
+    end
     local function checkPanels()
         local panels={}
         for _,r in ipairs(m.ui.draws) do
@@ -25,6 +36,7 @@ return function(m,input,click,draw)
     assert(m.focus=="tab2" and not m.ui.byId.loan1 and m.messages[1][1]=="New cash loan")
     input("BACK") input("CANCEL") input("ACTIVATE")
     assert(m.page=="collateral" and not m.primary and m.messages[1][1]=="Equipment")
+    checkLimit(19)
     input("BACK") input("BACK")
     local name="Large tractor with heavy duty front loader"
     d.items[1]={key="one",name=name,value=5000000,lock=0}
@@ -40,6 +52,7 @@ return function(m,input,click,draw)
     end
     assert(command("text","Total repayment").y==command("text","Max Available Loan").y)
     assert(command("text","Max Available Loan").color==C.amber)
+    checkLimit(19)
     input("ACTIVATE")
     local label=command("text",name)
     assert(label.first.." "..label.second==name and label.ty2<label.ty)
@@ -48,6 +61,7 @@ return function(m,input,click,draw)
     draw()
     getTextWidth=measure
     input("ACCEPT") input("CANCEL")
+    checkLimit(23)
     assert(m.primary and m.messages[1][3]=="ok" and command("icon","ok").color==C.mint)
     checkPanels()
     input("BACK")

@@ -133,6 +133,7 @@ return function(fixture,m,input,click,draw)
     loan.items={items[1].key,items[2].key}
     click("loansLink") click("loan1") click("order")
     assert(m.page=="order")
+    fixture:checkDetail(m.ui,"Sale order",432)
     prompts()
     input("LIST_PAGE_END_GAMEPAD")
     assert(m.focus=="asset2" and P.order[2]==1)

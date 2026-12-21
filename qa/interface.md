@@ -27,6 +27,12 @@ All notification bars have a height of 56 logical units. Center the icon, headin
 
 Leave the bottom row free of boxes around each control. Use 26 logical units between prompts when space permits. The mouse target extends halfway into each gap. Underline the selected confirmation action. Keep disabled actions dim.
 
+## Notification alignment and row sizes in 0.4.9.0
+
+Use the center of the bar to position the icon, title, message and selection counter. Apply the FS25 baseline offset to the text. With two lines, put their centers 12 logical units above and below the center of the bar. Repeat this check when the message changes to a single line.
+
+Use 19 logical units for the regular label and bold value in a detail row. Apply this rule to the collateral count, release status, sale order and unavailable loan limit. Keep the last detail row free of a bottom line. Use 23 units for the amount in a monetary total. If a dash replaces the amount in a detail panel, use 19 units.
+
 ## Layout reference
 
 The design grid is 1380 × 760 logical units. The page fills the area to the right of the game tab rail down to the bottom edge. The grid does not specify a fixed screen resolution.

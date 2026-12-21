@@ -137,6 +137,18 @@ function menu:rebuildTabList()
     assert(#self.pageFrames==#pager.pages)
     for i,frame in ipairs(self.pageFrames) do assert(frame==pager.elements[i]) end
 end
+-- A count or status on the last line must match the other detail rows.
+function fixture:checkDetail(ui,label,y)
+    for i,r in ipairs(ui.draws) do
+        if i>(ui.layer or 0) and r.text==label and r.y==y then
+            local value=ui.draws[i+1]
+            assert(r.size==19 and not r.bold and r.color==LFSOControls.colors.muted)
+            assert(value.y==y and value.size==r.size and value.bold and value.align=="right")
+            return
+        end
+    end
+    error("Missing detail row for "..label)
+end
 function fixture:checkDialog(m,x,y,w,h)
     local ui=m.ui
     assert(ui.modal and ui.layer and not ui.track and #m.buttons==0)
@@ -152,6 +164,7 @@ function fixture:checkDialog(m,x,y,w,h)
         else assert(f.x>=x and f.x+f.w<=x+w and f.y>=y and f.y+f.h<=y+h,"Background input") end
     end
     if m.modal then
+        self:checkDetail(ui,"Collateral",556)
         local found=false
         for i=ui.layer+1,#ui.draws do
             local r=ui.draws[i]

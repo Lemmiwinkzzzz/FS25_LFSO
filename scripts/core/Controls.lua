@@ -292,6 +292,9 @@ local function layoutLabel(r,x,top,w,h,dx,dy)
         r.anchor,a=RenderText.ALIGN_CENTER,a+r.w*tw/2
     end
     r.tx,r.ty=a,b-((r.wrap and size or r.size*th)+r.font)/2
+    -- FS25 TextElement offsets the bitmap baseline by 10% of the font size.
+    -- Apply it once to the title, message and counter on the shared center.
+    if r.noticeCenter then r.ty=r.ty+r.font*.1 end
     if r.second then r.ty2=r.ty-24*dy end
 end
 

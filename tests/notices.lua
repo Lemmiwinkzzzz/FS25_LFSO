@@ -19,13 +19,15 @@ return function(m)
     local function view(text)
         u=C.new()
         u:noticeText(0,100,100,text,owner)
+        u:alignNotice(1,100)
         assert(u.draws[1].h+8==C.noticeHeight and C.noticeHeight==56)
     end
     local function show(time,first,second)
         labels,positions,g_time={},{},time
         u:draw(area)
         assert(labels[1]==first and labels[2]==second and #labels<=2)
-        local mid=(positions[1]+positions[#positions])/2+9
+        -- FS25 bitmap text extends about 80% of its size above the baseline.
+        local mid=(positions[1]+positions[#positions])/2+18*.4
         assert(math.abs(mid-(760-128))<.001)
     end
     g_time=100
@@ -53,29 +55,54 @@ return function(m)
     -- Compare the actual rectangle heights for the same viewport. The
     -- page, dialog and field shortcut each use a different transform.
     local fill=drawFilledRect
-    local heights={}
+    local heights,center,iconCenter,firstLine={}
+    local texture={setUVs=function()end,setColor=function()end}
+    function texture:setPosition(x,y) self.y=y end
+    function texture:setDimension(w,h) self.h=h end
+    function texture:render()
+        iconCenter=self.y+self.h/2
+        assert(math.abs(iconCenter-center)<1e-8)
+    end
+    local art={overlay=texture,uv={}}
     function drawFilledRect(x,y,w,h,r,g,b,a)
-        if r==C.colors.info[1] then heights[#heights+1]=h end
+        if r==C.colors.info[1] then
+            heights[#heights+1]=h
+            center=y+h/2
+        end
+    end
+    function renderText(x,y,size,text)
+        local mid=y+size*.4
+        if text=="First" then firstLine=mid return end
+        if text=="Second" then
+            mid=(mid+firstLine)/2
+            firstLine=nil
+        end
+        assert(math.abs(mid-iconCenter)<1e-8,text.." is off center")
     end
     for _,ratio in ipairs({16/9,16/10,3440/1440}) do
         local page={absPosition={.07,0},absSize={.93,1},aspect=ratio}
         local scale=math.min(.93*ratio/1380,1/760)
         local field={absPosition={.1,.11},absSize={.8,.78},aspect=ratio,noticeScale=scale}
         local function bar(ui,y)
+            local first=#ui.draws+1
             ui:box(0,y,1048,C.noticeHeight,C.colors.info)
-            ui:alignNotice(#ui.draws,y)
+            ui:icon("warning",18,y+16,24)
+            ui:line(54,y+19,206,"Title",18,nil,nil,true)
+            ui:noticeText(291,y,520,y==104 and "Current" or "First\nSecond")
+            ui:line(880,y+19,90,"1 / 2",18,nil,"center",true)
+            ui:alignNotice(first,y)
         end
         local main=C.new()
         bar(main,104)
         bar(main,657)
-        main:draw(page)
+        main:draw(page,nil,nil,art)
         local modal=C.new()
         modal:beginModal(nil,146,95,1088,526)
         bar(modal,169)
-        modal:draw(page)
+        modal:draw(page,nil,nil,art)
         local shortcut=C.new()
         bar(shortcut,640)
-        shortcut:draw(field)
+        shortcut:draw(field,nil,nil,art)
         assert(#heights==4)
         for _,height in ipairs(heights) do assert(math.abs(height/scale-56)<.001) end
         heights={}

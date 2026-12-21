@@ -1,4 +1,4 @@
-# LFSO 0.4.8.0 verification
+# LFSO 0.4.9.0 verification
 
 The automated checks use Lua with a simulated game interface. No in-game acceptance result is available.
 
@@ -13,6 +13,28 @@ The automated checks use Lua with a simulated game interface. No in-game accepta
 | Menu | Simulated first position, page order, navigation, remote updates, rebind, denial, late reply, cleanup and dedicated startup. No extra requests during 120 draws. | Confirm first position, icon, tab switching, mouse and controller focus, pause behavior, frame time and traffic. |
 | U07–U26 | Simulated direct input, analog and digital navigation, keypad limits, cancellation, five-row scrolling, repeated equipment moves, payment and refinancing reviews, default warnings and empty lists | Check native bindings, mouse drag, glyphs, dialog focus and calendar labels. Test a refresh during editing on two clients. |
 | Panel | Navigation, quote and acceptance through simulated input | Check layout, translations, resolution, key conflicts and frame time. |
+
+## Notification alignment and collateral in 0.4.9.0
+
+The FS25 [TextElement drawing code](https://gdn.giants-software.com/documentation_scripting_fs25.php?version=script&category=43&class=497) applies a vertical offset of 10% of the font size at lines 1186–1194. The prior check used the text box center. The new [notification tests](../tests/notices.lua) compare the corrected text baselines with the icon and bar center. They include a final single line after a pair of lines. The [layout tests](../tests/layout.lua) check the overview at six resolutions.
+
+Run `python3 tools/test.py`. The menu tests check the final detail row in the payment and refinancing dialogs and on the sale order page. The form tests check missing and available loan limits.
+
+A separate preview comparison used 39 simulated states at 2048 × 1152. It included the field shortcut. The control row draw commands matched 0.4.8.0 in all 39 states. The comparison measured the visible bounds of text and symbols in 41 active bars. The icon, title and message in the refinancing confirmation were each within one pixel of the bar center. Across the set, visible text bounds could differ by approximately four pixels, depending on the letters in a line. The previews used a substitute font. Verify the result in FS25.
+
+The menu layout simulation covered 38 states at six resolutions with keyboard and controller inputs. The test scale factors were 0.8, 1 and 1.25. No overlap was detected.
+
+| Simulated workload | 0.4.8.0 | 0.4.9.0 |
+| --- | ---: | ---: |
+| Approximate overview draw time in Lua, ms | 0.0220 | 0.0222 |
+| Approximate collateral draw time in Lua, ms | 0.0273 | 0.0279 |
+| Overview draw calls | 90 | 90 |
+| Collateral draw calls including five images | 115 | 115 |
+| Local input and draw requests or inventory scans | 0 | 0 |
+| Initial views for four clients, total payload bytes | 448,316 | 448,316 |
+| Payment update for four clients, total payload bytes | 1,387 | 1,387 |
+
+The timing test used the median of five runs with 1,000 items. Each run used the median of nine batches of 200 draws. Host load can affect the result. Check the actual game font, graphics time and network traffic on a host and remote clients. Compare one-line and two-line messages, a warning with a counter and both collateral confirmations.
 
 ## Control sizes in 0.4.8.0
 

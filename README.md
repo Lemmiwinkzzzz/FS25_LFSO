@@ -2,7 +2,7 @@
 
 # Lemmi's Farm Systems Overhaul (LFSO)
 
-**PC · Development build 0.4.8.0 · Lemmiwinkzzzz**
+**PC · Development build 0.4.9.0 · Lemmiwinkzzzz**
 
 [Download the LFSO test package](FS25_LFSO.zip) · [Design decisions](docs/DESIGN_DECISIONS.md) · [Interface review](qa/interface.md) · [Verification](qa/verification.md)
 

@@ -61,11 +61,26 @@ end
 local bodyY,bodyBottom=178,645
 local textLeft,textRight=42,719
 local inner=619
-local function row(u,x,y,w,label,value,ink,total)
+-- Only monetary totals use the large value style. A final detail has
+-- the same type as the preceding rows and needs no bottom rule.
+local function rowValue(u,x,y,w,value,ink,total)
+    local large=total and value~="—"
+    u:line(x,y-(large and 2 or 0),w,value,large and 23 or 19,ink,"right",true)
+end
+local function row(u,x,y,w,label,value,ink,style)
+    local total=style=="total"
     local edge=floor(w*.54)
     u:line(x,y,edge-6,label,19,total and C.white or C.muted,nil,total)
-    u:line(x+edge+6,y-(total and 2 or 0),w-edge-6,value,total and 23 or 19,ink,"right",true)
-    if not total then u:box(x,y+34,w,1,C.border) end
+    rowValue(u,x+edge+6,y,w-edge-6,value,ink,total)
+    if not style then u:box(x,y+34,w,1,C.border) end
+end
+local function limitRow(u,x,y,w,d,blocked)
+    if blocked then
+        row(u,x,y,w,"Max Available Loan","Unavailable",C.red,"last")
+    else
+        local cap=F.capacity(d.score,d.overview.resale)
+        row(u,x,y,w,"Max Available Loan",P.loanLimit(cap),C.mint,"total")
+    end
 end
 local function card(u,x,y,w,h,label,compact)
     u:surface(x,y,w,h,C.tile,C.border)
@@ -265,14 +280,14 @@ local function overview(m,u,d)
         local offset=past>0 and 90 or gap
         if past>0 then row(u,42,start+106,619,"Overdue",money(past),C.red) end
         row(u,42,start+61+offset,619,"Full payoff for pending sales",money(payoff),C.red)
-        row(u,42,start+61+gap*2,619,"Total with full payoff",money(payoff+past+scheduled),C.white,true)
+        row(u,42,start+61+gap*2,619,"Total with full payoff",money(payoff+past+scheduled),C.white,"total")
     else
         row(u,42,start+61+gap,619,"Overdue",money(past),past>0 and C.red or C.white)
-        row(u,42,start+61+2*gap,619,"Due this month",money(past+scheduled),C.mint,true)
+        row(u,42,start+61+2*gap,619,"Due this month",money(past+scheduled),C.mint,"total")
     end
     row(u,719,start+61,619,"Available equipment",money(available))
     row(u,719,start+61+gap,619,"Collateral limit",rating.limit.."% of resale value")
-    row(u,719,start+61+2*gap,619,"Max Available Loan",first and "Unavailable" or P.loanLimit(F.capacity(d.score,available)),first and C.red or C.mint,true)
+    limitRow(u,719,start+61+2*gap,619,d,first)
     overviewLink(m,u,"loansLink",32,585,"View loans",function() tab(m,"loans") end)
     overviewLink(m,u,"equipmentLink",709,585,"View equipment",function()
         m.equipment={}
@@ -400,7 +415,7 @@ local function report(m,u,d)
     if nextBand then
         row(u,819,165,500,nextBand.name,nextBand.min.." points",color(nextBand.min))
         row(u,819,211,500,"Points needed",nextBand.min-d.score)
-    else u:line(819,157,460,"Highest rating reached",22,C.mint) end
+    else u:line(819,165,460,"Highest rating reached",19,C.mint) end
     if not s then
         if not u.byId[m.focus] then m.focus="tab3" end
         card(u,20,280,1340,bodyBottom-280,"Credit factors")
@@ -546,7 +561,7 @@ end
 local function pair(u,y,label,before,after,total)
     u:line(textRight,y,222,label,19,total and C.white or C.muted,nil,total)
     u:line(948,y,185,before,19,C.white,"right",total)
-    u:line(1145,y-(total and 2 or 0),181,after,total and 23 or 19,C.white,"right",true)
+    rowValue(u,1145,y,181,after,C.white,total)
     if not total then u:box(textRight,y+35,inner,1,C.border) end
 end
 local function paymentChange(old,amount,step)
@@ -627,12 +642,12 @@ local function funding(m,u,d)
         row(u,textRight,435,607,"Number of payments",floor(months/step))
         row(u,textRight,486,607,"Total interest",money(interest))
         row(u,textRight,537,607,"Early repayment fee",money(0))
-        row(u,textRight,594,607,"Total repayment",money(amount+interest),C.mint,true)
+        row(u,textRight,594,607,"Total repayment",money(amount+interest),C.mint,"total")
     end
     local ink=#P.selected==0 and C.amber or cap<amount and C.red or C.mint
     local x,y=textLeft,594
     u:line(x,y,347,old and "Collateral value" or "Max Available Loan",19,ink==C.mint and C.white or ink,nil,true)
-    u:line(x+351,y-2,268,#P.selected==0 and "—" or (old and money(cap) or P.loanLimit(cap)),23,ink,"right",true)
+    rowValue(u,x+351,y,268,#P.selected==0 and "—" or (old and money(cap) or P.loanLimit(cap)),ink,true)
     if #P.order==0 then notice(m,"Equipment","No eligible equipment is available for collateral.","warning")
     elseif #P.selected==0 then notice(m,"Collateral required","Select equipment before you review the loan.","warning")
     elseif cap<amount then notice(m,"Insufficient collateral","Select more equipment or reduce the loan amount.",true)
@@ -734,7 +749,7 @@ local function assets(m,u,d)
         row(u,857,150,481,"Available items",count)
         row(u,857,222,481,"Total resale value",d.overview.available)
         creditTerms(u,857,289,481,d,true)
-        row(u,857,432,481,"Max Available Loan",d.blocked and "Unavailable" or P.loanLimit(F.capacity(d.score,d.overview.resale)),d.blocked and C.red or C.mint,true)
+        limitRow(u,857,432,481,d,d.blocked)
         if count>0 then notice(m,"Available equipment","Only eligible equipment without an existing loan is listed.") end
     elseif recovery then
         u:icon("lock",43,603,23,C.red)
@@ -743,11 +758,11 @@ local function assets(m,u,d)
         card(u,835,70,525,273,"Repossession summary")
         row(u,857,145,481,"Repossession",deadline(l,d),C.red)
         row(u,857,206,481,"Estimated sale proceeds",money(proceeds))
-        row(u,857,267,481,"Estimated cash returned",money(max(0,proceeds-l.amount)),C.mint,true)
+        row(u,857,267,481,"Estimated cash returned",money(max(0,proceeds-l.amount)),C.mint,"total")
         card(u,835,355,525,bodyBottom-355,"Pay in full to cancel repossession")
         row(u,857,432,481,"Available cash",money(d.cash))
         row(u,857,494,481,"Full payoff amount",money(l.amount))
-        row(u,857,556,481,"Cash after payoff",money(d.cash-l.amount),d.cash<l.amount and C.red or C.mint,true)
+        row(u,857,556,481,"Cash after payoff",money(d.cash-l.amount),d.cash<l.amount and C.red or C.mint,"total")
         notice(m,"Risk of cargo loss","Ensure all marked equipment is unattached and all cargo is unloaded to avoid unintended losses.",true)
         notice(m,"Repossession",deadline(l,d)..". Pay the full balance before the sale to stop repossession.")
         notice(m,"Full payment","Full payment releases the collateral. The default stays on your credit record.")
@@ -765,7 +780,7 @@ local function assets(m,u,d)
             u:surface(857,289,481,96,C.inset)
             u:line(871,302,453,"Highlighted item",17,C.muted)
             u:wrappedLine(871,332,453,entry and entry.name or "Unavailable",C.white,19)
-            row(u,857,432,481,"Sale order",current.." of "..count,C.mint,true)
+            row(u,857,432,481,"Sale order",current.." of "..count,C.mint,"last")
         end
         action(m,"primary","Save order",function() go(m,"saveorder") end)
     else
@@ -777,7 +792,7 @@ local function assets(m,u,d)
         local ink=#P.selected==0 and C.amber or cap<P.amount and C.red or C.mint
         u:line(857,432,267,P.loan and "Collateral value" or "Max Available Loan",19,ink==C.mint and C.white or ink,nil,true)
         local displayedCap=P.loan and money(cap) or P.loanLimit(cap)
-        u:line(1133,430,205,#P.selected==0 and "—" or displayedCap,23,ink,"right",true)
+        rowValue(u,1133,432,205,#P.selected==0 and "—" or displayedCap,ink,true)
         u:box(857,483,481,1,C.edge)
         u:line(857,507,115,"Calculation",18,C.muted)
         u:line(979,507,359,#P.selected==0 and "—" or
@@ -834,7 +849,7 @@ local function detail(m,u,d)
         row(u,textLeft,390,inner,"Payment frequency",frequencies or "—")
         row(u,textLeft,435,inner,"Base fee",can and money(100000) or "—")
         row(u,textLeft,480,inner,"2% of the loan balance",can and money(percentage) or "—")
-        row(u,textLeft,525,inner,"Cash fee",can and money(100000+percentage) or "—",can and C.white or C.muted,true)
+        row(u,textLeft,525,inner,"Cash fee",can and money(100000+percentage) or "—",can and C.white or C.muted,"total")
         if can then
             action(m,"primary","Refinance loan",function() loanForm(m,l) end)
             notice(m,"Refinancing","Compare the new cost with the cost of the remaining payments before you accept.")
@@ -867,7 +882,7 @@ local function detail(m,u,d)
     row(u,textRight,440,inner,"Annual interest rate",l.rate.."%")
     row(u,textRight,490,inner,"Early repayment fee",money(0))
     row(u,textRight,540,inner,"Remaining interest",l.total and money(l.total-l.amount) or "—")
-    row(u,textRight,594,inner,"Total remaining repayment",l.total and money(l.total) or "—",C.white,true)
+    row(u,textRight,594,inner,"Total remaining repayment",l.total and money(l.total) or "—",C.white,"total")
     if l.total then
         notice(m,"Repayment",money(l.total).." includes the "..money(l.amount).." balance and "..money(l.total-l.amount).." in interest.")
     end
@@ -982,7 +997,7 @@ local function payment(m,u,d)
         row(u,719,354,474,"Total payment today",money(P.pay))
         row(u,719,417,474,"Cash after payment",money(d.cash-P.pay),C.mint)
         row(u,185,501,1008,"Interest saved",savedMoney,C.mint)
-        row(u,185,556,1008,"Collateral",#l.items==0 and "None" or full and "Released" or "Unchanged",C.white,true)
+        row(u,185,556,1008,"Collateral",#l.items==0 and "None" or full and "Released" or "Unchanged",C.white,"last")
         action(m,"primary","Confirm payment",valid and function() go(m,"confirm") end or nil)
         return
     end
@@ -994,14 +1009,14 @@ local function payment(m,u,d)
     u:box(textLeft,342,inner,1,C.border)
     row(u,textLeft,393,inner,"Full payoff amount",money(l.amount))
     row(u,textLeft,486,inner,"Early repayment fee",money(0))
-    row(u,textLeft,594,inner,"Total payment today",money(P.pay),C.white,true)
+    row(u,textLeft,594,inner,"Total payment today",money(P.pay),C.white,"total")
     comparison(u,"Current loan","After payment")
     pair(u,299,"Payments remaining",l.paymentCount or "—",count or "—")
     pair(u,372,"Final payment date",l.monthsLeft and date(d,l.monthsLeft) or "—",
         left and (left==0 and "Today" or date(d,left)) or "—")
     pair(u,445,"Remaining interest",l.total and money(l.total-l.amount) or "—",nextInterest and money(nextInterest) or "—")
     row(u,textRight,518,607,"Time saved",savedTime)
-    row(u,textRight,594,607,"Interest saved",savedMoney,C.mint,true)
+    row(u,textRight,594,607,"Interest saved",savedMoney,C.mint,"total")
     notice(m,valid and (full and "Full payment" or "Extra payment") or "Payment amount",msg,not valid)
     notice(m,"Early repayment","There is no fee for an extra payment or full payoff.")
     if #l.items>0 then notice(m,"Collateral","Full payment releases the collateral. A partial payment keeps it on the loan.") end
@@ -1040,7 +1055,7 @@ local function offer(m,u,d)
         row(u,719,354,474,"Refinancing fee",money(q.fee))
         row(u,719,417,474,"Cash after refinancing",money(d.cash-q.fee),d.cash<q.fee and C.red or C.mint)
         row(u,185,501,1008,"Net Loan Cost (includes fee)",change(q.netCost),costTone(q.netCost))
-        row(u,185,556,1008,"Collateral",added.." Added, "..removed.." Removed",C.white,true)
+        row(u,185,556,1008,"Collateral",added.." Added, "..removed.." Removed",C.white,"last")
     else
         u:surface(20,70,1340,96,C.tile,C.border)
         local amounts={d.cash,q.amount,d.cash+q.amount}
@@ -1058,15 +1073,15 @@ local function offer(m,u,d)
         u:line(55,283,367,"Over "..years(q.term),18,C.muted)
         row(u,41,370,395,"First payment",date(d,q.step))
         row(u,41,462,395,"Final payment",date(d,q.term))
-        row(u,41,566,395,intervals[q.step].." payment",money(q.payment),C.mint,true)
+        row(u,41,566,395,intervals[q.step].." payment",money(q.payment),C.mint,"total")
         creditTerms(u,493,230,395,d,false)
         row(u,493,370,395,"Total interest",money(q.totalInterest))
         row(u,493,462,395,"Early repayment fee",money(0))
-        row(u,493,566,395,"Total repayment",money(q.amount+q.totalInterest),C.mint,true)
+        row(u,493,566,395,"Total repayment",money(q.amount+q.totalInterest),C.mint,"total")
         creditTerms(u,945,230,395,d,true)
         row(u,945,370,395,"Items selected",#q.items)
         row(u,945,462,395,"Total resale value",money(q.resale))
-        row(u,945,566,395,"Collateral value",money(q.cap),C.mint,true)
+        row(u,945,566,395,"Collateral value",money(q.cap),C.mint,"total")
         if q.excess then notice(m,"Excess collateral","The collateral value exceeds the loan by "..money(q.cap-q.amount)..".","warning") end
         notice(m,"Collateral","Equipment used as collateral cannot be sold or traded until it is released.")
         notice(m,"Default risk","If the loan enters default, the farm can lose the collateral.","warning")

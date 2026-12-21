@@ -43,6 +43,16 @@ return function(fixture,m)
         end
         m.lfsoBody:draw()
         near(dial.w*width,2*dial.h*height)
+        -- Compare the baselines from the actual overview with its bar centers.
+        local labels=0
+        for _,r in ipairs(m.ui.draws) do
+            if r.noticeCenter and r.text then
+                local mid=(r.ty+(r.ty2 or r.ty))/2+r.font*.4
+                near(mid,1-r.noticeCenter/760)
+                labels=labels+1
+            end
+        end
+        assert(labels>=3)
         assert(icons>=5)
         local function checkRow()
             local row=m.ui.prompts
