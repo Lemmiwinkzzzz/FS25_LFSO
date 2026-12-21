@@ -193,6 +193,20 @@ function fixture:verify()
     assert(self.loads==1 and #menu.pageFrames==4)
     self.open=true
     menu.currentPage=p
+    local register,removeEvents=g_inputBinding.registerActionEvent,g_inputBinding.removeActionEventsByTarget
+    local releases={}
+    function g_inputBinding:registerActionEvent(action,target,fn,up,down,always,...)
+        if up and not down and not always then
+            releases[action]={target=target,fn=fn}
+        end
+        return register(self,action,target,fn,up,down,always,...)
+    end
+    function g_inputBinding:removeActionEventsByTarget(target)
+        for key,event in pairs(releases) do
+            if event.target==target then releases[key]=nil end
+        end
+        return removeEvents(self,target)
+    end
     p:onFrameOpen()
     assert(not nativePanel.visible and #p.buttons==0)
     local P=LFSOPanel
@@ -208,7 +222,12 @@ function fixture:verify()
         end
     end
     local function input(key,value)
-        assert(menu:inputEvent(InputAction["MENU_"..key],value or 1,false),key)
+        local action=InputAction["MENU_"..key]
+        assert(menu:inputEvent(action,value or 1,false),key)
+        if key:match("^LIST_PAGE") then
+            local event=assert(releases[action])
+            event.fn(event.target,action,0)
+        end
         draw()
     end
     local function click(id)
@@ -282,14 +301,59 @@ function fixture:verify()
     input("BACK")
     input("BACK")
     assert(p.page=="home")
-    click("report")
+    assert(not p.ui.byId.report and not p.ui:at(839,244))
+    p:mouseEvent(839/1380,1-244/760,true,false,1,false)
+    p:mouseEvent(839/1380,1-244/760,false,true,1,false)
+    assert(p.page=="home")
+    click("tab3")
     assert(p.page=="credit" and P.data.credit.snapshot.history==50)
     seq=LFSORuntime.core.sequence
+    fixture.gamepad=true
+    local function axis(key,value,analog)
+        assert(g_gui:onMenuInput(InputAction["MENU_AXIS_"..key],value,0,analog))
+        draw()
+    end
+    for i=2,5 do
+        axis("UP_DOWN",-1,false)
+        assert(p.factor==i and p.focus=="factor"..i and p.ui.byId[p.focus].group=="factors")
+    end
+    axis("UP_DOWN",-1,false)
+    assert(p.factor==5 and p.focus=="factor5")
+    axis("UP_DOWN",-1,true)
+    assert(p.factor==5 and p.focus=="message")
+    axis("UP_DOWN",1,true)
+    assert(p.focus=="factor5")
+    for i=4,1,-1 do
+        axis("UP_DOWN",1,false)
+        assert(p.factor==i and p.focus=="factor"..i)
+    end
+    local report=P.data.credit
+    local saved=report.rows
+    report.rows={}
+    for i=1,9 do report.rows[i]={month=i,event="Paid",change=1} end
+    p:refresh()
+    axis("LEFT_RIGHT",1,true)
+    assert(p.focus=="history")
+    axis("UP_DOWN",-1,false)
+    assert(p.factor==1 and p.history==2)
+    axis("LEFT_RIGHT",-1,true)
+    assert(p.focus=="factor1")
+    report.rows=saved
+    fixture.gamepad=false
     for i=1,5 do
         click("factor"..i)
         assert(p.factor==i and LFSORuntime.core.sequence==seq)
     end
     input("BACK")
+    assert(p.page=="home" and not menu.exits)
+    fixture.gamepad=true
+    input("BACK")
+    assert(menu.exits==1)
+    fixture.gamepad=false
+    input("BACK")
+    assert(menu.exits==2)
+    clickAction("back")
+    assert(menu.exits==3)
     input("CANCEL")
     assert(p.page=="new" and not p.primary)
     input("ACCEPT")
@@ -305,18 +369,14 @@ function fixture:verify()
     input("AXIS_UP_DOWN",1)
     assert(p.focus=="amount")
     fixture.gamepad=true
-    local function stick(action,value,analog)
-        assert(g_gui:onMenuInput(InputAction["MENU_AXIS_"..action],value,0,analog))
-        draw()
-    end
-    stick("UP_DOWN",-1,true)
+    axis("UP_DOWN",-1,true)
     assert(p.focus=="term")
-    stick("LEFT_RIGHT",1,true)
+    axis("LEFT_RIGHT",1,true)
     assert(P.term==2)
-    stick("LEFT_RIGHT",1,false)
+    axis("LEFT_RIGHT",1,false)
     assert(P.term==3)
-    stick("LEFT_RIGHT",-1,false)
-    stick("UP_DOWN",1,true)
+    axis("LEFT_RIGHT",-1,false)
+    axis("UP_DOWN",1,true)
     assert(p.focus=="amount")
     input("ACCEPT")
     assert(p.pad and p.pad.maximum==0 and p.pad:valid())
@@ -432,8 +492,10 @@ function fixture:verify()
     P:toggle(false)
     assert(not P.data and not p.primary and not p.photos and #p.ui.prompts==1)
     clickAction("back")
-    assert(menu.exits==1)
+    assert(menu.exits==4)
     p:onFrameClose()
+    assert(not next(releases) and not p.triggers)
+    g_inputBinding.registerActionEvent,g_inputBinding.removeActionEventsByTarget=register,removeEvents
     assert(nativePanel.visible and #p.buttons==0)
     assert(not P.visible and not P.data and not p.ui and menu.inputEvent==no)
     assert(not LFSORuntime.core.sessions[LFSOFarm])
@@ -444,7 +506,7 @@ function fixture:verify()
     assert(P.note=="Farm manager permission required" and not p.primary and not P.data)
     assert(#p.ui.prompts==1)
     clickAction("back")
-    assert(menu.exits==2)
+    assert(menu.exits==5)
     p:onFrameClose()
     assert(not nativePanel.visible)
     nativePanel.visible=true
@@ -456,15 +518,25 @@ function fixture:verify()
     g_client,g_server = {getServerConnection=function() return conn end},nil
     p:onFrameOpen()
     assert(P.waiting and not p.primary and requests[1]=="1|view|")
-    p:onFrameClose()
+    local previousBack=menu.onClickBack
+    function menu:onClickBack() p:onFrameClose() end
+    assert(menu:inputEvent(InputAction.MENU_BACK,1,false))
+    assert(not p.ui and not p.triggers and nativePanel.visible)
+    menu.onClickBack=previousBack
     assert(requests[2]=="1|close|")
     P:receive({farm=1,token=42,items={},loans={},score=620,cash=0,month=1})
     assert(P.data==nil and p.ui==nil)
     p:onFrameOpen()
     P:receive({farm=1,openId=1,token=42,items={},loans={},score=640,cash=0,month=1})
     assert(P.waiting and not P.data,"A previous tab replaced the new request")
+    fixture.gamepad=true
+    assert(menu:inputEvent(InputAction.MENU_LIST_PAGE_NEXT,1,false))
     P:receive({farm=1,openId=2,token=43,items={},loans={},score=620,cash=0,month=1})
     assert(P.data.score==620 and P.data.overview.count==0)
+    assert(menu:inputEvent(InputAction.MENU_LIST_PAGE_END_GAMEPAD,1,false))
+    assert(p.page=="home","A trigger held over a server reply changed the tab")
+    assert(menu:inputEvent(InputAction.MENU_LIST_PAGE_NEXT,0,false))
+    fixture.gamepad=false
     click("loansLink")
     assert(not p.ui.byId.loan1 and p.page=="loans")
     input("CANCEL")

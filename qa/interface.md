@@ -33,6 +33,14 @@ Use the center of the bar to position the icon, title, message and selection cou
 
 Use 19 logical units for the regular label and bold value in a detail row. Apply this rule to the collateral count, release status, sale order and unavailable loan limit. Keep the last detail row free of a bottom line. Use 23 units for the amount in a monetary total. If a dash replaces the amount in a detail panel, use 19 units.
 
+## Equipment, loan details and controls in 0.4.10.0
+
+- On Available equipment, the heading starts at the left edge of the first image. The table uses the space for the sale order and the selection mark on the other screens. Show five rows before scrolling. Keep the Credit score panel above Borrowing capacity.
+- Keep the center of the image frame on the center of the row. Use a 128 × 86 frame on Available equipment and a 112 × 74 frame on the other equipment lists. Use the proportions of the visible part of the texture.
+- On Loan details, put the count and Change collateral sale order in a separate row below both panels. Check the count when a loan has zero, one and several items. Only an active loan with at least two items has a sale order control.
+- The Overview gauge has no action. The Credit report tab opens the report. The left stick enters or leaves the factor list. D-pad up and down change the factor and the details together. The message and history controls keep their own D-pad actions.
+- Check that each LT or RT press gives one tab or one row change. Hold the trigger across a server reply. Release the trigger and press again. Check B and Esc from a dialog, the loan list, Credit report and Overview.
+
 ## Layout reference
 
 The design grid is 1380 × 760 logical units. The page fills the area to the right of the game tab rail down to the bottom edge. The grid does not specify a fixed screen resolution.
@@ -40,6 +48,6 @@ The design grid is 1380 × 760 logical units. The page fills the area to the rig
 - Keep 20 units at each page edge. Use 22 units of horizontal padding for panel titles. The two main form panels are 663 units wide with 14 units between them.
 - Use 28 units for the page title, 23 for section titles, 19 for regular rows, 17 for table headings and 29 for summary amounts. Allow smaller labels on scales. Use a larger amount for cash after payments.
 - Leave 12 units between the end of a main panel and the message bar. Use mint for a positive state, blue for information, amber for caution and red for a critical issue. Pair color with words, signs or a symbol.
-- Keep one action per prompt. LT and RT change tabs or move a row. Read the label size, font weight, controller symbol width and height, and keyboard symbol text size from the game menu. Use 17 units of bold text and 28 units per symbol as fallback values. Keep the gaps equal. Reduce the gaps first. Scale the row together only if it still exceeds the available width or height.
+- Keep one action per prompt. LT and RT change tabs or move a row. Read the label size, font weight, controller symbol width and height, and keyboard symbol text size from the game menu. Use uppercase labels. Center the symbols and labels at half the native panel height. The right margin is 12 logical units. At a reference height of 1080 pixels, the fallback sizes are 16 pixels for text, 30 pixels for the control canvas and 40 pixels for the row. Use 72% of the canvas for face buttons. The ring occupies 58 of the 64 source pixels. Keep the gaps equal. Reduce the gaps first. Scale the row together only if it still exceeds the available width or height.
 
 See [verification](verification.md) for the test scope and live checks.

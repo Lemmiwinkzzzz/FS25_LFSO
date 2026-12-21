@@ -58,6 +58,9 @@ return function(fixture,m)
             local row=m.ui.prompts
             assert(row.size>0 and row[#row].command=="back")
             near(row.dx*width,row.dy*height)
+            near(row.y,0)
+            near(row.height*height,nativeHeight)
+            near(row.center*height,nativeHeight/2)
             local right=rail/width
             for i,p in ipairs(row) do
                 assert(p.x>=right and p.width>0)
@@ -69,7 +72,7 @@ return function(fixture,m)
                     end
                 end
             end
-            near(right*width,width-(width-rail)*20/1380)
+            near(right*width,width-(width-rail)*12/1380)
             return row
         end
         checkRow()

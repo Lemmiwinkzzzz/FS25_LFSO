@@ -36,8 +36,9 @@ function C:icon(key,x,y,size,ink)
     self.draws[#self.draws+1]={x=x,y=y,w=size,h=size,icon=key,color=ink or col.lime}
 end
 -- The image frame is part of the row. It never receives separate focus.
-function C:equipment(x,y,item,stroke)
-    local r={x=x,y=y,w=106,h=68,photo=true,color=stroke or col.frame}
+function C:equipment(x,mid,item,stroke,large)
+    local w,h=large and 128 or 112,large and 86 or 74
+    local r={x=x,y=mid-h/2,w=w,h=h,photo=true,color=stroke or col.frame}
     if item then
         self.photos=self.photos or {}
         self.photos[item]=r
@@ -183,14 +184,17 @@ function C:beginModal(source,x,y,w,h)
 end
 
 local function drawPhoto(r,art,cx,cy,dx,dy)
-    -- Preserve the square store icon inside a recessed landscape frame.
-    stamp(art,"keyRound",cx-53*dx,cy-34*dy,106*dx,68*dy,r.color)
-    stamp(art,"keyRound",cx-51*dx,cy-32*dy,102*dx,64*dy,col.footer)
-    stamp(art,"keyRound",cx-49*dx,cy-30*dy,98*dx,60*dy,col.photo)
+    local x,y,w,h=cx-r.w*dx/2,cy-r.h*dy/2,r.w*dx,r.h*dy
+    stamp(art,"keyRound",x,y,w,h,r.color)
+    stamp(art,"keyRound",x+2*dx,y+2*dy,w-4*dx,h-4*dy,col.footer)
+    stamp(art,"keyRound",x+4*dx,y+4*dy,w-8*dx,h-8*dy,col.photo)
     local image=r.image
     if image and (not getIsOverlayReady or getIsOverlayReady(image.overlayId)) then
-        image:setPosition(cx-30*dx,cy-30*dy)
-        image:setDimension(60*dx,60*dy)
+        local ratio=image.lfsoRatio or 1
+        local size=math.min((r.w-10)/ratio,r.h-10)
+        local iw,ih=size*ratio*dx,size*dy
+        image:setPosition(cx-iw/2,cy-ih/2)
+        image:setDimension(iw,ih)
         image:render()
     else
         stamp(art,"dash",cx-12*dx,cy-12*dy,24*dx,24*dy,col.muted)
@@ -302,7 +306,7 @@ end
 -- do not add stops to directional navigation or change the selected row.
 function C:prompt(icon,key,label,command,disabled)
     local list=self.prompts
-    local prompt={icon=icon,key=key,label=label,command=command,disabled=disabled}
+    local prompt={icon=icon,key=key,label=string.upper(label),command=command,disabled=disabled}
     list[#list+1]=prompt
     return prompt
 end
@@ -322,10 +326,10 @@ local function promptMetrics(list,dx,dy)
     local buttons=g_inGameMenu and g_inGameMenu.menuButton
     local button=buttons and buttons[1]
     local size=button and button.textSize
-    if type(size)~="number" or not (size>0) then size=17*dy end
+    if type(size)~="number" or not (size>0) then size=16/1080 end
     local bold=not button or button.textBold~=false
     local keySize=size
-    local iw,ih=28*dx,28*dy
+    local iw,ih=30/1080*dx/dy,30/1080
     if button and list.gamepad then
         local icon=button.iconSize
         if icon and type(icon[1])=="number" and type(icon[2])=="number" and icon[1]>0 and icon[2]>0 then
@@ -338,20 +342,27 @@ local function promptMetrics(list,dx,dy)
             keySize=height*factor
         end
     end
-    return size,bold,iw,ih,keySize
+    local panel=g_inGameMenu and g_inGameMenu.buttonsPanel
+    local height=panel and panel.absSize and panel.absSize[2]
+    if type(height)~="number" or height<=0 or height>42/760 then height=40/1080 end
+    return size,bold,iw,ih,keySize,height
 end
 
+local faceButton={A=true,B=true,X=true,Y=true}
 local function layoutPrompts(list,x,top,w,h,dx,dy,resize)
-    local size,bold,iw,ih,keySize=promptMetrics(list,dx,dy)
+    local size,bold,iw,ih,keySize,height=promptMetrics(list,dx,dy)
     setTextBold(bold)
     if not resize and list.textSize==size and list.bold==bold and list.iconWidth==iw
-        and list.iconHeight==ih and list.keySize==keySize then return end
+        and list.iconHeight==ih and list.keySize==keySize and list.height==height then return end
     list.textSize,list.bold,list.iconWidth,list.iconHeight,list.keySize=size,bold,iw,ih,keySize
 
-    local total,inner,gap,limit=0,9*dx,26*dx,1340*w
+    local total,inner,gap,limit=0,8*dx,26*dx,1356*w
     for _,p in ipairs(list) do
         if list.gamepad then
-            p.symbol=p.icon=="both" and 2*iw+4*dx or iw
+            -- The face rings occupy less of a native glyph than the stick.
+            p.factor=faceButton[p.icon] and .72 or 1
+            p.symbol=iw*p.factor
+            if p.icon=="both" then p.symbol=2*iw+4*dx+getTextWidth(size,"/") end
         else
             if not bold then setTextBold(true) end
             p.symbol=getTextWidth(keySize,p.key)
@@ -366,27 +377,31 @@ local function layoutPrompts(list,x,top,w,h,dx,dy,resize)
         total=total+gap*(#list-1)
     end
     local tallest=math.max(size,list.gamepad and ih or keySize)
-    local scale=math.min(1,limit/total,40*h/tallest)
-    local cursor=x+1360*w-total*scale
+    local scale=math.min(1,limit/total,height/tallest)
+    local cursor=x+1368*w-total*scale
     list.size,list.keyFont=size*scale,keySize*scale
     list.iw,list.ih=iw*scale,ih*scale
     list.dx,list.dy,list.gap=dx*scale,dy*scale,gap*scale
-    list.center=top-739*h
-    list.height=math.max(34*h,tallest*scale)
-    list.y=list.center-list.height/2
+    list.height,list.y=height,top-760*h
+    list.center=list.y+height/2
     for _,p in ipairs(list) do
         p.x,p.width=cursor,p.width*scale
         p.labelX=p.x+(p.symbol+inner)*scale
-        if p.field then p.field.x,p.field.w=(p.x-x)/w,p.width/w end
+        if p.field then
+            p.field.x,p.field.w=(p.x-x)/w,p.width/w
+            p.field.y,p.field.h=760-height/h,height/h
+        end
         cursor=p.x+p.width+list.gap
     end
 end
 
 local function drawPrompts(list,art,focus)
     local dx,dy,size=list.dx,list.dy,list.size
-    local baseline=list.center-size*.44
-    local iconY=list.center-list.ih/2
-    for _,p in ipairs(list) do
+    local baseline=list.center-size*.36
+    for i,p in ipairs(list) do
+        if i>1 then
+            drawFilledRect(p.x-list.gap/2,list.center-size*.6,dx,size*1.2,1,1,1,.12)
+        end
         local active=p.field and p.field.id==focus
         if active then
             drawFilledRect(p.labelX,baseline-6*dy,p.x+p.width-p.labelX,2*dy,
@@ -395,12 +410,18 @@ local function drawPrompts(list,art,focus)
         local ink=p.disabled and col.muted or col.lime
         if list.gamepad then
             local pair=p.icon=="both"
-            stamp(art,pair and "LT" or p.icon,p.x,iconY,list.iw,list.ih,ink)
-            if pair then stamp(art,"RT",p.x+list.iw+4*dx,iconY,list.iw,list.ih,ink) end
+            local iw,ih=list.iw*p.factor,list.ih*p.factor
+            local iconY=list.center-ih/2
+            stamp(art,pair and "LT" or p.icon,p.x,iconY,iw,ih,ink)
+            if pair then
+                setTextColor(ink[1],ink[2],ink[3],1)
+                renderText(p.x+iw+2*dx,baseline,size,"/")
+                stamp(art,"RT",p.labelX-8*dx-iw,iconY,iw,ih,ink)
+            end
         else
             if not list.bold then setTextBold(true) end
             setTextColor(ink[1],ink[2],ink[3],1)
-            renderText(p.x,list.center-list.keyFont*.44,list.keyFont,p.key)
+            renderText(p.x,list.center-list.keyFont*.36,list.keyFont,p.key)
             if not list.bold then setTextBold(false) end
         end
         ink=p.disabled and col.muted or active and col.lime or col.white
@@ -486,7 +507,7 @@ function C:draw(area,focus,overlay,art)
         setTextAlignment(RenderText.ALIGN_LEFT)
         if self.modal then x,top,w,h=transform(area,false) end
         layoutPrompts(self.prompts,x,top,w,h,dx,dy,resize)
-        drawFilledRect(x,top-760*h,1380*w,42*h,col.footer[1],col.footer[2],col.footer[3],1)
+        drawFilledRect(x,self.prompts.y,1380*w,self.prompts.height,0,0,0,1)
         drawPrompts(self.prompts,art,focus)
     end
     setTextBold(false)

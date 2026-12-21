@@ -41,8 +41,8 @@ local function color(score)
     if score<800 then return C.mint end
     return C.blue
 end
-local function gauge(u,x,y,score)
-    u:line(x,y,230,"Credit score",18,C.white,"center",true)
+local function gauge(u,x,y,score,hasTitle)
+    if not hasTitle then u:line(x,y,230,"Credit score",18,C.white,"center",true) end
     local angle=(score-300)*math.pi/550
     u.draws[#u.draws+1]={gauge=true,x=x+9,y=y+24,w=212,h=106,
         dx=-97*math.cos(angle),dy=97*math.sin(angle)-53}
@@ -86,9 +86,10 @@ local function card(u,x,y,w,h,label,compact)
     u:surface(x,y,w,h,C.tile,C.border)
     u:line(x+22,y+(compact and 8 or 14),w-44,label,23,C.white,nil,true)
 end
-local function form(u,left,right)
-    card(u,20,bodyY,663,bodyBottom-bodyY,left)
-    card(u,697,bodyY,663,bodyBottom-bodyY,right)
+local function form(u,left,right,bottom)
+    local height=(bottom or bodyBottom)-bodyY
+    card(u,20,bodyY,663,height,left)
+    card(u,697,bodyY,663,height,right)
 end
 local function summary(u,cells,top)
     top=top or 70
@@ -192,7 +193,7 @@ local function header(m,u)
     local page=m.page
     local tabs=page=="home" or page=="loans" or page=="credit"
     local captions={new=P.loan and "Refinance loan" or "New cash loan",detail="Loan details",
-        collateral="Select collateral",order="Sale order",recovery="Repossession",
+        collateral="Select collateral",order="Collateral sale order",recovery="Repossession",
         offer=P.loan and "Review refinancing" or "Review cash loan",payment="Make a payment",confirm="Review payment"}
     u:box(0,0,1380,58,C.header)
     u:box(0,57,1380,1,C.border)
@@ -264,12 +265,10 @@ local function overview(m,u,d)
     u:line(401,top+40,268,money(d.cash),24,C.white,nil,true)
     u:line(401,top+89,268,"Total loan balance",18,C.muted)
     u:line(401,top+112,268,d.overview.balance,24,C.white,nil,true)
-    gauge(u,725,top+10,d.score)
-    u:field("report",710,top+4,255,162,function() credit(m) end)
+    gauge(u,724,top+10,d.score)
     u:line(1004,top+19,323,"Credit terms",22,C.white,nil,true)
     row(u,1004,top+63,330,"Annual interest rate",rating.rate.."%",C.mint)
     row(u,1004,top+107,330,"Collateral limit",rating.limit.."%",C.mint)
-    u:icon("arrow",952,top+73,24,C.mint)
     local start=top+182
     local height=bodyBottom-start
     card(u,20,start,663,height,"Payment summary")
@@ -425,6 +424,10 @@ local function report(m,u,d)
     end
     if not r.points then r.points=F.points(s) end
     local k=m.factor or 1
+    local function moveFactor(step)
+        m.factor=max(1,min(#factors,k+step))
+        focus(m,"factor"..m.factor)
+    end
     if m.lastFactor~=k then m.msg,m.lastFactor=1,k end
     card(u,20,280,689,bodyBottom-280,"Credit factors",true)
     u:surface(34,320,661,34,C.inset)
@@ -440,7 +443,8 @@ local function report(m,u,d)
         u:line(48,y+15,325,name,19,k==i and C.white or C.muted,nil,k==i)
         u:line(381,y+15,95,weights[i].."%",19,C.white,"right",true)
         u:line(488,y+15,188,points(r.points[i]),19,k==i and C.mint or C.white,"right",true)
-        u:field("factor"..i,34,y,661,53,function() m.factor=i end).framed=true
+        local field=u:field("factor"..i,34,y,661,53,function() m.factor=i end,nil,moveFactor)
+        field.framed,field.group,field.current=true,"factors","factor"..k
     end
     card(u,725,280,635,bodyBottom-280,factors[k],true)
     local x,w=747,591
@@ -677,6 +681,30 @@ function V.capacity()
     return F.capacity(P.data.score,P.resale),P.resale
 end
 
+local function equipmentSummary(u,d,count)
+    local band=F.nextRating(d.score)
+    card(u,900,70,460,269,"Credit score")
+    gauge(u,909,112,d.score,true)
+    u:box(1137,136,1,134,C.edge)
+    if band then
+        u:line(1160,145,178,"Next rating",17,C.muted)
+        u:line(1160,171,178,band.name,20,color(band.min),nil,true)
+        u:line(1160,212,178,"Required score",17,C.muted)
+        u:line(1160,238,178,band.min.." / 850",20,C.white,nil,true)
+    else
+        u:line(1160,173,178,"Highest rating",17,C.muted)
+        u:line(1160,202,178,F.rating(d.score).name,20,color(d.score),nil,true)
+    end
+    u:box(922,283,416,1,C.border)
+    local tip=band and "At "..band.min.." points, the collateral limit rises to "..band.limit.."%."
+        or "Your credit score gives you the highest collateral limit."
+    u:line(922,299,416,tip,17,C.white)
+    card(u,900,352,460,bodyBottom-352,"Borrowing capacity")
+    row(u,922,415,416,"Available items",count)
+    row(u,922,467,416,"Total resale value",d.overview.available)
+    row(u,922,519,416,"Collateral limit",F.rating(d.score).limit.."%",C.mint)
+    limitRow(u,922,582,416,d,d.blocked)
+end
 local function assets(m,u,d)
     local l=P.loan
     local recovery=m.page=="recovery"
@@ -687,13 +715,23 @@ local function assets(m,u,d)
     local current=min(count,m.asset or 1)
     local limit=5
     scrollTo(m,current,count,limit)
-    card(u,20,70,799,bodyBottom-70,(readOnly or m.page=="collateral") and "Available equipment" or "Collateral")
-    u:line(554,88,240,count==0 and "0 items" or m.offset.."–"..min(count,m.offset+limit-1).." of "..count,18,C.muted,"right")
-    u:surface(35,120,753,53,C.inset)
-    if not readOnly then u:line(38,135,112,"Sale order",17,C.muted,"center",true) end
-    u:line(329,135,260,"Equipment",17,C.muted,nil,true)
-    u:line(601,135,175,"Resale value",17,C.muted,"right",true)
-    local stride=85
+    local range=count==0 and "0 items" or m.offset.."–"..min(count,m.offset+limit-1).." of "..count
+    local firstY,stride,width=175,85,753
+    if readOnly then
+        firstY,stride,width=130,102,824
+        u:surface(20,70,864,bodyBottom-70,C.tile,C.border)
+        u:surface(35,82,width,44,C.inset)
+        u:line(46,94,115,"Equipment",17,C.muted,nil,true)
+        u:line(171,94,330,range,17,C.muted)
+        u:line(670,94,176,"Resale value",17,C.muted,"right",true)
+    else
+        card(u,20,70,799,bodyBottom-70,m.page=="collateral" and "Available equipment" or "Collateral")
+        u:line(554,88,240,range,18,C.muted,"right")
+        u:surface(35,120,width,53,C.inset)
+        u:line(38,135,112,"Sale order",17,C.muted,"center",true)
+        u:line(329,135,260,"Equipment",17,C.muted,nil,true)
+        u:line(601,135,175,"Resale value",17,C.muted,"right",true)
+    end
     local ranked,proceeds,marked=0,0,0
     for i=recovery and 1 or m.offset,recovery and count or min(count,m.offset+limit-1) do
         local idx=not recovery and list[i] or nil
@@ -706,29 +744,31 @@ local function assets(m,u,d)
         if risk then proceeds,marked=proceeds+(value or 0),marked+1 end
         if selected then ranked=(order or recovery) and i or P.selectionRank[idx] end
         if i>=m.offset and i<m.offset+limit then
-            local y=175+(i-m.offset)*stride
+            local y=firstY+(i-m.offset)*stride
+            local mid=y+(stride-3)/2
             local colorName=risk and C.red or selected and not recovery and C.mint or C.muted
             local focused=m.focus=="asset"..i
             if focused or (selected and (not recovery or risk)) then
-                u:surface(35,y,753,stride-3,risk and C.alert or focused and C.focus or C.green,nil,"asset"..i)
+                u:surface(35,y,width,stride-3,risk and C.alert or focused and C.focus or C.green,nil,"asset"..i)
             end
             if risk then u:box(35,y,5,stride-3,C.red) end
-            if not selected and not focused and i+1<min(count+1,m.offset+limit) then u:box(42,y+stride-2,740,1,C.border) end
-            u:line(55,y+29,78,selected and ranked or "",20,colorName,"center",true)
+            if not selected and not focused and i+1<min(count+1,m.offset+limit) then u:box(42,y+stride-2,width-14,1,C.border) end
+            if not readOnly then u:line(55,mid-12,78,selected and ranked or "",20,colorName,"center",true) end
             if risk then
                 u:icon("lock",156,y+27,28,C.red)
             elseif not order and not recovery and not readOnly then
                 u:icon(selected and "checked" or "unchecked",156,y+27,28,colorName)
             end
             if selected and not m.gamepad and not recovery then u:icon("drag",115,y+29,24,C.muted) end
-            u:equipment(204,y+7,item,risk and C.red or selected and not recovery and C.selected or C.frame)
-            u:wrappedLine(329,y+17,259,item and item.name or "Unavailable",risk and C.red or selected and not recovery and C.mint or C.white,19)
-            u:line(595,y+29,180,value and money(value) or "—",19,C.white,"right",true)
+            u:equipment(readOnly and 46 or 200,mid,item,risk and C.red or selected and not recovery and C.selected or C.frame,readOnly)
+            u:wrappedLine(readOnly and 194 or 329,mid-24,readOnly and 450 or 259,item and item.name or "Unavailable",
+                risk and C.red or selected and not recovery and C.mint or C.white,19)
+            u:line(readOnly and 666 or 595,mid-12,180,value and money(value) or "—",19,C.white,"right",true)
             local function choose()
                 m.asset=i
                 if not recovery and not order and not readOnly then go(m,"item",idx) end
             end
-            local f=u:field("asset"..i,35,y,753,stride-3,choose,nil,function(step)
+            local f=u:field("asset"..i,35,y,width,stride-3,choose,nil,function(step)
                 m.asset=min(count,max(1,i+step))
                 focus(m,"asset"..m.asset)
             end)
@@ -737,20 +777,16 @@ local function assets(m,u,d)
             f.drag=selected and not recovery
         end
     end
-    track(u,796,175,limit*stride-3,m.offset,count,limit,function(i)
+    track(u,43+width,firstY,limit*stride-3,m.offset,count,limit,function(i)
         m.asset,m.focus=i,"asset"..i
     end)
     if count==0 then
-        u:line(49,370,724,"No eligible equipment",21,C.muted,"center")
+        u:line(49,370,width-28,"No eligible equipment",21,C.muted,"center")
         notice(m,"Equipment","No eligible equipment is available. Return to the previous screen.")
     end
     if readOnly then
-        card(u,835,70,525,bodyBottom-70,"Borrowing capacity")
-        row(u,857,150,481,"Available items",count)
-        row(u,857,222,481,"Total resale value",d.overview.available)
-        creditTerms(u,857,289,481,d,true)
-        limitRow(u,857,432,481,d,d.blocked)
-        if count>0 then notice(m,"Available equipment","Only eligible equipment without an existing loan is listed.") end
+        equipmentSummary(u,d,count)
+        if count>0 then notice(m,"Available equipment","This list shows equipment available for use as collateral.") end
     elseif recovery then
         u:icon("lock",43,603,23,C.red)
         u:line(76,603,520,"Collateral marked for repossession",19,C.red,nil,true)
@@ -816,8 +852,12 @@ local function detail(m,u,d)
     local recovery=l.state=="settling"
     summary(u,{{"Loan balance",money(l.amount),nil,309},{l.past>0 and "Overdue" or intervals[l.step].." payment",active and money(nextBill(l,d)) or "—",nil,337},
         {"Next due date",due(l,d),active and l.past==0 and C.white or C.red,375},{"Available cash",money(d.cash),C.mint,319}})
-    form(u,recovery and "Repossession" or "Refinancing","Current loan")
+    form(u,recovery and "Repossession" or "Refinancing","Current loan",555)
     paymentStatus(u,1338,196,l)
+    local canOrder=active and #l.items>1
+    if canOrder and not l.oldest and not d.blocked then
+        notice(m,"Collateral","If the lender repossesses equipment, the sale follows the order you set.")
+    end
     local function payment()
         m.prevPay=nil
         P.pay=min(100000,l.amount,max(0,d.cash))
@@ -845,11 +885,11 @@ local function detail(m,u,d)
         end
         local frequencies=can and (terms[#terms]>=24 and "Monthly, quarterly or annual" or "Monthly or quarterly")
         local percentage=floor(l.amount/50+.5)
-        row(u,textLeft,345,inner,"Available loan terms",can and table.concat(terms,", ")..(#terms==1 and terms[1]==1 and " year" or " years") or "—")
-        row(u,textLeft,390,inner,"Payment frequency",frequencies or "—")
-        row(u,textLeft,435,inner,"Base fee",can and money(100000) or "—")
-        row(u,textLeft,480,inner,"2% of the loan balance",can and money(percentage) or "—")
-        row(u,textLeft,525,inner,"Cash fee",can and money(100000+percentage) or "—",can and C.white or C.muted,"total")
+        row(u,textLeft,340,inner,"Available loan terms",can and table.concat(terms,", ")..(#terms==1 and terms[1]==1 and " year" or " years") or "—")
+        row(u,textLeft,380,inner,"Payment frequency",frequencies or "—")
+        row(u,textLeft,420,inner,"Base fee",can and money(100000) or "—")
+        row(u,textLeft,460,inner,"2% of the loan balance",can and money(percentage) or "—")
+        row(u,textLeft,509,inner,"Cash fee",can and money(100000+percentage) or "—",can and C.white or C.muted,"total")
         if can then
             action(m,"primary","Refinance loan",function() loanForm(m,l) end)
             notice(m,"Refinancing","Compare the new cost with the cost of the remaining payments before you accept.")
@@ -869,20 +909,23 @@ local function detail(m,u,d)
         end
         action(m,"secondary","Make a payment",payment)
     end
-    if active and #l.items>1 then
-        u:button("order",textLeft,574,inner,50,"Change sale order",function()
+    u:surface(20,569,1340,76,C.tile,C.border)
+    u:line(textLeft,593,143,"Collateral",23,C.white,nil,true)
+    u:box(190,585,1,44,C.edge)
+    u:line(213,595,300,#l.items==1 and "1 item" or #l.items.." items",19,C.white,nil,true)
+    if canOrder then
+        u:button("order",906,583,432,48,"Change collateral sale order",function()
             m.asset=1
             go(m,"order")
         end)
     end
-    row(u,textRight,240,inner,"Time to payoff",l.monthsLeft and years(l.monthsLeft) or "—")
-    row(u,textRight,290,inner,"Payments remaining",l.paymentCount or "—")
-    row(u,textRight,340,inner,"Final payment date",l.monthsLeft and date(d,l.monthsLeft) or "—")
-    row(u,textRight,390,inner,"Collateral",#l.items==1 and "1 item" or #l.items.." items")
-    row(u,textRight,440,inner,"Annual interest rate",l.rate.."%")
-    row(u,textRight,490,inner,"Early repayment fee",money(0))
-    row(u,textRight,540,inner,"Remaining interest",l.total and money(l.total-l.amount) or "—")
-    row(u,textRight,594,inner,"Total remaining repayment",l.total and money(l.total) or "—",C.white,"total")
+    row(u,textRight,238,inner,"Time to payoff",l.monthsLeft and years(l.monthsLeft) or "—")
+    row(u,textRight,282,inner,"Payments remaining",l.paymentCount or "—")
+    row(u,textRight,326,inner,"Final payment date",l.monthsLeft and date(d,l.monthsLeft) or "—")
+    row(u,textRight,370,inner,"Annual interest rate",l.rate.."%")
+    row(u,textRight,414,inner,"Early repayment fee",money(0))
+    row(u,textRight,458,inner,"Remaining interest",l.total and money(l.total-l.amount) or "—")
+    row(u,textRight,509,inner,"Total remaining repayment",l.total and money(l.total) or "—",C.white,"total")
     if l.total then
         notice(m,"Repayment",money(l.total).." includes the "..money(l.amount).." balance and "..money(l.total-l.amount).." in interest.")
     end
@@ -1203,7 +1246,8 @@ local function footer(m,u)
         if f.adjust then
             u:prompt("horizontal","← / →",m.focus=="message" and "Change message" or "Change value")
         elseif f.scroll then
-            u:prompt("vertical","↑ / ↓",f.asset and m.page=="collateral" and "Choose item" or "Scroll list")
+            local label=f.group=="factors" and "Choose factor" or f.asset and m.page=="collateral" and "Choose item" or "Scroll list"
+            u:prompt("vertical","↑ / ↓",label)
         end
         if (m.page=="collateral" or m.page=="order") and f.asset then
             u:prompt("LT","Q","Move up")

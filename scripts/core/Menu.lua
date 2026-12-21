@@ -52,7 +52,16 @@ local function loadPhoto(item,farmId)
     local file=LFSOFarm:equipmentImage(item,farmId)
     if type(file)~="string" or file=="" or (ShopController and file==ShopController.EMPTY_FILENAME) then return end
     local image=Overlay.new(file,0,0,1,1)
-    if image and image.overlayId and image.overlayId~=0 then return image end
+    if image and image.overlayId and image.overlayId~=0 then
+        -- The standard square store images have clear space above the vehicle.
+        -- Keep the full texture for other paths. Set the UVs only on load.
+        local path=file:lower():gsub("\\","/")
+        if path:match("^%$?data/vehicles/") or path:find("/data/vehicles/",1,true) then
+            image:setUVs(GuiUtils.getUVs({0,28,100,72},{100,100}))
+            image.lfsoRatio=100/72
+        end
+        return image
+    end
 end
 local function updatePhotos(frame,visible)
     local cache=frame.photos
@@ -112,6 +121,13 @@ local function setFocus(m,id)
     if k then m.factor=tonumber(k) end
 end
 function M:handle(cmd,dx,dy)
+    -- Controller, Escape and the footer use the same native close request.
+    -- Closing the menu can destroy this view before onClickBack returns.
+    if cmd=="back" and (self.page=="home" or not active(self)) then
+        if M.menu.currentPage~=self then return false end
+        M.menu:onClickBack()
+        return true
+    end
     if not active(self) then return false end
     self.gamepad=gamepad()
     local f=self.ui.byId[self.focus]
@@ -147,7 +163,6 @@ function M:handle(cmd,dx,dy)
     elseif cmd=="page" then
         if not V.page(self,dx) then return false end
     elseif cmd=="back" then
-        if self.page=="home" then return false end
         V.back(self)
     elseif cmd=="press" then
         if f and f.run then f.run() end
@@ -190,9 +205,7 @@ function M:mouseEvent(x,y,down,up,button,used)
             elseif up then
                 self.pressedPrompt,self.pressed,self.drag=nil,nil,nil
                 if prior and prior==prompt and not prompt.disabled then
-                    if prompt.command=="back" and (not active(self) or self.page=="home") then
-                        M.menu:onClickBack()
-                    else self:handle(prompt.command) end
+                    self:handle(prompt.command)
                 end
             end
             return true
@@ -242,9 +255,47 @@ function M:mouseEvent(x,y,down,up,button,used)
     return true
 end
 
-function M:route(action,value)
-    if not action or not active(self) then return false end
+-- The list actions and their gamepad variants can describe the same pull.
+-- Latch the direction across page changes, including asynchronous reports.
+local function triggerDirection(action)
     local a=InputAction
+    if action==a.MENU_LIST_PAGE_PREV or action==a.MENU_LIST_PAGE_START_GAMEPAD then return -1 end
+    if action==a.MENU_LIST_PAGE_NEXT or action==a.MENU_LIST_PAGE_END_GAMEPAD then return 1 end
+end
+local function releaseTrigger(held,action)
+    local direction=triggerDirection(action)
+    if direction then held[direction]=nil end
+end
+local function listenForRelease(frame)
+    -- A GUI release is a separate action event. It need not reach inputEvent
+    -- as a zero value. Own only these listeners while this page is open.
+    local held={}
+    frame.triggers=held
+    for _,key in ipairs({"MENU_LIST_PAGE_PREV","MENU_LIST_PAGE_NEXT",
+            "MENU_LIST_PAGE_START_GAMEPAD","MENU_LIST_PAGE_END_GAMEPAD"}) do
+        local action=InputAction[key]
+        if action then
+            local _,id=g_inputBinding:registerActionEvent(action,held,releaseTrigger,true,false,false,true)
+            if id then g_inputBinding:setActionEventTextVisibility(id,false) end
+        end
+    end
+end
+
+function M:route(action,value)
+    if not action then return false end
+    local a=InputAction
+    if action==a.MENU_BACK then return self:handle("back") end
+    local direction=triggerDirection(action)
+    if direction and self.triggers then
+        if not gamepad() and (action==a.MENU_LIST_PAGE_PREV or action==a.MENU_LIST_PAGE_NEXT) then return false end
+        local travel=math.abs(value or 0)
+        if travel<=.1 then self.triggers[direction]=nil return true end
+        if travel<.9 or self.triggers[direction] then return true end
+        self.triggers[direction]=true
+        if not self.pad and not self.modal and active(self) then self:handle("page",direction) end
+        return true
+    end
+    if not active(self) then return false end
     if action==a.MENU_AXIS_UP_DOWN or action==a.MENU_AXIS_LEFT_RIGHT then
         if math.abs(value)<0.5 then return true end
         local direction=value>0 and 1 or -1
@@ -259,16 +310,7 @@ function M:route(action,value)
     if action==a.MENU_ACCEPT then return self:handle(self.ctrl and not gamepad() and "primary" or "press") end
     if action==a.MENU_CANCEL then return self:handle("primary") end
     if action==a.MENU_ACTIVATE then return self:handle("secondary") end
-    if action==a.MENU_BACK then return self:handle("back") end
-    -- The game routes triggers through list navigation. Its ordinary page
-    -- actions are shared by Q/E and the bumpers. Leave the latter to FS25.
-    local previous=action==a.MENU_LIST_PAGE_PREV or action==a.MENU_LIST_PAGE_START_GAMEPAD
-    local nextPage=action==a.MENU_LIST_PAGE_NEXT or action==a.MENU_LIST_PAGE_END_GAMEPAD
-    if previous or nextPage then
-        if self.pad or self.modal or value==0 then return true end
-        if not gamepad() and (action==a.MENU_LIST_PAGE_PREV or action==a.MENU_LIST_PAGE_NEXT) then return false end
-        return self:handle("page",previous and -1 or 1)
-    end
+    -- Q/E use the ordinary page actions. Leave gamepad bumpers to FS25.
     if action==a.MENU_PAGE_PREV or action==a.MENU_PAGE_NEXT then
         if self.pad or self.modal then return true end
         if gamepad() then return false end
@@ -289,6 +331,7 @@ function M:onFrameOpen()
         panel:setVisible(false)
     end
     if not self.routeInput then
+        listenForRelease(self)
         local original=menu.inputEvent
         self.previousInput=original
         self.routeInput=function(owner,action,value,used)
@@ -301,6 +344,10 @@ function M:onFrameOpen()
 end
 
 local function unhook(menu,frame)
+    if frame.triggers then
+        g_inputBinding:removeActionEventsByTarget(frame.triggers)
+        frame.triggers=nil
+    end
     if frame.hiddenPanel then
         frame.hiddenPanel:setVisible(true)
         frame.hiddenPanel=nil

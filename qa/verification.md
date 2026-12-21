@@ -1,4 +1,4 @@
-# LFSO 0.4.9.0 verification
+# LFSO 0.4.10.0 verification
 
 The automated checks use Lua with a simulated game interface. No in-game acceptance result is available.
 
@@ -13,6 +13,43 @@ The automated checks use Lua with a simulated game interface. No in-game accepta
 | Menu | Simulated first position, page order, navigation, remote updates, rebind, denial, late reply, cleanup and dedicated startup. No extra requests during 120 draws. | Confirm first position, icon, tab switching, mouse and controller focus, pause behavior, frame time and traffic. |
 | U07–U26 | Simulated direct input, analog and digital navigation, keypad limits, cancellation, five-row scrolling, repeated equipment moves, payment and refinancing reviews, default warnings and empty lists | Check native bindings, mouse drag, glyphs, dialog focus and calendar labels. Test a refresh during editing on two clients. |
 | Panel | Navigation, quote and acceptance through simulated input | Check layout, translations, resolution, key conflicts and frame time. |
+
+## Equipment, loan details and navigation in 0.4.10.0
+
+| Area | Result with simulated inputs | Check in FS25 |
+| --- | --- | --- |
+| Equipment | The heading and first image have the same left edge. Credit score is above Borrowing capacity. Image centers, aspect ratios, missing images and the five-image limit passed. | Check tall and wide vehicles, implements and alternate configurations. Check for clipping. |
+| Loan details | The Collateral row is below the two panels. Only a loan with multiple items and active status permits a change to its sale order. | Check the count and order after saving, loading and changing the order from a second client. |
+| Controller | Partial travel, repeated events, equivalent actions, release callbacks, zero input, a delayed server reply and cleanup passed. B from Overview calls the game Back handler. | Check actual input travel and release events. Hold LT and RT separately. Test return to the game, pause state and the other game tabs. |
+| Credit report | The gauge has no mouse or focus target. Five factors use one D-pad list. Stick movement between sections retains the factor. Scrolling the event list leaves the factor unchanged. | Check the input type from the controller and test a long history at month-end. |
+| Control row | Screen size, panel height, uppercase labels, mouse targets and changes to input type and UI scale passed. | Compare with the game footer at the same resolution and UI scale. Check the symbol size, font and baseline. |
+
+The layout simulation checked 38 screen states at six resolutions, three UI scales and two input modes. The 1,368 cases had no detected text overlaps or page boundary errors. These checks used simulated font widths and button dimensions. They cannot verify the game engine output.
+
+### Test assumptions
+
+- Use 90% travel to activate an analog trigger. A release event or a reading at or below 10% enables the next press. Digital events use 1 and 0. These are LFSO thresholds. Verify the controller input values in the game.
+- The supplied reference shows clear space above the vehicle in standard store images. Omit the upper 28% for images under the game vehicle data path. Other paths use the full texture. The client changes texture coordinates once when the image loads.
+- The reference footer at 2048 × 1152 uses a test height of 42 pixels. A 32-pixel controller canvas produces a visible face ring of approximately 21 pixels. The game supplies the actual panel and button sizes.
+
+### Performance and multiplayer
+
+The comparison used the same simulated farm with 1,000 machines. Times are approximate medians of nine batches in the Lua test environment. The draw counts include mocked text, rectangle and overlay calls. They exclude GPU work.
+
+| Simulated workload | 0.4.9.0 | 0.4.10.0 |
+| --- | --- | --- |
+| Overview draw | 90 calls, 0.0212 ms | 94 calls, 0.0217 ms |
+| Collateral draw | 110 calls and 5 images, 0.0263 ms | 116 calls and 5 images, 0.0277 ms |
+| Move one selected item and release | 0.0903 ms | 0.0897 ms |
+| Local edits and drawing | 0 inventory scans, 0 network requests | 0 inventory scans, 0 network requests |
+| One payment with four clients | 1 scan, 4 replies, 1,387 payload bytes | 1 scan, 4 replies, 1,387 payload bytes |
+
+The new control separators and trigger label add draw calls. The idle heap test showed 0.00 KiB growth per draw at the test precision. The four clients received the same updated cash balance. The initial payload total was 448,316 bytes in both builds. No image data was transmitted. Measure frame times and network traffic on a live server before release.
+
+### FS25 references
+
+- [Gui](https://gdn.giants-software.com/documentation_scripting_fs25.php?version=script&category=43&class=436) documents menu input and release events. [TabbedMenu](https://gdn.giants-software.com/documentation_scripting_fs25.php?version=script&category=43&class=491) documents the default Back callback and menu exit.
+- [Vehicle](https://gdn.giants-software.com/documentation_scripting_fs25.php?version=script&category=91&class=888) supplies the configured store image. [GuiUtils](https://gdn.giants-software.com/documentation_scripting_fs25.php?version=script&category=43&class=445) and [Overlay](https://gdn.giants-software.com/documentation_scripting_fs25.php?version=script&category=43&class=474) document texture coordinates and overlay display.
 
 ## Notification alignment and collateral in 0.4.9.0
 

@@ -14,17 +14,17 @@ The client loads the LFSO frame on mission start. It registers the frame in posi
 
 The GUI input callback passes the analog flag to the active page. Verify the flag with each controller. If the game omits it, the page uses the same contextual axes for focus and field changes. Check the game menu before and after each test. The field shortcut keeps the compact keyboard panel.
 
-The active frame uses the gamepad list page actions for LT and RT. These triggers change the LFSO tab or move a row in an editable sale order. Q and E retain the keyboard page actions. The game handles the controller bumpers outside dialogs. The keypad and confirmation dialogs block page changes.
+The active frame uses the gamepad list page actions for LT and RT. These triggers change the LFSO tab or move a row in an editable sale order. Each direction accepts one press. A new press requires a release. The frame listens for releases only while open. Q and E retain the keyboard page actions. The game handles the controller bumpers outside dialogs. The keypad and confirmation dialogs block page changes. Back from Overview calls the native menu Back handler. Back from Loans and Credit report returns to Overview. The credit factor list uses D-pad selection and retains its row when focus leaves.
 
 ### Menu rendering
 
 The page fills the full height to the right of the game tab rail. The bottom row uses the same page coordinates when a dialog is open. The 1380 × 760 coordinates define relative positions. The game area determines the display size. The mouse uses the inverse transform. Dialogs, icons and the score gauge use equal horizontal and vertical pixel scales.
 
-The bottom row reads the first menu button's text size and weight. It reads the controller and keyboard sizes separately because a hidden button can retain its previous input mode. LFSO uses the same screen coordinates as the game. It does not apply the UI scale a second time. The text measurements stay in the cache until the dimensions or content change. The field shortcut uses the same sizing rules.
+The bottom row uses the height of the game button panel when available. It reads the first menu button's text size and weight. It reads the controller and keyboard sizes separately because a hidden button can retain its previous input mode. LFSO uses the same screen coordinates as the game. It does not apply the UI scale a second time. The text measurements stay in the cache until the dimensions or content change. The field shortcut uses the same sizing rules.
 
 The tab uses the alpha channel of `gui/tab.dds`. The controller symbols and selection marks share `gui/menu.dds`. The frame loads one overlay for this texture. It reuses text measurements until a view or its dimensions change. Each dialog drops the background control list and overlapping labels before it draws the foreground on a separate layer.
 
-The server uses `Vehicle:getFullName()` for the equipment label. It keeps the equipment ID for transactions. The client resolves a local vehicle and calls `Vehicle:getImageFilename()`. The frame keeps at most five equipment overlays. A row move reuses the overlay. A row that leaves the visible area releases it. The frame releases all images when the list closes. A missing image does not disable the row.
+The server uses `Vehicle:getFullName()` for the equipment label. It keeps the equipment ID for transactions. The client resolves a local vehicle and calls `Vehicle:getImageFilename()`. The frame adjusts the visible part of standard vehicle images once at load. Other paths keep the full image. The frame keeps at most five equipment overlays. A row move reuses the overlay. A row that leaves the visible area releases it. The frame releases all images when the list closes. A missing image does not disable the row.
 
 In multiplayer, the equipment list can include a temporary numeric network reference. A change to that reference invalidates the cached list. Only the client loads the image. No image paths or textures cross the network. Transactions and saves still use the permanent equipment ID.
 

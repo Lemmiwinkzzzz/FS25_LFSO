@@ -14,7 +14,10 @@ return function(fixture,m,input,click,draw)
     for i,item in ipairs(items) do
         local id=i+300
         local vehicle={id=id,getOwnerFarmId=function() return view.farm end,
-            getImageFilename=function() return "icon-"..id..".dds" end}
+            getImageFilename=function()
+                local root=id==302 and "$data/vehicles/" or id==303 and "data/vehicles/" or ""
+                return root.."icon-"..id..".dds"
+            end}
         objects[id]=vehicle
         if i>1 then item.net=id end
     end
@@ -33,11 +36,16 @@ return function(fixture,m,input,click,draw)
         opened=opened+1
         assert(opened-closed<=5,"Loaded more than the five visible images")
         local image={file=file,overlayId=opened}
+        function image:setUVs(uv)
+            assert(not self.uv and uv[1]==0 and uv[2]==28 and uv[3]==100 and uv[4]==72)
+            self.uv=uv
+        end
         function image:setPosition(x,y) self.x,self.y=x,y end
         function image:setDimension(w,h) self.w,self.h=w,h end
         function image:render()
             assert(not self.deleted and self.x>0 and self.y>0)
-            assert(math.abs(self.w*(g_screenAspectRatio or 16/9)-self.h)<1e-8)
+            local ratio=self.uv and self.uv[3]/self.uv[4] or 1
+            assert(math.abs(self.w*(g_screenAspectRatio or 16/9)-self.h*ratio)<1e-8)
             drawn=drawn+1
         end
         function image:delete()
@@ -61,8 +69,18 @@ return function(fixture,m,input,click,draw)
     assert(m.page=="home")
     input("LIST_PAGE_PREV")
     assert(m.page=="home")
-    input("LIST_PAGE_NEXT")
+    local function pull(value,alias)
+        local key=alias and InputAction.MENU_LIST_PAGE_END_GAMEPAD or InputAction.MENU_LIST_PAGE_NEXT
+        assert(g_inGameMenu:inputEvent(key,value,false))
+    end
+    pull(.6)
+    assert(m.page=="home")
+    pull(.95)
+    for i=1,30 do pull(1,i%2==0) end
+    pull(.5)
+    pull(1)
     assert(m.page=="loans")
+    pull(.05)
     input("LIST_PAGE_END_GAMEPAD")
     assert(m.page=="credit")
     input("LIST_PAGE_NEXT")
@@ -80,10 +98,25 @@ return function(fixture,m,input,click,draw)
     local seq=LFSORuntime.core.sequence
     click("equipmentLink")
     assert(opened==5 and reads==5 and drawn==0)
+    local function line(text)
+        for _,r in ipairs(m.ui.draws) do if r.text==text then return r end end
+        error("Missing label "..text)
+    end
+    assert(line("Credit score").y<line("Borrowing capacity").y)
+    local first=m.ui.photos[items[1]]
+    assert(first.x==line("Equipment").x and first.w==128 and first.h==86)
+    assert(first.y+first.h/2==m.ui.byId.asset1.y+m.ui.byId.asset1.h/2)
+    assert(m.photos[items[2]].uv and m.photos[items[3]].uv and not m.photos[items[1]].uv)
     available=true
     for _,ratio in ipairs({16/9,16/10,3440/1440}) do
         g_screenAspectRatio=ratio
         draw()
+        local area=m:viewport()
+        local img=m.photos[items[2]]
+        local frame=m.ui.photos[items[2]]
+        assert(math.abs(img.x+img.w/2-area.absPosition[1]-(frame.x+frame.w/2)*area.absSize[1]/1380)<1e-7)
+        assert(math.abs(img.y+img.h/2-1+(frame.y+frame.h/2)/760)<1e-7)
+        assert(img.w>m.photos[items[1]].w)
     end
     g_screenAspectRatio=nil
     assert(drawn==15)
@@ -102,7 +135,9 @@ return function(fixture,m,input,click,draw)
     assert(not g_inGameMenu:inputEvent(InputAction.MENU_PAGE_NEXT,1,false))
     input("LIST_PAGE_NEXT",0)
     assert(m.focus=="asset1")
-    input("LIST_PAGE_NEXT")
+    pull(1)
+    for i=1,30 do pull(1,i%2==0) end
+    pull(0)
     assert(m.focus=="asset2" and P.order[2]==1 and P.selected[1]==1)
     assert(m.ui.photos[items[1]].image==img and opened==10)
     input("LIST_PAGE_PREV")
@@ -125,13 +160,18 @@ return function(fixture,m,input,click,draw)
     assert(opened-closed==1 and m.ui.byId.asset5 and not m.ui.photos[items[2]].image)
     objects[302]=second
     m:refresh()
-    assert(m.ui.photos[items[2]].image.file=="icon-302.dds")
+    assert(m.ui.photos[items[2]].image.file=="$data/vehicles/icon-302.dds")
     input("BACK")
     -- Management of existing collateral uses the same trigger pair.
     local loan=view.loans[1]
     local saved=loan.items
     loan.items={items[1].key,items[2].key}
-    click("loansLink") click("loan1") click("order")
+    click("loansLink") click("loan1")
+    assert(line("Collateral").y>555 and line("2 items").y>555)
+    assert(m.ui.byId.order.x>697 and m.ui.byId.order.y>555)
+    assert(line("Change collateral sale order").x>697)
+    assert(m.messages[1][1]=="Collateral")
+    click("order")
     assert(m.page=="order")
     fixture:checkDetail(m.ui,"Sale order",432)
     prompts()

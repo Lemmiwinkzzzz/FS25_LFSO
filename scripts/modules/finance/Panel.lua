@@ -377,7 +377,7 @@ function P:build()
         row("Combined resale value",money(q.resale))
         row("Collateral value",money(q.cap))
     elseif self.screen == "order" then
-        self.heading = "Sale order   /   Loan #"..self.loan.id
+        self.heading = "Collateral sale order   /   Loan #"..self.loan.id
         row("Save sale order","","saveorder")
         for pos,i in ipairs(self.order) do
             local key = self.loan.items[i]
@@ -425,7 +425,7 @@ function P:build()
                 if l.remaining and l.remaining+24 >= F.durations[l.kind][1] and not d.blocked then
                     row("Refinance loan","Review terms","refinance")
                 else row("Refinancing","Unavailable") end
-                if #l.items>1 then row("Sale order","Change order","order") end
+                if #l.items>1 then row("Collateral","Change collateral sale order","order") end
             end
             for pos,key in ipairs(l.items) do row("Collateral "..pos,self.byKey[key] and self.byKey[key].name or "Unavailable") end
         end
