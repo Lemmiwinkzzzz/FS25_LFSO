@@ -82,6 +82,20 @@ local function start()
     assert(R.core and not R.core.failed)
     return R.core.data.modules.finance.farms
 end
+-- Vehicle names are display data. Keep the permanent equipment key unchanged.
+do
+    local v={getName=function() return "3650" end}
+    assert(G:equipmentName(v,"key")=="3650")
+    v.getFullName=function() return "Farm Brand 3650" end
+    assert(G:equipmentName(v,"key")=="Farm Brand 3650")
+    v.getName=function() return "Farm Brand 3650" end
+    v.getFullName=function(self) return "FARM BRAND "..self:getName() end
+    assert(G:equipmentName(v,"key")=="Farm Brand 3650")
+    v.getFullName=function() error("Missing brand") end
+    assert(G:equipmentName(v,"key")=="Farm Brand 3650")
+    v.getName=function() return "" end
+    assert(G:equipmentName(v,"key")=="key")
+end
 local menuFixture=dofile("tests/menu.lua")
 local data=start()
 menuFixture:verify()

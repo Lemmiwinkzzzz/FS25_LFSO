@@ -1,4 +1,4 @@
-# LFSO 0.4.5.0 verification
+# LFSO 0.4.6.0 verification
 
 The automated checks use Lua with a simulated game interface. No in-game acceptance result is available.
 
@@ -13,6 +13,27 @@ The automated checks use Lua with a simulated game interface. No in-game accepta
 | Menu | Simulated first position, page order, navigation, remote updates, rebind, denial, late reply, cleanup and dedicated startup. No extra requests during 120 draws. | Confirm first position, icon, tab switching, mouse and controller focus, pause behavior, frame time and traffic. |
 | U07–U26 | Simulated direct input, analog and digital navigation, keypad limits, cancellation, five-row scrolling, repeated equipment moves, payment and refinancing reviews, default warnings and empty lists | Check native bindings, mouse drag, glyphs, dialog focus and calendar labels. Test a refresh during editing on two clients. |
 | Panel | Navigation, quote and acceptance through simulated input | Check layout, translations, resolution, key conflicts and frame time. |
+
+## Control row and equipment names in 0.4.6.0
+
+Run `python3 tools/test.py`. The [layout tests](../tests/layout.lua) check the right edge, symbol proportions, action positions, keypad clicks and reuse of text measurements at six sizes. The [menu tests](../tests/menu.lua) check input changes, disabled actions, an old click released after a page change, loss of access and restoration of the original game panel visibility. The [game tests](../tests/game.lua) and [review tests](../tests/review.lua) check missing and repeated brands, host and remote names and permanent IDs.
+
+An additional simulation drew 38 menu states at six sizes with controller and keyboard input modes. Both passes checked the page bounds, text overlap, right edge and mouse targets. An open controller keypad kept its controller labels in both passes. These checks used test font measurements.
+
+| Simulated workload | 0.4.5.0 | 0.4.6.0 |
+| --- | ---: | ---: |
+| Overview draw calls | 86 | 93 |
+| Collateral draw calls including five images | 109 | 118 |
+| Overview draw, approximate Lua ms | 0.020 | 0.021 |
+| Collateral draw, approximate Lua ms | 0.025 | 0.026 |
+| Additional inventory scans or requests during local input and drawing | 0 | 0 |
+| Initial views for four clients, total payload bytes | 404,360 | 448,316 |
+| Payment update for four clients, total payload bytes | 1,387 | 1,387 |
+| Inventory scans for the payment | 1 | 1 |
+
+The test farm had 1,000 eligible items. The new names included an 11-byte brand prefix on 999 items. Each initial view grew by 10,989 bytes. An unchanged equipment list used the previous view after payment. The byte counts exclude transport headers. The time values are medians of nine batches of 200 draws. The counts include LFSO calls only. The simulation excludes native game rendering, real store lookups and network transport.
+
+Check the [vehicle name](https://gdn.giants-software.com/documentation_scripting_fs25.php?version=script&category=91&class=888), [frame buttons](https://gdn.giants-software.com/documentation_scripting_fs25.php?version=script&category=43&class=492) and [menu button handling](https://gdn.giants-software.com/documentation_scripting_fs25.php?version=script&category=43&class=491) against the installed game version. Switch between LFSO and other tabs. Check for duplicate prompts, missing inputs and changes to the game controls. Test the keypad, confirmations and farm access loss. Check long brand names and sale order on a host and two dedicated server clients. Measure frame time and traffic.
 
 ## Interface alignment in 0.4.5.0
 

@@ -135,6 +135,21 @@ local function unsupported(v)
         or v.spec_dynamicMountAttacher or v.spec_tensionBelts or v.spec_objectStorage
 end
 
+-- Only a client view needs the configured model and brand.
+-- Some model names already contain the brand. Keep the supplied spelling.
+function G:equipmentName(v,key)
+    local named,model=pcall(v.getName,v)
+    if not named or type(model)~="string" or model=="" then return key end
+    if not v.getFullName then return model end
+    local ok,full=pcall(v.getFullName,v)
+    if not ok or type(full)~="string" or full=="" then return model end
+    if #full>#model and full:sub(-#model)==model then
+        local prefix=full:sub(1,#full-#model)
+        if (model.." "):sub(1,#prefix):lower()==prefix:lower() then return model end
+    end
+    return full
+end
+
 function G:inventory(id,checkFleet)
     local items,seen = {},{}
     local complete = true
@@ -151,7 +166,7 @@ function G:inventory(id,checkFleet)
                 seen[key] = true
                 if eligible then
                     local value = cents(v:getSellPrice())
-                    if value > 0 then items[key]={vehicle=v,value=value,name=v:getName() or key} end
+                    if value > 0 then items[key]={vehicle=v,value=value} end
                 end
             end
         end

@@ -10,7 +10,7 @@ The server resolves each request to the sender's farm. Only a farm manager can r
 
 ## Game menu
 
-The client loads the LFSO frame on mission start. It registers the frame in position one and keeps the tab list and the page list in the same order. The other pages retain their relative order. A dedicated server loads no menu. The frame and field shortcut share the finance panel. The frame uses native footer actions. A dialog displays its own actions once. Loan, collateral and repossession lists each show up to five rows. The menu shares the draft with the field panel. It skips the hidden rows. The keypad reuses the background until the data changes. The frame builds draw commands and mouse targets on input or data changes. Drawing never requests farm data. Leaving the frame clears the view and restores the menu input handler.
+The client loads the LFSO frame on mission start. It registers the frame in position one and keeps the tab list and the page list in the same order. The other pages retain their relative order. A dedicated server loads no menu. The frame and field shortcut share the finance panel. LFSO draws the controls in one row at the bottom right. The keypad and confirmations replace the page controls. The frame hides the game button panel on entry and restores its previous visibility on exit. Loan, collateral and repossession lists each show up to five rows. The menu shares the draft with the field panel. It skips the hidden rows. The keypad reuses the background until the data changes. The frame builds draw commands and mouse targets on input or data changes. Drawing never requests farm data. Leaving the frame clears the view and restores the menu input handler.
 
 The GUI input callback passes the analog flag to the active page. Verify the flag with each controller. If the game omits it, the page uses the same contextual axes for focus and field changes. Check the game menu before and after each test. The field shortcut keeps the compact keyboard panel.
 
@@ -18,11 +18,11 @@ The active frame uses the gamepad list page actions for LT and RT. These trigger
 
 ### Menu rendering
 
-The page takes its left and bottom boundaries from the game menu. It uses the normal rail and footer dimensions until layout data is available. The 1380 × 760 coordinates define relative positions. The game area determines the display size. The mouse uses the inverse transform. Dialogs, icons and the score gauge use equal horizontal and vertical pixel scales.
+The page fills the full height to the right of the game tab rail. The bottom row uses the same page coordinates when a dialog is open. The 1380 × 760 coordinates define relative positions. The game area determines the display size. The mouse uses the inverse transform. Dialogs, icons and the score gauge use equal horizontal and vertical pixel scales.
 
 The tab uses the alpha channel of `gui/tab.dds`. The controller symbols and selection marks share `gui/menu.dds`. The frame loads one overlay for this texture. It reuses text measurements until a view or its dimensions change. Each dialog drops the background control list and overlapping labels before it draws the foreground on a separate layer.
 
-For equipment, the client resolves a local vehicle and calls `Vehicle:getImageFilename()`. The frame keeps at most five equipment overlays. A row move reuses the overlay. A row that leaves the visible area releases it. The frame releases all images when the list closes. A missing image does not disable the row.
+The server uses `Vehicle:getFullName()` for the equipment label. It keeps the equipment ID for transactions. The client resolves a local vehicle and calls `Vehicle:getImageFilename()`. The frame keeps at most five equipment overlays. A row move reuses the overlay. A row that leaves the visible area releases it. The frame releases all images when the list closes. A missing image does not disable the row.
 
 In multiplayer, the equipment list can include a temporary numeric network reference. A change to that reference invalidates the cached list. Only the client loads the image. No image paths or textures cross the network. Transactions and saves still use the permanent equipment ID.
 

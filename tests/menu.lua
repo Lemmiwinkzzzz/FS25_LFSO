@@ -108,7 +108,9 @@ function pager:updatePageMapping()
     assert(#self.elements==#self.pages)
     for i,page in ipairs(self.pages) do assert(page.element==self.elements[i]) end
 end
-local menu={inputEvent=no,pagingElement=pager,pageFrames={},pageTypeControllers={},pageTabs={}}
+local nativePanel={visible=true,setVisible=function(self,v) self.visible=v end}
+local menu={inputEvent=no,pagingElement=pager,pageFrames={},pageTypeControllers={},pageTabs={},buttonsPanel=nativePanel}
+function menu:onClickBack() self.exits=(self.exits or 0)+1 end
 g_inGameMenu=menu
 local function nativeAction(gui,action,value) return menu:inputEvent(action,value,false) end
 g_gui.onMenuInput=nativeAction
@@ -146,7 +148,8 @@ function fixture:checkDialog(m,x,y,w,h)
         end
     end
     for _,f in ipairs(ui.fields) do
-        assert(f.x>=x and f.x+f.w<=x+w and f.y>=y and f.y+f.h<=y+h,"Background input")
+        if f.footer then assert(f.y>=718 and f.y+f.h<=760)
+        else assert(f.x>=x and f.x+f.w<=x+w and f.y>=y and f.y+f.h<=y+h,"Background input") end
     end
     local count=self.layers or 0
     m.lfsoBody:draw()
@@ -163,6 +166,7 @@ function fixture:verify()
     self.open=true
     menu.currentPage=p
     p:onFrameOpen()
+    assert(not nativePanel.visible and #p.buttons==0)
     local P=LFSOPanel
     assert(P.frame==p and P.visible and P.data and p.page=="home")
     local function draw()
@@ -186,7 +190,37 @@ function fixture:verify()
         p:mouseEvent(x,y,false,true,1,false)
         draw()
     end
+    local function clickAction(cmd,disabled)
+        draw()
+        local row=p.ui.prompts
+        for _,a in ipairs(row) do
+            if a.command==cmd then
+                assert((a.disabled==true)==(disabled==true))
+                local x,y=a.x+a.width/2,row.center
+                assert(p:mouseEvent(x,y,true,false,1,false))
+                assert(p:mouseEvent(x,y,false,true,1,false))
+                return
+            end
+        end
+        error("Missing action "..cmd)
+    end
     dofile("tests/layout.lua")(fixture,p)
+    draw()
+    assert(not p.ui.prompts.gamepad)
+    fixture.gamepad=true
+    draw()
+    assert(p.ui.prompts.gamepad)
+    fixture.gamepad=false
+    clickAction("primary")
+    assert(p.page=="new")
+    clickAction("secondary")
+    assert(p.page=="collateral")
+    clickAction("press")
+    assert(#P.selected==1)
+    clickAction("back")
+    assert(p.page=="new" and #P.selected==0)
+    clickAction("back")
+    assert(p.page=="home")
     dofile("tests/interface.lua")(p,input,click,draw)
     local seq=LFSORuntime.core.sequence
     for i=1,120 do draw() end
@@ -198,12 +232,15 @@ function fixture:verify()
     assert(p.page=="detail")
     input("ACTIVATE")
     assert(p.page=="payment" and p.focus=="pay")
-    local staleReview=p.buttons[1].callback
+    local row,primary=p.ui.prompts
+    for _,a in ipairs(row) do if a.command=="primary" then primary=a end end
+    local x,y=primary.x+primary.width/2,row.center
+    assert(p:mouseEvent(x,y,true,false,1,false))
     input("CANCEL")
-    staleReview()
+    p:mouseEvent(x,y,false,true,1,false)
     assert(p.page=="confirm" and P.pay==100000)
-    self:checkDialog(p,146,36,1088,658)
-    input("BACK")
+    self:checkDialog(p,146,76,1088,564)
+    clickAction("back")
     assert(p.page=="payment")
     input("ACTIVATE")
     assert(P.pay==P.loan.amount)
@@ -287,7 +324,8 @@ function fixture:verify()
     assert(p.pad and p.pad.payment)
     for i=1,9 do p.pad:enter(9) end
     input("CANCEL")
-    assert(p.pad and not p.pad:valid() and not p.ui.byId.acceptPad)
+    clickAction("primary",true)
+    assert(p.pad and not p.pad:valid() and p.ui.prompts[4].disabled)
     local balance=P.data.cash
     P:receive({refresh=true})
     assert(p.page=="home" and not p.pad and P.data.cash==balance and #P.data.loans==1)
@@ -360,14 +398,26 @@ function fixture:verify()
     P:receive({refresh=true})
     assert(p.page=="home" and #P.data.loans==1 and #P.data.items==1)
     fixture.gamepad=false
+    -- Local access loss clears the session before the native page changes.
+    P:toggle(false)
+    assert(not P.data and not p.primary and not p.photos and #p.ui.prompts==1)
+    clickAction("back")
+    assert(menu.exits==1)
     p:onFrameClose()
+    assert(nativePanel.visible and #p.buttons==0)
     assert(not P.visible and not P.data and not p.ui and menu.inputEvent==no)
     assert(not LFSORuntime.core.sessions[LFSOFarm])
     local permission=g_currentMission.getHasPlayerPermission
     g_currentMission.getHasPlayerPermission=no
+    nativePanel.visible=false
     p:onFrameOpen()
     assert(P.note=="Farm manager permission required" and not p.primary and not P.data)
+    assert(#p.ui.prompts==1)
+    clickAction("back")
+    assert(menu.exits==2)
     p:onFrameClose()
+    assert(not nativePanel.visible)
+    nativePanel.visible=true
     g_currentMission.getHasPlayerPermission=permission
     -- A late server reply must not repopulate a closed tab.
     local server,client = g_server,g_client

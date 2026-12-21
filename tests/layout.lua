@@ -1,6 +1,7 @@
 -- Use physical pixels for the test inputs. The menu and mouse use normalized coordinates.
 return function(fixture,m)
     local menu=g_inGameMenu
+    local panel=menu.buttonsPanel
     local atlas=fixture.images["gui/menu.dds"]
     local dial=fixture.images["gui/creditScale.dds"]
     local render,measure=atlas.render,getTextWidth
@@ -15,43 +16,57 @@ return function(fixture,m)
     g_screenAspectRatio=16/9
     local empty=m:viewport()
     near(empty.absPosition[1]*1920,125)
-    near(empty.absPosition[2]*1080,40)
+    near(empty.absPosition[2]*1080,0)
     for _,size in ipairs({{2048,1152,133,42},{1920,1080,125,40},{1280,720,72,25},
             {1280,800,96,41},{3440,1440,168,54},{3840,2160,312,100}}) do
-        local width,height,rail,footer=table.unpack(size)
+        local width,height,rail,nativeHeight=table.unpack(size)
         g_screenAspectRatio=width/height
         menu.header={absPosition={0,0},absSize={rail/width,1}}
-        menu.buttonsPanel={absPosition={0,0},absSize={1,footer/height}}
+        menu.buttonsPanel={absPosition={0,0},absSize={1,nativeHeight/height}}
         local size,pos=m:getMainElementSize(),m:getMainElementPosition()
         near(width*pos[1],rail)
-        near(height*pos[2],footer)
+        near(height*pos[2],0)
         near(width*size[1],width-rail)
-        near(height*size[2],height-footer)
+        near(height*size[2],height)
         local icons=0
         function atlas:render()
             if self.uv[3]==64 then
                 icons=icons+1
                 near(self.w*width,self.h*height)
             end
-            assert(self.x*width>=rail-.001 and self.y*height>=footer-.001)
+            assert(self.x*width>=rail-.001 and self.y*height>=-.001)
             assert(self.x+self.w<=1.00001 and self.y+self.h<=1.00001)
             render(self)
         end
         m.lfsoBody:draw()
         near(dial.w*width,2*dial.h*height)
         assert(icons>=5)
+        local function checkRow()
+            local row=m.ui.prompts
+            assert(row.size>0 and row[#row].command=="back")
+            near(row.dx*width,row.dy*height)
+            local right=rail/width
+            for _,p in ipairs(row) do
+                assert(p.x>=right and p.width>0)
+                right=p.x+p.width
+                if p.command then assert(m.ui:actionAt(p.x+p.width/2,row.center)==p) end
+            end
+            near(right*width,width-(width-rail)*20/1380)
+            return row
+        end
+        checkRow()
         local prior=measurements
         m.lfsoBody:draw()
         assert(prior==measurements,"Idle draw repeated font measurements")
         assert(not m:mouseEvent((rail-1)/width,.5,true,false,1,false))
-        assert(not m:mouseEvent(.5,(footer-1)/height,true,false,1,false))
+        assert(not m:mouseEvent(.5,-1/height,true,false,1,false))
         local function click(id)
             local f=assert(m.ui.byId[id])
             local x,y=f.x+f.w/2,f.y+f.h/2
-            local w,h=(width-rail)/1380,(height-footer)/760
+            local w,h=(width-rail)/1380,height/760
             if m.ui.modal then w,h=math.min(w,h),math.min(w,h) end
             x=((width+rail)/2+(x-690)*w)/width
-            y=((height+footer)/2+(380-y)*h)/height
+            y=(height/2+(380-y)*h)/height
             assert(m:mouseEvent(x,y,true,false,1,false))
             assert(m:mouseEvent(x,y,false,true,1,false))
         end
@@ -63,17 +78,22 @@ return function(fixture,m)
         assert(m.page=="new")
         m:handle("press")
         assert(m.pad and not m.ui.byId.term and not m.ui.byId.amount)
-        fixture:checkDialog(m,406,10,568,740)
+        fixture:checkDialog(m,406,76,568,566)
         click("key8")
         assert(m.pad.digits=="8")
-        click("cancelPad")
+        m.lfsoBody:draw()
+        local row=checkRow()
+        local cancel=row[#row]
+        local x,y=cancel.x+cancel.width/2,row.center
+        assert(m:mouseEvent(x,y,true,false,1,false))
+        assert(m:mouseEvent(x,y,false,true,1,false))
         assert(not m.pad and m.page=="new")
         m:handle("back")
         assert(m.page=="home")
     end
     atlas.render,getTextWidth=render,measure
-    menu.buttonsPanel,menu.header,g_screenAspectRatio=nil,nil,nil
+    menu.buttonsPanel,menu.header,g_screenAspectRatio=panel,nil,nil
     fixture.gamepad=false
     m:refresh()
-    print("PASS: six menu sizes, native boundaries, uniform symbols, keypad clicks and font cache")
+    print("PASS: six menu sizes, right-aligned controls, uniform symbols, keypad clicks and font cache")
 end

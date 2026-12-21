@@ -101,7 +101,9 @@ local function equipment(f,game,id,batch,inventory)
     local items={}
     for key,item in pairs(inventory or game:inventory(id)) do
         local net=game.displayId and item.vehicle and game:displayId(item.vehicle)
-        items[#items+1]={key=key,name=item.name,value=item.value,lock=f.pledged[key] or 0,net=net}
+        local name=item.name
+        if item.vehicle and game.equipmentName then name=game:equipmentName(item.vehicle,key) end
+        items[#items+1]={key=key,name=name or key,value=item.value,lock=f.pledged[key] or 0,net=net}
     end
     table.sort(items,function(a,b)
         if a.value~=b.value then return a.value<b.value end

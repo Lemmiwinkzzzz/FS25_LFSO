@@ -138,6 +138,8 @@ return function(menuFixture,farms,vehicle,vehicles,tractor)
     -- Draft, selection, and order preservation after unrelated change.
     local v=vehicle("new",1)
     v.getSellPrice=function() return 25000 end
+    v.getName=function() return "3650" end
+    v.getFullName=function() return "Farm Brand 3650" end
     local network,ref=NetworkUtil,411
     NetworkUtil={getObjectId=function(eq) if eq==v then return ref end end}
     reopen()
@@ -145,6 +147,7 @@ return function(menuFixture,farms,vehicle,vehicles,tractor)
     local other={uid=1,getIsServer=no,sendEvent=function(self,e) self.reply=C.unpack(e.payload) end}
     R:dispatch(other,"22|view|")
     assert(other.reply.items[1].key=="new" and other.reply.items[1].net==ref)
+    assert(P.data.items[1].name=="Farm Brand 3650" and other.reply.items[1].name=="Farm Brand 3650")
     local first=other.reply.token
     local inventory,scans=G.inventory,0
     function G:inventory(id)
@@ -248,7 +251,7 @@ return function(menuFixture,farms,vehicle,vehicles,tractor)
     primary()
     assert(m.page=="offer")
     assert(m.modal and #m.ui.fields==2 and m.focus=="back")
-    menuFixture:checkDialog(m,146,36,1088,658)
+    menuFixture:checkDialog(m,146,76,1088,564)
     local hits=0
     for _,r in ipairs(m.ui.draws) do
         if r.text and r.text:lower():match('exce') then hits=hits+1 end

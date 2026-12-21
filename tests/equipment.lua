@@ -49,8 +49,9 @@ return function(fixture,m,input,click,draw)
     end
     local function prompts()
         local left,right=0,0
-        for _,r in ipairs(m.ui.draws) do
-            if r.icon=="LT" then left=left+1 elseif r.icon=="RT" then right=right+1 end
+        for _,r in ipairs(m.ui.prompts) do
+            if r.icon=="both" then left,right=left+1,right+1
+            elseif r.icon=="LT" then left=left+1 elseif r.icon=="RT" then right=right+1 end
         end
         assert(left==1 and right==1)
     end

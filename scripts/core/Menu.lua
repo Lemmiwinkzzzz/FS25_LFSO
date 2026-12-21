@@ -3,8 +3,7 @@ LFSOMenu={}
 local M,P,V=LFSOMenu,LFSOPanel,LFSOViews
 local directory,pageName=g_currentModDirectory,"lfsoFarmSystems"
 local frameMT
--- Use the native rail and footer as the page boundaries. The XML callback
--- stays in the pager. No position or size of another menu page is changed.
+-- LFSO owns the full height to the right of the game tab rail.
 local function edge(element,axis,limit)
     if not element or not element.absSize or not element.absPosition then return 0 end
     local extent=element.absSize[axis]
@@ -21,25 +20,19 @@ function M:viewport()
     end
     local menu=M.menu
     local ratio=g_screenAspectRatio or 16/9
-    local left,bottom=0,0
+    local left=0
     if menu then
         left=edge(menu.header,1,.3)
         if left==0 then left=edge(menu.pagingTabList,1,.3) end
-        bottom=edge(menu.buttonsPanel,2,.2)
         local pager=menu.pagingElement
         if left==0 and pager and pager.profile=="uiInGameMenuPaging" and pager.absSize then
             local width=pager.absSize[1]
             if width and width>.7 and width<1 then left=1-width end
         end
     end
-    -- During first layout the native panels may have no dimensions yet.
-    -- Reserve the normal rail and footer until the measured values arrive.
-    if g_screenAspectRatio then
-        if left==0 then left=125/1080/ratio end
-        if bottom==0 then bottom=40/1080 end
-    end
-    area.absPosition[1],area.absPosition[2]=left,bottom
-    area.absSize[1],area.absSize[2],area.aspect=1-left,1-bottom,ratio
+    if left==0 and g_screenAspectRatio then left=125/1080/ratio end
+    area.absPosition[1]=left
+    area.absSize[1],area.aspect=1-left,ratio
     return area
 end
 function M:getMainElementSize() return self:viewport().absSize end
@@ -84,42 +77,30 @@ local function updatePhotos(frame,visible)
     end
 end
 function M:refresh()
+    self.pressedPrompt=nil
     if P.frame~=self then
         updatePhotos(self,nil)
         self.ui,self.pad,self.lastData,self.typed,self.drag=nil,nil,nil,nil,nil
         self.primary,self.secondary,self.messages,self.underlay=nil,nil,nil,nil
         self.priorChecked,self.priorOrder,self.pressed,self.ctrl=nil,nil,nil,nil
-        self.lastScreen,self.page,self.focus,self.buttonState=nil,nil,nil,nil
+        self.lastScreen,self.page,self.focus=nil,nil,nil
         self.fromLoans,self.equipment,self.modal,self.prevPay=nil,nil,nil,nil
+        -- Losing farm access can close the session while the tab stays open.
+        -- Keep the exit control available without retaining any farm data.
+        if self.routeInput and not P.visible then
+            self.gamepad=gamepad()
+            V.build(self)
+        end
         return
     end
     self.gamepad=gamepad()
     V.build(self)
     updatePhotos(self,self.ui.photos)
-    local key=table.concat({self.page or "",self.primaryText or "",self.secondaryText or "",self.selectLabel or "",
-        self.primary and "on" or "off",self.pad and "pad" or "form",P.waiting and "busy" or ""},"|")
-    if key==self.buttonState then return end
-    self.buttonState=key
-    local buttons={}
-    local function add(input,text,cmd,disabled)
-        buttons[#buttons+1]={inputAction=input,text=text,disabled=disabled,showWhenPaused=true,
-            callback=cmd and function()
-                if self.buttonState==key then self:handle(cmd) end
-            end or nil}
-    end
-    if not self.pad and not self.modal then
-        if self.selectLabel then add(InputAction.MENU_ACCEPT,self.selectLabel,"press") end
-        if self.primaryText then add(InputAction.MENU_CANCEL,self.primaryText,"primary",not self.primary) end
-        if self.secondaryText then add(InputAction.MENU_ACTIVATE,self.secondaryText,"secondary",not self.secondary) end
-        if active(self) and self.page~="home" then add(InputAction.MENU_BACK,"Back","back")
-        else add(InputAction.MENU_BACK,"Back") end
-    end
-    self:setMenuButtonInfo(buttons)
-    self:setMenuButtonInfoDirty()
 end
 
 function M:drawBody(body)
-    if self.ui and P.frame==self then
+    if self.ui and self.routeInput then
+        if self.gamepad~=gamepad() then self:refresh() end
         self.ui:draw(self:viewport(),self.pad and "key"..self.pad.key or self.focus,self.scaleImage,self.art)
     end
 end
@@ -190,8 +171,31 @@ function M:keyEvent(unicode,sym,modifier,isDown,used)
 end
 
 function M:mouseEvent(x,y,down,up,button,used)
-    if not active(self) or used then return used or false end
-    local px,py=self.ui:coordinates(self:viewport(),x,y)
+    if used or not self.ui or not self.routeInput or M.menu.currentPage~=self then
+        if up then self.pressedPrompt=nil end
+        return used or false
+    end
+    local area=self:viewport()
+    if button==Input.MOUSE_BUTTON_LEFT then
+        local prompt=self.ui:actionAt(x,y)
+        local prior=self.pressedPrompt
+        if prompt or prior then
+            if down then
+                self.pressedPrompt=prompt
+                self.pressed,self.drag=nil,nil
+            elseif up then
+                self.pressedPrompt,self.pressed,self.drag=nil,nil,nil
+                if prior and prior==prompt and not prompt.disabled then
+                    if prompt.command=="back" and (not active(self) or self.page=="home") then
+                        M.menu:onClickBack()
+                    else self:handle(prompt.command) end
+                end
+            end
+            return true
+        end
+    end
+    if not active(self) then return false end
+    local px,py=self.ui:coordinates(area,x,y)
     if px<0 or px>1380 or py<0 or py>760 then
         if up then self.pressed,self.drag=nil,nil end
         return false
@@ -206,6 +210,8 @@ function M:mouseEvent(x,y,down,up,button,used)
         return true
     end
     local f=self.ui:at(px,py)
+    -- The footer uses the page transform even when the dialog has its own scale.
+    if f and f.footer then f=nil end
     if button==Input.MOUSE_BUTTON_LEFT then
         if down then
             self.pressed=f and f.id
@@ -271,6 +277,13 @@ function M:onFrameOpen()
     M:superClass().onFrameOpen(self)
     if P.visible then P:toggle(false) end
     local menu=M.menu
+    -- The page has its own action row. Restore the previous visibility
+    -- before the game opens another page or removes the frame.
+    local panel=menu.buttonsPanel
+    if panel and panel.setVisible and panel.visible then
+        self.hiddenPanel=panel
+        panel:setVisible(false)
+    end
     if not self.routeInput then
         local original=menu.inputEvent
         self.previousInput=original
@@ -284,12 +297,16 @@ function M:onFrameOpen()
 end
 
 local function unhook(menu,frame)
+    if frame.hiddenPanel then
+        frame.hiddenPanel:setVisible(true)
+        frame.hiddenPanel=nil
+    end
     if frame.routeInput and menu.inputEvent==frame.routeInput then menu.inputEvent=frame.previousInput end
     frame.previousInput,frame.routeInput,frame.pressed=nil,nil,nil
 end
 function M:onFrameClose()
     unhook(M.menu,self)
-    if P.frame==self then P:toggle(false) end
+    if P.frame==self then P:toggle(false) else self:refresh() end
     M:superClass().onFrameClose(self)
 end
 
@@ -319,6 +336,9 @@ local function attach(menu,frame)
     frame.art=LFSOControls.loadArt(directory)
     root.title = "LFSO"
     frame:setTitle("LFSO")
+    -- An empty custom action list suppresses the native button copies.
+    -- The menu keeps its standard Back handler for the overview.
+    frame:setMenuButtonInfo({})
     menu[pageName] = frame
     pager:addElement(frame)
     local page

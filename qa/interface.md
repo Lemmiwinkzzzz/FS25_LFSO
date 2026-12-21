@@ -15,13 +15,19 @@ The comparison uses the approved [screen decisions](../docs/DESIGN_DECISIONS.md#
 | Credit report | Some lists had no header band. Weight, points and maximum points had little distinction. | Use common table headings and numeric columns across all five factors. Separate earned and maximum points. Retain the two-decimal ratio and point values. |
 | Keypad, notices and controls | Some messages split at an arbitrary character count. The field shortcut used a separate palette. | Fit one or two lines in the same area. Keep the keypad information row fixed. Use the same color roles and selection treatment in the shortcut. |
 
+## Control row and equipment labels in 0.4.6.0
+
+Use one LFSO row for navigation and actions. Align the last action with the right edge of the message bar. Show only the controls for the active page, keypad or confirmation. Keep Back or Cancel at the right. A disabled action keeps its position. The field shortcut uses the same layout with its keyboard commands.
+
+Use the full equipment name in the existing column. Allow a long name to use two lines. Keep the price, image, selection mark and lock in their original columns.
+
 ## Layout reference
 
-The design grid is 1380 × 760 logical units. The actual page fills the space between the game tab rail and footer. The grid does not specify a fixed screen resolution.
+The design grid is 1380 × 760 logical units. The page fills the area to the right of the game tab rail down to the bottom edge. The grid does not specify a fixed screen resolution.
 
 - Keep 20 units at each page edge. Use 22 units of horizontal padding for panel titles. The two main form panels are 663 units wide with 14 units between them.
 - Use 28 units for the page title, 23 for section titles, 19 for regular rows, 17 for table headings and 29 for summary amounts. Allow smaller labels on scales. Use a larger amount for cash after payments.
 - Leave 12 units between the end of a main panel and the message bar. Use mint for a positive state, blue for information, amber for caution and red for a critical issue. Pair color with words, signs or a symbol.
-- Keep one action per prompt. LT and RT change tabs or move a row. The native game footer retains transaction actions. The keypad and confirmations have their own control rows. The compact field shortcut retains its keyboard commands.
+- Keep one action per prompt. LT and RT change tabs or move a row. Use 17 units of bold text and 28 units for each controller symbol. Keep the symbols square in screen pixels. If the row is too wide, reduce all symbols, text and gaps by the same factor.
 
 See [verification](verification.md) for the test scope and live checks.

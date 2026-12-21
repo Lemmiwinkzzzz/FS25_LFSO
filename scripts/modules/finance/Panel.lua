@@ -550,8 +550,11 @@ local function fieldView(panel,ratio)
             u:wrappedLine(46,635,1288,panel.note,panel.critical and c.red or c.white,20)
         end
     end
-    u:box(0,701,1380,59,c.footer)
-    u:line(30,718,1320,"Up / Down   Move focus        Left / Right   Change value        Enter   Select        Backspace   Back",19,c.white,nil,true)
+    u.prompts={gamepad=false}
+    u:prompt(nil,"↑ / ↓","Move focus")
+    u:prompt(nil,"← / →","Change value")
+    u:prompt(nil,"Enter","Select")
+    u:prompt(nil,"Backspace","Back")
     return u
 end
 function P:draw()

@@ -149,7 +149,7 @@ end
 -- submit covered labels. Flush the retained background before the foreground.
 function C:beginModal(source,x,y,w,h)
     self.fields,self.byId,self.track,self.draws={},{},nil,{}
-    self.photos=nil
+    self.photos,self.prompts=nil,nil
     self.modal=true
     for _,r in ipairs(source or {}) do
         local outside=r.x+r.w<=x-3 or r.x>=x+w+3 or r.y+(r.h or r.size)<=y-3 or r.y>=y+h+3
@@ -228,6 +228,73 @@ local function layoutLabel(r,x,top,w,h,dx,dy)
     if r.second then r.ty2=r.ty-24*dy end
 end
 
+-- Prompts form one row. Actions have separate mouse targets so they
+-- do not add stops to directional navigation or change the selected row.
+function C:prompt(icon,key,label,command,disabled)
+    local list=self.prompts
+    local prompt={icon=icon,key=key,label=label,command=command,disabled=disabled}
+    list[#list+1]=prompt
+    return prompt
+end
+
+function C:actionAt(x,y)
+    local list=self.prompts
+    if not list or not list.y or y<list.y or y>list.y+list.height then return end
+    for _,p in ipairs(list) do
+        if p.command and x>=p.x and x<p.x+p.width then return p end
+    end
+end
+
+-- All labels and glyphs use the same scale, even in the longest row.
+-- Use physical widths for text and spacing. Align the last action to the right.
+local function layoutPrompts(list,x,top,w,h,dx,dy)
+    local size,total=17*dy,0
+    for i,p in ipairs(list) do
+        p.symbol=list.gamepad and (p.icon=="both" and 60 or 28)*dx or getTextWidth(size,p.key)
+        p.width=p.symbol+9*dx+getTextWidth(size,p.label)+(p.command and 26*dx or 0)
+        p.gap=i==1 and 0 or (p.command and list[i-1].command and 10 or 26)*dx
+        total=total+p.gap+p.width
+    end
+    local scale=math.min(1,1340*w/total)
+    local cursor=x+1360*w-total*scale
+    list.size,list.dx,list.dy=size*scale,dx*scale,dy*scale
+    list.center=top-739*h
+    list.y,list.height=top-756*h,34*h
+    for _,p in ipairs(list) do
+        p.x,p.width=cursor+p.gap*scale,p.width*scale
+        p.keyX=p.x+(p.command and 13*list.dx or 0)
+        p.labelX=p.keyX+(p.symbol+9*dx)*scale
+        if p.field then p.field.x,p.field.w=(p.x-x)/w,p.width/w end
+        cursor=p.x+p.width
+    end
+end
+
+local function drawPrompts(list,art,focus)
+    local dx,dy,size=list.dx,list.dy,list.size
+    local baseline=list.center-size*.44
+    for _,p in ipairs(list) do
+        if p.command then
+            local face=p.disabled and col.inset or p.command=="primary" and col.active or col.key
+            local active=p.field and p.field.id==focus
+            if active then stamp(art,"key",p.x,list.y,p.width,list.height,col.lime) end
+            local bx,by=active and 2*dx or 0,active and 2*dy or 0
+            stamp(art,"key",p.x+bx,list.y+by,p.width-2*bx,list.height-2*by,face)
+        end
+        local ink=p.disabled and col.muted or col.lime
+        if list.gamepad then
+            local pair=p.icon=="both"
+            stamp(art,pair and "LT" or p.icon,p.keyX,list.center-14*dy,28*dx,28*dy,ink)
+            if pair then stamp(art,"RT",p.keyX+32*dx,list.center-14*dy,28*dx,28*dy,ink) end
+        else
+            setTextColor(ink[1],ink[2],ink[3],1)
+            renderText(p.keyX,baseline,size,p.key)
+        end
+        ink=p.disabled and col.muted or col.white
+        setTextColor(ink[1],ink[2],ink[3],1)
+        renderText(p.labelX,baseline,size,p.label)
+    end
+end
+
 function C:draw(area,focus,overlay,art)
     local x,top,w,h=transform(area,false)
     local ratio=area.aspect
@@ -287,6 +354,14 @@ function C:draw(area,focus,overlay,art)
         drawFilledRect(a,b+height-2*dy,width,2*dy,ink[1],ink[2],ink[3],1)
         drawFilledRect(a,b,2*dx,height,ink[1],ink[2],ink[3],1)
         drawFilledRect(a+width-2*dx,b,2*dx,height,ink[1],ink[2],ink[3],1)
+    end
+    if self.prompts then
+        setTextBold(true)
+        setTextAlignment(RenderText.ALIGN_LEFT)
+        if self.modal then x,top,w,h=transform(area,false) end
+        if resize then layoutPrompts(self.prompts,x,top,w,h,dx,dy) end
+        drawFilledRect(x,top-760*h,1380*w,42*h,col.footer[1],col.footer[2],col.footer[3],1)
+        drawPrompts(self.prompts,art,focus)
     end
     setTextBold(false)
     setTextColor(1,1,1,1)

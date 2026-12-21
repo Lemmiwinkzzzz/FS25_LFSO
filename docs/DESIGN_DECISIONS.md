@@ -244,7 +244,7 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 | --- | --- |
 | U01 | Put LFSO first in the in-game menu. Preserve the relative order of the other pages. Use consistent navigation, terminology, typography, capitalization, alignment, color and control symbols. Use **Collateral** in all player-facing loan labels and messages. |
 | U02 | Use native FS25 scaling and resolution adaptation. Keep related figures together. Align numeric values. Give status a text label and a recognizable symbol or color. Maintain visible focus and consistent confirmation actions. |
-| U03 | Support the full interface with a controller, keyboard and mouse. Display the relevant input symbols. Use recognizable left-stick and D-pad shapes, including directional cues. Reserve the bottom control row for controls only. |
+| U03 | Support the full interface with a controller, keyboard and mouse. Display the relevant input symbols. Use recognizable left-stick and D-pad shapes, including directional cues. LFSO draws all navigation hints and actions in one row at the bottom right of every screen. Use a common font, text size and icon scale. Keep the message bar separate. Hide the native action row only while the LFSO tab is open. Restore the previous state on exit. |
 | U04 | Across LFSO, use the fixed message bar above the controls as the primary location for contextual messages. Use it for instructions, warnings, help and credit effects. Show the most important applicable message first. Avoid duplicate alerts in other parts of the screen. Show the message position when several messages apply. Treat the message bar as one field. Move focus to it with the left stick. While it has focus, use D-pad left or right to cycle through messages. Keep the selected loan settings when the player reads a message. Keep fields and controls stationary. The shared keypad uses the fixed information row in U07. |
 | U05 | **Option A.** Show money in whole currency units in all finance views. Round amounts to the nearest unit. Round a maximum available loan down. Keep cents in calculations, server checks, saved balances and payments. Keep the U25 point and ratio formats. |
 | U06 | Separate editing, review and acceptance. Return to the previous view on cancellation. Closing a screen must not accept an offer. Keep controller focus safe when an action becomes unavailable. |
@@ -275,10 +275,7 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 - **Cash loan (U09).** Show **Max Available Loan**. With no collateral selected, show the label and dash in amber under K04. If the requested amount exceeds the adjusted collateral value, show the label and maximum in red. In both cases, allow **Accept** to save an otherwise valid draft. Keep **Review loan** disabled until the selection covers the amount. Preserve the selection and sale order.
 - **Payment (U23).** Show **Full payoff amount**. If the payment exceeds that amount, show the label and value in red. Disable **Accept** if the payment exceeds the full payoff amount or available cash. Apply D10 and U26 during escrow.
 
-| Keypad row | Controls in order |
-| --- | --- |
-| Top | D-pad Move · A Enter digit · X Backspace |
-| Bottom | Y Accept · B Cancel |
+**Keypad controls.** Use the U03 row in this order. D-pad Move · A Enter digit · X Backspace · Y Accept · B Cancel.
 
 ### Screen decisions
 
@@ -286,7 +283,7 @@ Calculate interest on the unpaid principal. Keep unbilled interest until the nex
 | --- | --- | --- |
 | U08 | Finance overview | Show available cash, cash after payments, total loan balance, payments due and borrowing capacity. When a loan is in default, show **Loan in default** first in the U04 message bar on each visit and when a new default occurs. Identify the loan and the action required. For a pending repossession, include the full payoff amount and deadline. Allow the player to cycle through the other messages. Do not add a separate default banner or tab indicator. For overdue payments without a default, use a red overdue bar. In the same position, show a green current status only when there is no overdue payment or default. Display the score without a border. Include its rating, color and maximum of 850. Explain relevant credit effects in context. |
 | U09 | Cash loan | Allow either entry order. The player can enter a loan amount first or select collateral first. Keep the amount when the selection changes. Keep the selection and sale order when the amount changes. Enable **Review loan** only when the amount is valid and the adjusted collateral value covers it. Apply L05 at acceptance. Put editable settings on the left and the current estimate on the right. Use a selector for the term. Omit the table of competing loan offers and separate term buttons. Connect the credit score to the interest rate. Use K04 for the bottom summary. |
-| U10 | Select collateral | Open the same screen from New cash loan (U09) and Refinance loan (U16). Use the same layout, labels, selection controls and navigation. Apply R07 when refinancing. Show eligible equipment, selection state and resale values. Show the item count, combined resale value, credit effect, percentage and resulting value. Explain the limit. Show the numbered sale order under D08. Omit the mode selector. Keep the layout stable as the count changes. |
+| U10 | Select collateral | Open the same screen from New cash loan (U09) and Refinance loan (U16). Use the same layout, labels, selection controls and navigation. Apply R07 when refinancing. Show eligible equipment, selection state and resale values. Use the brand followed by the equipment name in the existing name column. Apply this rule to all equipment lists. If the brand is unavailable, show the model alone. Show the item count, combined resale value, credit effect, percentage and resulting value. Explain the limit. Show the numbered sale order under D08. Omit the mode selector. Keep the layout stable as the count changes. |
 | U11 | Review cash loan, layout D | Show available cash + loan amount = cash after loan. Align three sections below it. Group payment dates, frequency and payment amount together. Group rate, total interest, early repayment fee and total repayment together. Summarize collateral as in K04. Show credit effects next to the relevant values. |
 | U12 | Review messages | Keep one message bar. Use K05 for excess collateral. Show default risk and collateral restrictions when applicable. Put the message control, Accept loan and Back in the control row. |
 | U13 | Loans, layout A | Order loans from oldest to newest. Show up to five before scrolling. Keep the headings fixed. Use the D-pad to highlight a loan within the list. Press A to open its details. Show the loan type and ID, frequency, next due date, annual rate, next payment and balance. Omit the generic reminder that rates are fixed. |
@@ -514,6 +511,12 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 - U07–U26. The controls retain the same actions and the server keeps the same calculations. The forms align the values and totals. The loan, equipment and credit lists retain their focus and scrolling rules. Each empty list identifies the missing data. A list without eligible equipment disables **Use selection**.
 - The [verification record](../qa/verification.md) distinguishes simulated measurements from live checks under O03 and O05. No gameplay setting was added.
 
+### Development check for 0.4.6.0
+
+- U03, U07, U21 and U23. The menu, dialogs, keypad and field shortcut share the bottom right control row. The menu keeps the game tab rail. Mouse actions use the same command as their controller inputs.
+- U10, U22 and U26. The equipment display uses the brand and model. The permanent ID, selection, sale order and valuation rules are unchanged.
+- See [verification](../qa/verification.md) for simulated input, layout, traffic and performance results. Check the game controls and equipment names in FS25 under O03 and O05.
+
 ## Open items
 
 **Open** — The following items require confirmation or test evidence. Record each result under its corresponding ID.
@@ -535,6 +538,8 @@ The initial record groups earlier proposals, alternatives and changes by subject
 
 | Superseded direction | Current decision |
 | --- | --- |
+| Separate navigation hints and native actions, two keypad rows | U03 and U07. Use one LFSO control row at the bottom right. |
+| Model alone in equipment lists | U10. Show the brand and model in the same column when available. |
 | Controller bumpers for LFSO tabs and sale order | U03, U10 and U22. Use LT for previous or up and RT for next or down. Retain Q and E. |
 | Equipment names without images | U10 and U26 (option B). Show a bordered image in each visible row. |
 | Match the game currency display when cents are available | U05 (option A). Display whole currency units, round borrowing limits down and keep cent precision for settlement. |

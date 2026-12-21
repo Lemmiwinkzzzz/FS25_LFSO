@@ -760,7 +760,7 @@ local function assets(m,u,d)
             local entry=P.byKey[l.items[list[current]]]
             u:surface(857,289,481,96,C.inset)
             u:line(871,302,453,"Highlighted item",17,C.muted)
-            u:line(871,337,453,entry and entry.name or "Unavailable",21,C.white,nil,true)
+            u:wrappedLine(871,332,453,entry and entry.name or "Unavailable",C.white,19)
             row(u,857,432,481,"Sale order",current.." of "..count,C.mint,true)
         end
         action(m,"primary","Save order",function() go(m,"saveorder") end)
@@ -870,32 +870,39 @@ local function detail(m,u,d)
 end
 
 local function dialog(m,u,label,message,left,extra)
-    u:beginModal(m.underlay,146,36,1088,658)
-    u:surface(146,36,1088,658,C.bg,C.edge)
-    u:box(148,39,1084,58,C.header)
-    u:line(171,51,990,label.."   /   "..title(P.loan),25,C.white,nil,true)
+    u:beginModal(m.underlay,146,76,1088,564)
+    u:surface(146,76,1088,564,C.bg,C.edge)
+    u:box(148,79,1084,58,C.header)
+    u:line(171,91,990,label.."   /   "..title(P.loan),25,C.white,nil,true)
     local refi=m.page=="offer"
-    u:surface(166,110,1048,94,refi and C.caution or C.info,C.border)
+    u:surface(166,150,1048,94,refi and C.caution or C.info,C.border)
     local ink=refi and C.amber or C.blue
-    u:box(166,115,4,84,ink)
-    u:icon(refi and "warning" or "info",182,122,24,ink)
-    u:line(218,122,980,refi and "Credit score" or (P.pay==P.loan.amount and "Full payment" or "Extra payment"),19,ink,nil,true)
-    u:line(218,151,976,message,18)
-    if extra then u:line(218,176,976,extra,17,C.amber) end
-    u:surface(166,218,514,240,C.tile,C.border)
-    u:surface(700,218,514,240,C.tile,C.border)
-    u:line(185,228,474,left,21,C.white,nil,true)
-    u:line(719,228,474,"Cash today",21,C.white,nil,true)
+    u:box(166,155,4,84,ink)
+    u:icon(refi and "warning" or "info",182,162,24,ink)
+    u:line(218,162,980,refi and "Credit score" or (P.pay==P.loan.amount and "Full payment" or "Extra payment"),19,ink,nil,true)
+    u:line(218,191,976,message,18)
+    if extra then u:line(218,216,976,extra,17,C.amber) end
+    u:surface(166,258,514,240,C.tile,C.border)
+    u:surface(700,258,514,240,C.tile,C.border)
+    u:line(185,268,474,left,21,C.white,nil,true)
+    u:line(719,268,474,"Cash today",21,C.white,nil,true)
     m.modal=true
 end
 
 local function confirmActions(m,u)
-    u:box(148,596,1084,95,C.footer)
-    u:box(147,596,1086,1,C.border)
-    u:button("acceptDialog",642,618,367,54,(m.gamepad and "" or "Ctrl+Enter    ")..m.primaryText,
-        m.primary,true,m.gamepad and "Y" or nil)
-    u:button("back",1036,618,178,54,m.gamepad and "Back" or "Esc    Back",function() V.back(m) end,
-        false,m.gamepad and "B" or nil)
+    u.prompts={gamepad=m.gamepad}
+    if m.primary then
+        u:prompt("L","Tab","Move focus")
+        u:prompt("A","Enter","Select")
+    end
+    local accept=u:prompt("Y","Ctrl+Enter",m.primaryText,"primary",not m.primary)
+    local back=u:prompt("B","Esc","Back","back")
+    if m.primary then
+        accept.field=u:field("acceptDialog",702,722,420,34,m.primary)
+        accept.field.framed,accept.field.footer=true,true
+    end
+    back.field=u:field("back",1132,722,228,34,function() V.back(m) end)
+    back.field.framed,back.field.footer=true,true
     if not u.byId[m.focus] then m.focus="back" end
 end
 
@@ -938,14 +945,14 @@ local function payment(m,u,d)
     local savedMoney=interest and money(interest) or "—"
     if m.page=="confirm" then
         dialog(m,u,"Confirm payment",msg,"Loan details")
-        row(u,185,270,474,"Loan balance",money(l.amount))
-        row(u,185,333,474,"Balance after payment",money(l.amount-P.pay))
-        row(u,185,396,474,"Time saved",savedTime)
-        row(u,719,270,474,"Available cash",money(d.cash))
-        row(u,719,333,474,"Total payment today",money(P.pay))
-        row(u,719,396,474,"Cash after payment",money(d.cash-P.pay),C.mint)
-        row(u,185,480,1008,"Interest saved",savedMoney,C.mint)
-        row(u,185,535,1008,"Collateral",#l.items==0 and "None" or full and "Released" or "Unchanged",C.white,true)
+        row(u,185,310,474,"Loan balance",money(l.amount))
+        row(u,185,373,474,"Balance after payment",money(l.amount-P.pay))
+        row(u,185,436,474,"Time saved",savedTime)
+        row(u,719,310,474,"Available cash",money(d.cash))
+        row(u,719,373,474,"Total payment today",money(P.pay))
+        row(u,719,436,474,"Cash after payment",money(d.cash-P.pay),C.mint)
+        row(u,185,520,1008,"Interest saved",savedMoney,C.mint)
+        row(u,185,575,1008,"Collateral",#l.items==0 and "None" or full and "Released" or "Unchanged",C.white,true)
         action(m,"primary","Confirm payment",valid and function() go(m,"confirm") end or nil)
         return
     end
@@ -996,14 +1003,14 @@ local function offer(m,u,d)
         if d.cash<q.fee then warning="Insufficient cash for the refinancing fee.  "..(warning or "") end
         dialog(m,u,"Confirm refinancing","Refinancing adds one agreement and keeps your payment history. Your score can decrease at month-end.",
             same and intervals[q.step].." payments" or "Payments",warning)
-        row(u,185,270,474,"Current "..intervals[old.step]:lower().." payment",money(nextBill(old,d)))
-        row(u,185,333,474,"New "..intervals[q.step]:lower().." payment",money(q.payment))
-        row(u,185,396,474,(same and intervals[q.step] or "Monthly").." payment change",change(diff),costTone(diff))
-        row(u,719,270,474,"Available cash",money(d.cash))
-        row(u,719,333,474,"Refinancing fee",money(q.fee))
-        row(u,719,396,474,"Cash after refinancing",money(d.cash-q.fee),d.cash<q.fee and C.red or C.mint)
-        row(u,185,480,1008,"Net Loan Cost (includes fee)",change(q.netCost),costTone(q.netCost))
-        row(u,185,535,1008,"Collateral",added.." Added, "..removed.." Removed",C.white,true)
+        row(u,185,310,474,"Current "..intervals[old.step]:lower().." payment",money(nextBill(old,d)))
+        row(u,185,373,474,"New "..intervals[q.step]:lower().." payment",money(q.payment))
+        row(u,185,436,474,(same and intervals[q.step] or "Monthly").." payment change",change(diff),costTone(diff))
+        row(u,719,310,474,"Available cash",money(d.cash))
+        row(u,719,373,474,"Refinancing fee",money(q.fee))
+        row(u,719,436,474,"Cash after refinancing",money(d.cash-q.fee),d.cash<q.fee and C.red or C.mint)
+        row(u,185,520,1008,"Net Loan Cost (includes fee)",change(q.netCost),costTone(q.netCost))
+        row(u,185,575,1008,"Collateral",added.." Added, "..removed.." Removed",C.white,true)
     else
         u:surface(20,70,1340,96,C.tile,C.border)
         local amounts={d.cash,q.amount,d.cash+q.amount}
@@ -1062,36 +1069,33 @@ function V.typeDigit(m,n)
 end
 local function keypad(m,u)
     local a=m.pad
-    u:beginModal(a.background,406,10,568,740)
-    u:surface(406,10,568,740,C.bg,C.edge)
-    u:box(408,13,564,67,C.header)
-    u:box(408,80,564,1,C.border)
-    u:line(437,29,300,a.payment and "Payment amount" or "Loan amount",25,C.white,nil,true)
-    u:line(738,35,203,"Whole units",17,C.muted,"right")
-    u:surface(433,99,514,73,C.footer,C.edge)
-    u:line(451,113,477,a.digits=="" and "—" or money(a.value),35,C.white,"right",true)
+    u:beginModal(a.background,406,76,568,566)
+    u:surface(406,76,568,566,C.bg,C.edge)
+    u:box(408,79,564,67,C.header)
+    u:box(408,146,564,1,C.border)
+    u:line(437,95,300,a.payment and "Payment amount" or "Loan amount",25,C.white,nil,true)
+    u:line(738,101,203,"Whole units",17,C.muted,"right")
+    u:surface(433,165,514,73,C.footer,C.edge)
+    u:line(451,179,477,a.digits=="" and "—" or money(a.value),35,C.white,"right",true)
     local missing=not a.payment and a.maximum==0
     local ink=missing and C.amber or a.value>a.maximum and C.red or C.mint
-    u:line(437,189,276,a.payment and "Full payoff amount" or "Max Available Loan",19,ink==C.mint and C.muted or ink)
-    u:line(716,187,228,missing and "—" or (a.payment and money(a.maximum) or P.loanLimit(a.maximum)),21,ink,"right",true)
-    if a.payment and a.value>a.cash then u:line(438,218,490,"Insufficient cash",16,C.red)
+    u:line(437,255,276,a.payment and "Full payoff amount" or "Max Available Loan",19,ink==C.mint and C.muted or ink)
+    u:line(716,253,228,missing and "—" or (a.payment and money(a.maximum) or P.loanLimit(a.maximum)),21,ink,"right",true)
+    if a.payment and a.value>a.cash then u:line(438,284,490,"Insufficient cash",16,C.red)
     elseif a.payment and nearPayoff(a.value,a.maximum) then
-        u:line(438,218,490,"For full payment, cancel and select “Use payoff amount”.",16,C.amber)
+        u:line(438,284,490,"For full payment, cancel and select “Use payoff amount”.",16,C.amber)
     end
     for i=0,9 do
         local ix=i==0 and 10 or i-1
-        local x,y=434+174*(ix%3),246+77*floor(ix/3)
+        local x,y=434+174*(ix%3),312+77*floor(ix/3)
         u:button("key"..i,x,y,164,66,tostring(i),function() a.key=i a:enter(i) end,a.key==i)
     end
-    u:box(408,566,564,181,C.footer)
-    u:box(408,566,564,1,C.border)
-    for i,key in ipairs({"D","A","X"}) do
-        local x=422+(i-1)*182
-        u:surface(x,589,172,55,C.key,C.edge)
-        u:line(x+7,606,158,({"Move","Enter digit","Backspace"})[i],17,C.white,"center",true,key)
-    end
-    u:button("acceptPad",476,663,205,55,"Accept",a:valid() and function() V.acceptAmount(m) end or nil,true,"Y")
-    u:button("cancelPad",699,663,205,55,"Cancel",function() m.pad=nil end,false,"B")
+    u.prompts={gamepad=true}
+    u:prompt("D",nil,"Move")
+    u:prompt("A",nil,"Enter digit","press")
+    u:prompt("X",nil,"Backspace","secondary")
+    u:prompt("Y",nil,"Accept","primary",not a:valid())
+    u:prompt("B",nil,"Cancel","back")
 end
 function V.acceptAmount(m)
     local a=m.pad
@@ -1146,10 +1150,41 @@ function V.page(m,step)
 end
 local pages={home=overview,loans=loans,credit=report,new=funding,detail=detail,
     payment=payment,confirm=payment,offer=offer,collateral=assets,equipment=assets,order=assets,recovery=assets}
+local function footer(m,u)
+    u.prompts={gamepad=m.gamepad}
+    local f=u.byId[m.focus]
+    if f then
+        if #u.fields>1 then u:prompt("L","Tab","Move focus") end
+        if f.adjust then
+            u:prompt("horizontal","← / →",m.focus=="message" and "Change message" or "Change value")
+        elseif f.scroll then
+            u:prompt("vertical","↑ / ↓",f.asset and m.page=="collateral" and "Choose item" or "Scroll list")
+        end
+        if (m.page=="collateral" or m.page=="order") and f.asset then
+            u:prompt("LT","Q","Move up")
+            u:prompt("RT","E","Move down")
+        elseif m.page=="home" or m.page=="loans" or m.page=="credit" then
+            u:prompt("both","Q / E","Change tab")
+        end
+        if f.run and m.page~="recovery" and m.page~="order" and m.page~="equipment" then
+            local amount=m.focus=="amount" or m.focus=="pay"
+            if f.asset then
+                u:prompt("A","Enter",P.checked[P.order[f.asset]] and "Deselect item" or "Select item","press")
+            elseif m.page~="credit" or m.focus:match("^tab") then
+                local label=amount and "Enter amount" or f.group=="loans" and "Loan details" or "Open"
+                u:prompt("A",amount and "0–9" or "Enter",label,(not amount or m.gamepad) and "press" or nil)
+            end
+        end
+    end
+    if m.primaryText then u:prompt("Y","Ctrl+Enter",m.primaryText,"primary",not m.primary) end
+    if m.secondaryText then u:prompt("X","Space",m.secondaryText,"secondary",not m.secondary) end
+    u:prompt("B","Esc","Back","back")
+end
+
 function V.build(m)
     local d=P.data
     m.messages,m.primary,m.secondary,m.modal={},nil,nil,false
-    m.primaryText,m.secondaryText,m.selectLabel=nil,nil,nil
+    m.primaryText,m.secondaryText=nil,nil
     local u=LFSOControls.new()
     m.ui=u
     u:box(0,0,1380,760,C.bg)
@@ -1160,6 +1195,7 @@ function V.build(m)
             m.focus,m.page,m.underlay,m.equipment,m.fromLoans,m.prevPay=nil,nil,nil,nil,nil,nil
         end
         u:line(42,64,1250,P.waiting and "Waiting for server" or P.note or "Finance unavailable",24)
+        footer(m,u)
         return
     end
     if m.lastData~=d or m.lastScreen~=P.screen then
@@ -1201,53 +1237,11 @@ function V.build(m)
         u:icon("right",1309,676,18,C.mint)
         u:field("message",1181,664,159,42,nil,function(step) m.msg=(m.msg-1+step)%#m.messages+1 end).framed=true
     end
-    u:box(0,721,1380,39,C.footer)
     if m.pad then
         m.pad.snapshot,m.pad.background=d,u.draws
         keypad(m,u)
         return
     end
     if not u.byId[m.focus] then m.focus=u.fields[1] and u.fields[1].id or nil end
-    local f=u.byId[m.focus]
-    if not f then return end
-    local x=26
-    local function hint(key,keyName,label,width)
-        if m.gamepad then
-            local size=(key=="A") and 24 or 32
-            if key=="both" then
-                u:icon("LT",x,721,38)
-                u:icon("RT",x+42,721,38)
-                size=80
-            elseif key=="LT" or key=="RT" then
-                size=38
-                u:icon(key,x,721,size)
-            else
-                u:icon(key,x,740-size/2,size)
-            end
-            u:line(x+size+9,730,width-size-18,label,17,C.white,nil,true)
-        else
-            u:line(x,730,width-14,keyName.."    "..label,17,C.muted,nil,true)
-        end
-        x=x+width
-    end
-    if #u.fields>1 then hint("L","Tab","Move focus",181) end
-    if f.adjust then hint("horizontal","← / →",m.focus=="message" and "Change message" or "Change value",229)
-    elseif f.scroll then hint("vertical","↑ / ↓",f.asset and m.page=="collateral" and "Choose item" or "Scroll list",188) end
-    if (m.page=="collateral" or m.page=="order") and f.asset then
-        hint("LT","Q","Move up",155)
-        hint("RT","E","Move down",170)
-    elseif m.page=="home" or m.page=="loans" or m.page=="credit" then
-        hint("both","Q / E","Change tab",235)
-    end
-    if f.run and m.page~="recovery" and m.page~="order" and m.page~="equipment" then
-        local label=m.focus=="amount" or m.focus=="pay"
-        if label and not m.gamepad then
-            u:line(x,730,260,"0–9    Enter amount",17,C.muted)
-        elseif f.asset then
-            m.selectLabel=P.checked[P.order[f.asset]] and "Deselect item" or "Select item"
-        elseif m.page~="credit" then
-            local verb=label and "Enter amount" or f.group=="loans" and "Loan details" or "Open"
-            hint("A","Enter",verb,218)
-        end
-    end
+    footer(m,u)
 end
