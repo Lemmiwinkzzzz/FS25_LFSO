@@ -38,6 +38,7 @@ This is the master record for LFSO. Read it before planning, changing or testing
 | P06 | Create original logic, interfaces, text and artwork. Obtain explicit approval before any reuse. Keep LFSO independent. Limit public project and author references to LFSO and Lemmiwinkzzzz. Do not add a repository agent instruction file. |
 | P07 | Provide for settings in the design. The approved player settings list is empty. Each addition needs explicit approval. Agreement terms are choices for a transaction. |
 | P08 | Full multiplayer support and acceptable performance are mandatory for every feature and change. Apply [Verification](#verification) throughout development. |
+| P09 | Review and update the [README](../README.md) for every public release. Describe the full scope of LFSO and identify the systems in the release. Keep the in-game description in sync. Follow the [release checks](../qa/verification.md#release-checks). |
 
 ## Core
 

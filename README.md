@@ -1,49 +1,38 @@
-<img src="art/icon.svg" alt="LFSO" width="112" align="right">
+<img src="art/icon.svg" alt="Lemmi's Farm Systems Overhaul (LFSO)" width="112" align="right">
 
 # Lemmi's Farm Systems Overhaul (LFSO)
 
-**PC · Development build 0.4.13.0 · Lemmiwinkzzzz**
+**Farming Simulator 25 · PC** · By Lemmiwinkzzzz
 
-[Download the LFSO test package](FS25_LFSO.zip) · [Design decisions](docs/DESIGN_DECISIONS.md) · [Interface review](qa/interface.md) · [Message Bar](qa/notifications.md) · [Verification](qa/verification.md)
+[Latest release](https://github.com/Lemmiwinkzzzz/FS25_LFSO/releases/latest/download/FS25_LFSO.zip) · [Releases](https://github.com/Lemmiwinkzzzz/FS25_LFSO/releases) · [Development build](https://github.com/Lemmiwinkzzzz/FS25_LFSO/raw/finance-development/FS25_LFSO.zip) · [Player guide](GUIDE.md)
 
-**Use a disposable save.** First use on an existing farm clears the standard loan and converts leased equipment to owned equipment. Default can permanently remove equipment and cargo. Back up the complete save before testing. Do not use this build on a live farm.
+<!-- mod-description:start -->
 
-## Test scope
+Lemmi's Farm Systems Overhaul (LFSO) aims to rebuild the economy in Farming Simulator 25, one system at a time. The project brings a suite of new economic systems together in a single mod.
 
-The core and finance module run together. The build includes cash loans, credit scoring, collateral order, payment collection, refinancing and default recovery. The first menu tab includes the overview, loan list, credit report, shared collateral list and controller keypad. Direct purchase financing remains disabled. Live game, multiplayer and performance checks are pending.
+The first release focuses on **loans and finance**. It replaces the standard bank loan with fixed-rate cash loans. You choose the loan term, payment schedule and equipment to use as collateral. Your payment history affects your farm's credit score. A higher score can lower the interest rate on your next loan and let you borrow more against the same equipment.
 
-Install the intact `FS25_LFSO.zip` in the mods folder. Enable LFSO on a test save. Use the same package on the server and each client.
+Additional systems are planned for future releases. The next system is still undecided.
 
-- Open the first LFSO tab. Press B or Esc in Loans or Credit report to return to Overview. Press B or Esc in Overview to return to the game. Left Alt + F opens the field shortcut.
-- Select **New cash loan**. Set the amount, term and payment frequency. Select equipment. Move a row to change sale order. Review the loan before acceptance.
-- Open **Loans** to see five agreements at a time, oldest first. Open an agreement to make a payment, check refinancing or use **Change collateral sale order** in the separate Collateral row. Check the fee and net loan cost before acceptance.
-- The Overview gauge shows the score only. Open **Credit report** and use D-pad up and down to select one of the five factors. Use the left stick to move between the list, payment history and messages. The report uses the last completed calculation. A change of factor selects its message in the same list. Pending events appear after month-end.
-- LFSO shows the controls in one row at the bottom right. The row uses the game menu text and icon sizes when available. The underline shows the action that A or Enter will select. Payment and refinancing confirmations start on **Back**. The game controls return when you leave the tab.
-- The **Message Bar** shows warnings first. The page count includes the summaries. Move the left stick to the selector. Use D-pad left or right to read the other pages. A single page has no selector. Text longer than two lines advances every six seconds.
-- On **Select collateral**, compare **Collateral value** with **Loan amount**. The adjusted value uses the current collateral limit. The maximum cash loan rounds down to a whole currency unit.
-- To change the sale order with a mouse, drag the handle beside a selected item. The row follows the pointer. Release at the line to move it. Press Esc or release outside the list to cancel. A farm update cancels an active drag.
-- Durations use years and months. For example, 50 months appear as **4 years 2 months**. Payment counts and calendar dates keep their own formats.
-- Use the left stick to move focus. Use the D-pad to change a selection or scroll a list. Use LT for the previous tab and RT for the next tab. In a sale order list, LT moves the highlighted item up and RT moves it down. Release the trigger before each move. Use Q and E on the keyboard.
-- Select **View equipment** to see eligible equipment, credit score and borrowing capacity. The **Adjusted Value** column shows the resale value of each item multiplied by the current collateral limit. The loan limit uses the unrounded total. A sale uses resale value. Equipment names include the brand when available. Equipment images have a mint border for selected collateral and a red border for items marked for repossession. A dash indicates that the image is unavailable.
-- Type amounts directly on a keyboard. On a controller, press A on an amount to open the keypad. Y accepts the amount. A separate confirmation is required for a transaction.
-- If cash or collateral changes during review, check the updated amounts and confirm again. The server cancels the old offer.
-- For a default, read the first message. Open the loan and select **View repossession** if a sale is pending. Unload and detach marked equipment. Full payment before the deadline cancels repossession.
-- In the field panel, use Up and Down to select a row. Use Left and Right to adjust it. Use Enter to activate and Backspace to return. In the menu, use the corresponding buttons.
+## Features
 
-The earliest test saves lack installment dates. The build rejects these records if a loan is overdue. Saves from 0.3.0.0 retain the last score. The first detailed report for those saves becomes available at the next month-end.
+- **Farm overview** — See how much cash will remain after this month's payments.
+- **Cash loans** — Compare payments and total interest for fixed-rate loans of 1, 2, 3 or 5 years.
+- **Payment schedules** — Pay monthly or quarterly. For terms of 2 years or more, you can also pay annually.
+- **Early repayment** — Make extra payments or pay off a loan in full without a fee.
+- **Credit report** — See how five factors contribute to your score and how a higher rating affects your loan terms.
+- **Equipment collateral** — Compare each item's resale value with its adjusted value and choose the sale order.
+- **Refinancing** — Check if a lower rate saves you money after the refinancing fee.
+- **Repossession** — If a loan goes into default, check which items are at risk and how much time remains to pay.
+- **Savegame persistence** — Loan balances, credit history and collateral sale order stay with the farm.
+- **Multiplayer support** — Farm managers can review loans and make payments for their own farm.
 
-The server supplies payment dates when the calendar is available. Otherwise the menu shows relative dates. Check the year change in FS25. Enter whole currency units. The menu rounds money to the nearest unit and rounds borrowing limits down. Calculations retain cents. Select **Use payoff amount** to clear the exact balance. Verify the display and input bindings in FS25.
+No configuration is required. LFSO collects payments automatically and updates your credit score at month-end.
 
-## Development
+**Back up your complete save first.** On first use in an existing save, LFSO clears the standard loan and converts leased equipment to owned equipment.
 
-Use Python 3 and Lua 5.4. The test runner can use the Lua 5.4 shared library.
+<!-- mod-description:end -->
 
-```sh
-python3 tools/test.py
-python3 tools/build.py
-python3 tools/build.py --check
-```
+## Getting started
 
-The ZIP includes the descriptor, icon, menu graphics, credit scale, menu layout and registered Lua files. Design records and tests stay outside the download.
-
-See the [core](scripts/core/README.md) and [finance](scripts/modules/finance/README.md) notes.
+Place the downloaded ZIP in your FS25 mods folder and enable **Lemmi's Farm Systems Overhaul (LFSO)** when loading the farm. Open the first tab in the game menu. For multiplayer, the server and all players need the same ZIP.

@@ -330,6 +330,13 @@ The payment test used four open views of one farm. The equipment list did not ch
 
 ## Release checks
 
+For every public release, review and update the [README](../README.md) before you publish the tag.
+
+1. Compare the overview and feature list with the changes since the last public release. Identify the systems available now and keep future plans separate.
+2. Check the installation steps, existing save warning, multiplayer instructions and [player guide](../GUIDE.md). Verify the icon, headings and four links in the rendered README.
+3. Match the English description in `modDesc.xml` to the marked section of the README. Use plain text in the game.
+4. Run `python3 tools/test.py`, `python3 tools/build.py` and `python3 tools/build.py --check`. Verify the tag, version, patch notes and release links. Compare the published ZIP with the verified package.
+
 Use the [core test procedure](core.md) for each change. Record the build, game version, hardware, map, farm and client counts and session duration. Use the same save without LFSO as the baseline. Set measurement limits before the run. Record average and peak results separately.
 
 - Check idle sessions for zero periodic LFSO network messages and zero per-frame asset scans.

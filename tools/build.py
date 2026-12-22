@@ -1,4 +1,4 @@
-"""Build the LFSO development package or verify an existing package."""
+"""Build the LFSO package or verify an existing package."""
 
 import argparse
 import hashlib
@@ -27,9 +27,24 @@ def menu_mask(name, size):
     return path
 
 
+def check_description(metadata):
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    start = "<!-- mod-description:start -->"
+    end = "<!-- mod-description:end -->"
+    if readme.count(start) != 1 or readme.count(end) != 1:
+        raise ValueError("Mark the mod description once in README.md.")
+    body, closing, _ = readme.partition(start)[2].partition(end)
+    if not closing or not body.strip():
+        raise ValueError("Check the description between the markers in README.md.")
+    plain = body.strip().replace("## Features", "Features").replace("**", "")
+    if plain != metadata.findtext("description/en", "").strip():
+        raise ValueError("Review and update README.md and the English description in modDesc.xml together.")
+
+
 def package_files():
     descriptor = ROOT / "modDesc.xml"
     metadata = ET.parse(descriptor).getroot()
+    check_description(metadata)
     if metadata.findtext("author") != "Lemmiwinkzzzz":
         raise ValueError("Check the LFSO author.")
     if metadata.find("multiplayer[@supported='true']") is None:
