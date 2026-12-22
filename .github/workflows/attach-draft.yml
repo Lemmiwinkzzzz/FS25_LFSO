@@ -1,0 +1,48 @@
+name: Attach the LFSO package to a draft release
+
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_tag:
+        description: Enter the release tag after reviewing and updating the README
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  attach:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Check the README, in-game description and ZIP
+        run: python3 tools/build.py --check
+
+      - name: Verify the release target and attach the approved ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.reviewed_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'from xml.etree import ElementTree; print(ElementTree.parse("modDesc.xml").findtext("version"))')
+          test "$TAG" = "v$version"
+          draft=$(gh release view "$TAG" --json isDraft,assets,targetCommitish)
+          target=$(jq -er 'select(.isDraft and (.assets | length == 0)) | .targetCommitish' <<< "$draft")
+          git merge-base --is-ancestor "$target" HEAD
+          git diff --exit-code --quiet "$target" HEAD -- README.md GUIDE.md modDesc.xml FS25_LFSO.zip
+
+          previous=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty')
+          if [[ -n "$previous" ]] && git diff --quiet "refs/tags/$previous" HEAD -- README.md; then
+            echo "::error::Review and update README.md for $TAG before attaching the ZIP."
+            exit 1
+          fi
+          gh release upload "$TAG" FS25_LFSO.zip
