@@ -1,4 +1,4 @@
-# LFSO 0.4.13.0 verification
+# LFSO 0.5.0.0 verification
 
 The automated checks use Lua with a simulated game interface. No in-game acceptance result is available.
 
@@ -13,6 +13,22 @@ The automated checks use Lua with a simulated game interface. No in-game accepta
 | Menu | Simulated first position, page order, navigation, remote updates, rebind, denial, late reply, cleanup and dedicated startup. No extra requests during 120 draws. | Confirm first position, icon, tab switching, mouse and controller focus, pause behavior, frame time and traffic. |
 | U07–U26 | Simulated direct input, analog and digital navigation, keypad limits, cancellation, five-row scrolling, repeated equipment moves, payment and refinancing reviews, default warnings and empty lists | Check native bindings, mouse drag, glyphs, dialog focus and calendar labels. Test a refresh during editing on two clients. |
 | Panel | Navigation, quote and acceptance through simulated input | Check layout, translations, resolution, key conflicts and frame time. |
+
+## Equipment market preview
+
+**Automated checks** — The market fixture covers 96 eligible categories and 24 monthly updates. It checks eligibility, duplicates, option sets, price variation, missing records, expiration, save upgrades and repeat loads. A simulated remote client receives the public inventory in parts. The test checks a cached response, a delayed close, a catalog mismatch and an existing finance session. A market request cannot authorize a financial transaction.
+
+The shop fixture uses a simulated used equipment page. It checks the six visible cards, filters, service records, configuration list, tab changes, native action visibility and cleanup. The test limits image handles to six equipment images and one interface texture. After layout, 100 repeated updates and draws caused no new image loads, text measurements or catalog scans. Layout checks cover 4:3, 16:9, 21:9 and 32:9.
+
+**Additional sample** — A separate 60-month simulation used catalog names, categories and base prices. The sample included 606 eligible models in 101 categories. Category counts ranged from 1 to 20. Approximately 81% of the counts were between 5 and 10. The first snapshot contained 797 listings and 41,091 bytes of public data before protocol overhead. This sample excluded configuration data. Check actual traffic and frame times on a dedicated server.
+
+**In-game checks still required**
+
+1. Use a copy of a finance save. Check the existing loan balance, credit score and collateral before and after a save and reload. Keep an original copy for a return to the finance build.
+2. Open and close the used equipment tab. Check the tab rail, footer, controller, keyboard and mouse. Open another shop page and check its original controls. Check that the preview cannot start a purchase.
+3. Test a large catalog. Check long names, configuration details, missing images and used listings with no records. Check the Message Bar and scrolling across display sizes.
+4. Compare the same listing on two clients. Open a finance quote on one client. Change month with a service record open. Check expiration, refresh, late join, reconnect and server restart.
+5. Measure the first open, filter changes, repeated scrolling, month-end, network traffic and memory after close. Check the game log for script errors and texture warnings.
 
 ## Message Bar, collateral and durations in 0.4.13.0
 

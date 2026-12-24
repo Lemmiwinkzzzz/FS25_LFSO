@@ -60,6 +60,7 @@ function R:invalidate(batch)
 end
 
 function R:dispatch(peer,s)
+    if LFSOMarketExchange:dispatch(peer,s) then return end
     local token,op,args = LFSOCommands.decode(s)
     local old=self.core and self.core.sessions[peer]
     local openId=op=="view" and token or old and old.openId
@@ -104,6 +105,13 @@ function R:permissionsChanged()
     end
 end
 
+-- A store item or a UI error must not interrupt finance settlement.
+local function updateMarket(core)
+    local modules=core.data.modules
+    local ok,err=pcall(LFSOMarketExchange.advance,LFSOMarketExchange,modules.market,modules.finance.month)
+    if not ok then print("LFSO market update failed: "..tostring(err)) end
+end
+
 local function calendar()
     local period = g_currentMission.environment.currentPeriod
     assert(type(period) == "number" and period >= 0 and period <= 12)
@@ -135,6 +143,7 @@ function R:period()
         c.failed = true
         print("LFSO period error: "..tostring(err))
     end
+    if ok then updateMarket(c) end
     self:invalidate()
 end
 
@@ -158,7 +167,7 @@ function R:start()
     assert(type(self.fresh) == "boolean","Cannot determine save type")
     local saved
     if not self.fresh then saved = LFSOStorage.load(info) end
-    local c = LFSOCore.new(G,{S},saved)
+    local c = LFSOCore.new(G,{S,LFSOMarket},saved)
     local data = c.data.modules.finance
     if not saved then data.month,data.period = 0,calendar() end
     assert(type(data.month) == "number" and type(data.period) == "number")
@@ -184,6 +193,7 @@ function R:start()
     G.values,G.leases = nil,nil
     self.core,G.core = c,c
     self:period()
+    updateMarket(c)
     for _,f in pairs(data.farms) do LFSOFinance.anchor(f,G:calendar()) end
     g_messageCenter:subscribe(MessageType.PERIOD_CHANGED,self.period,self)
     g_messageCenter:subscribe(MessageType.FARM_CREATED,self.created,self)
@@ -200,6 +210,9 @@ end
 function R:started()
     if not self.loaded or self.running then return end
     self.running = true
+    if MessageType.STORE_ITEMS_RELOADED then
+        g_messageCenter:subscribe(MessageType.STORE_ITEMS_RELOADED,LFSOMarketExchange.reload,LFSOMarketExchange)
+    end
     if g_server then
         local ok,err = pcall(self.start,self)
         if not ok then
@@ -211,6 +224,7 @@ function R:started()
     if g_client and not g_dedicatedServer then
         LFSOPanel:register()
         LFSOMenu.install()
+        LFSOShop.install()
         if MessageType.INPUT_BINDINGS_CHANGED then
             g_messageCenter:subscribe(MessageType.INPUT_BINDINGS_CHANGED,LFSOPanel.rebind,LFSOPanel)
         end
@@ -224,7 +238,10 @@ function R:deleteMap()
     if g_messageCenter then
         g_messageCenter:unsubscribeAll(self)
         g_messageCenter:unsubscribeAll(LFSOPanel)
+        g_messageCenter:unsubscribeAll(LFSOMarketExchange)
     end
+    LFSOShop.uninstall()
+    LFSOMarketExchange:stop()
     LFSOPanel:stop()
     local ok,err = pcall(LFSOMenu.uninstall)
     if not ok then print("LFSO menu cleanup failed: "..tostring(err)) end

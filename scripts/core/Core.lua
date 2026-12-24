@@ -73,7 +73,7 @@ function C.new(adapter,modules,saved)
     local self = setmetatable({adapter=adapter, modules={}, data=data,
         sessions=setmetatable({},{__mode="k"}), sequence=0},C)
     for _,m in ipairs(modules) do
-        assert(not self.modules[m.id] and (not saved or data.modules[m.id]))
+        assert(not self.modules[m.id] and (not saved or data.modules[m.id] or m.optionalOnUpgrade))
         self.modules[m.id] = m
         data.modules[m.id] = m.prepare(data.modules[m.id])
     end
@@ -94,7 +94,9 @@ end
 -- The server derives the farm from the connection on every request.
 function C:request(peer,id,token,op,args,batch)
     local module = self.modules[id]
-    if not module or self.failed or self.busy then return {error="Service unavailable"} end
+    if not module or not module.request or not module.revision or self.failed or self.busy then
+        return {error="Service unavailable"}
+    end
     local farm = self.adapter:authorize(peer)
     local old = self.sessions[peer]
     if not farm then

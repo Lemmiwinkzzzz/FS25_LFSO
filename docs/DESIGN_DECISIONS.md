@@ -6,7 +6,7 @@ This is the master record for LFSO. Read it before planning, changing or testing
 
 **Loan terms** — Use the [approved schedules](#loan-terms) for new loans. For refinancing, apply [R06](#refinancing) to the original loan type. Implementation and in-game checks remain pending.
 
-[Project](#project) · [Core](#core) · [First use](#first-use) · [Loans](#loan-terms) · [Credit](#credit) · [Collateral](#collateral) · [Payments](#payments-and-default) · [Refinancing](#refinancing) · [Interface](#interface) · [Checks](#verification) · [Open items](#open-items) · [History](#decision-history)
+[Project](#project) · [Core](#core) · [First use](#first-use) · [Loans](#loan-terms) · [Credit](#credit) · [Collateral](#collateral) · [Payments](#payments-and-default) · [Refinancing](#refinancing) · [Interface](#interface) · [Equipment market](#equipment-market) · [Checks](#verification) · [Open items](#open-items) · [History](#decision-history)
 
 ## How to maintain this record
 
@@ -447,6 +447,25 @@ Use the screen names and rules above when identifying a design. Option letters a
 | Refinancing settings C with signed payment changes and Net Loan Cost. | U16–U18 |
 | Compact refinancing confirmation with layout B. Show payments and cash side by side. Use collateral option C with Added before Removed. | U14, U15, U20, U21 |
 
+## Equipment market
+
+**Approved design** — P03 and P08 apply to all stages. The first stage covers the store and the listings. Purchase processing, leasing and the operating condition model follow separately.
+
+| ID | Decision |
+| --- | --- |
+| M01 | Open the LFSO market on the existing used equipment tab. Keep access to the other shop pages. Show Used equipment and New equipment offers. Follow U03 and U04 for the controls and Message Bar. |
+| M02 | Include all eligible equipment categories. Exclude hand tools and consumables. Keep at least 1 used listing in each eligible category. Usually show 5 to 10, with a maximum of 20. Allow separate listings for the same model. Give each listing its own expiration. |
+| M03 | Show six cards at a time in two rows. Filter by category and brand. Sort the results locally. Show the brand, model, operating hours and asking price. Compare the same configuration when new. Show a discount in green with a minus sign and a higher price in orange with a plus sign. |
+| M04 | Allow prices to overlap across different equipment conditions. Some nearly new items can cost more than new equipment. Vary the seller's reason for selling, prior use, care and quality of documentation. Keep the true condition and undisclosed faults private. |
+| M05 | Show operating hours, age, reported issues, service history and a seller's note. Use X to open the available service records. A missing record does not prove that service was missed. The absence of a reported issue does not prove that the equipment has no faults. |
+| M06 | Use one server inventory for all farms. Save each listing across restarts. Refresh open markets at month-end. Keep each player's selection local. Opening the market must preserve the player's finance session. |
+| M07 | For purchase integration, open the standard 3D configurator from Purchase Options. Lock the configuration on used equipment. Keep configuration choices on new equipment. Route the standard purchase and lease actions to a common LFSO window. |
+| M08 | Offer cash and finance on new and used equipment. Follow L09. Show credit information where it changes the terms. Use the cash Message Bar to explain the limited effect on credit. Keep the same window size for each payment method. |
+| M09 | Offer leasing only on new equipment. Keep the Lease tab visible on used equipment. Disable its controls and explain the restriction. Replace standard lease pricing when leasing is implemented. |
+| M10 | Connect the equipment history to the future maintenance model. Use operating hours for service intervals. Distinguish routine service from diagnosed faults. A component replacement can restore full condition. A repair cannot. Do not add a temporary maintenance bonus. |
+
+**Provisional values for 0.5.0.0** — Used listings last 1 to 4 game months. Up to 8 new offers last 1 or 2 game months with price reductions of 4% to 18%. The seller notes, service events, fault reports and price distributions are test data for balancing. The preview shows a read-only configuration list until M07 is available. No new settings are required.
+
 ## Verification
 
 **V01 — Required for every change.** Identify affected decision IDs. Confirm proposed FS25 operations from direct technical evidence. Record the game version, build, hardware, map, workload and acceptance limits. Test single-player, hosted multiplayer and a dedicated server. Include keyboard, mouse and controller tests for interface changes.
@@ -579,6 +598,11 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 - U19. Compare 4 years 2 months with 3 years on the refinancing page. Check the field shortcut, loan details, payments and credit history.
 - See the [interface checks](../qa/interface.md) and [verification report](../qa/verification.md) for the remaining live tests.
 
+### Development check for 0.5.0.0
+
+- M01–M06. Run the market simulations in [tests/market.lua](../tests/market.lua) with the finance tests. Check the inventory, save upgrade, server messages, local filters, service records, controls and image cleanup.
+- Verify the native shop tab, input and rendering in FS25. Check two connected players, a late join and a dedicated restart. See the [test record](../qa/verification.md#equipment-market-preview) for the remaining checks.
+
 ## Open items
 
 **Open** — The following items require confirmation or test evidence. Record each result under its corresponding ID.
@@ -590,8 +614,8 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 | O03 | Verify cash and loan menu choices, asset initialization order, U05 display and exact settlement, equipment identity, vehicle images on each client, ownership and every sale or trade route in FS25. |
 | O04 | Verify L08 and D03–D12 in the game, including forced removal, cargo loss, missing equipment, retries and the U26 warning. Confirm that a reload cannot credit a sale twice. |
 | O05 | Verify U03, U06, U08 and U16–U25 in FS25. Check the native footer size, menu exit, directional focus, one action per trigger press and D-pad selection of credit factors. |
-| O06 | Define the combined maintenance and used market module. Paid inspections were identified as a gameplay concern. No paid inspection requirement is approved. |
-| O07 | Deferred under P05 and L09. New leases, renewals, repair or paint finance, trade-ins, special down payment rules, cash back, deposit interest and land price changes require separate approval. They do not block the core or finance implementation. |
+| O06 | Verify M01–M06 in the game. Check the category coverage, store frame, configuration dependencies, service record variety and performance with a large catalog. Test dirt in the 3D configurator separately. No paid inspection requirement is approved. |
+| O07 | M07–M09 define the next purchase and lease stages. Verify checkout, lease terms and special finance offers separately. Renewals, repair or paint finance, trade-ins, special down payment rules, cash back, deposit interest and land price changes remain outside this build. |
 | O08 | Verify direct purchase integration, treatment of buildings across parcel boundaries, release test limits and remaining implementation gaps. Keep technical results separate from player rules. |
 
 ## Decision history
@@ -608,6 +632,7 @@ The initial record groups earlier proposals, alternatives and changes by subject
 | Equipment names without images | U10 and U26 (option B). Show a bordered image in each visible row. |
 | Match the game currency display when cents are available | U05 (option A). Display whole currency units, round borrowing limits down and keep cent precision for settlement. |
 | Separate downloads, then selectable modules with at least one enabled | P01–P03. One download. All included modules run together. |
+| Lease available on used equipment | M09. Limit leasing to new equipment. Keep the disabled Lease tab on used equipment. |
 | Independent used market and maintenance modules | P03. One combined module. |
 | Standard financial processing alongside LFSO | P04 and S01–S05. Replace the standard system. Preserve the new-game starting choice. |
 | Group selected items at the top or sort again on deselection | U10. Start with the lowest resale value. Only an explicit move changes row order. |

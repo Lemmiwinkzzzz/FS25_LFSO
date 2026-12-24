@@ -9,7 +9,7 @@ import sys
 
 os.chdir(Path(__file__).resolve().parents[1])
 if __name__ == "__main__":
-    checks = ["tests/ledger.lua", "tests/finance.lua", "tests/game.lua"]
+    checks = ["tests/ledger.lua", "tests/finance.lua", "tests/game.lua", "tests/market.lua"]
     exe = shutil.which("lua") or shutil.which("lua5.4")
     if exe:
         for path in checks:

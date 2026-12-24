@@ -4,7 +4,7 @@
 
 **Farming Simulator 25 · PC** · By Lemmiwinkzzzz
 
-[Latest release](https://github.com/Lemmiwinkzzzz/FS25_LFSO/releases/latest/download/FS25_LFSO.zip) · [Releases](https://github.com/Lemmiwinkzzzz/FS25_LFSO/releases) · [Development build](https://github.com/Lemmiwinkzzzz/FS25_LFSO/raw/finance-development/FS25_LFSO.zip) · [Player guide](GUIDE.md)
+[Latest release](https://github.com/Lemmiwinkzzzz/FS25_LFSO/releases/latest/download/FS25_LFSO.zip) · [Releases](https://github.com/Lemmiwinkzzzz/FS25_LFSO/releases) · [Development build](https://github.com/Lemmiwinkzzzz/FS25_LFSO/raw/marketplace-development/FS25_LFSO.zip) · [Player guide](GUIDE.md)
 
 <!-- mod-description:start -->
 
@@ -12,7 +12,7 @@ Lemmi's Farm Systems Overhaul (LFSO) aims to rebuild the economy in Farming Simu
 
 The first release focuses on **loans and finance**. It replaces the standard bank loan with fixed-rate cash loans. You choose the loan term, payment schedule and equipment to use as collateral. Your payment history affects your farm's credit score. A higher score can lower the interest rate on your next loan and let you borrow more against the same equipment.
 
-Additional systems are planned for future releases. The next system is still undecided.
+This development build adds an equipment market preview. Open the used equipment tab in the shop to compare listings and read service records. You cannot buy equipment from these listings yet. Use a copy of your save.
 
 ## Features
 

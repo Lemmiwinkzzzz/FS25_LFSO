@@ -18,7 +18,7 @@ function M:viewport()
         area={absPosition={0,0},absSize={1,1}}
         self.area=area
     end
-    local menu=M.menu
+    local menu=self.shop or M.menu
     local ratio=g_screenAspectRatio or 16/9
     local left=0
     if menu then
@@ -43,6 +43,7 @@ local function gamepad()
         and g_inputBinding:getInputHelpMode()==GS_INPUT_HELP_MODE_GAMEPAD
 end
 local function active(self)
+    if self.shop then return self.opened and self.ui end
     return P.visible and P.frame==self and self.ui and P.data and not P.waiting
         and P.data.farm==g_currentMission:getFarmId()
 end
@@ -327,6 +328,9 @@ local function listenForRelease(frame)
     end
 end
 
+M.listenForRelease=listenForRelease
+M.releaseTrigger=releaseTrigger
+M.gamepad=gamepad
 function M:route(action,value)
     if not action then return false end
     local a=InputAction
@@ -510,6 +514,13 @@ function M.install()
     if forward then
         frame.originalMenuInput=forward
         frame.axisHook=function(owner,action,value,state,isAnalog,...)
+            local shop=LFSOShop and LFSOShop.instance
+            if shop and shop.opened then
+                shop.analog=isAnalog
+                local result=forward(owner,action,value,state,isAnalog,...)
+                shop.analog=nil
+                return result
+            end
             if menu.currentPage~=frame or P.frame~=frame then
                 return forward(owner,action,value,state,isAnalog,...)
             end

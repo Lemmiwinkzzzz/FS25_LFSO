@@ -36,14 +36,15 @@ function C:icon(key,x,y,size,ink)
     self.draws[#self.draws+1]={x=x,y=y,w=size,h=size,icon=key,color=ink or col.lime}
 end
 -- The image frame is part of the row. It never receives separate focus.
-function C:equipment(x,mid,item,stroke,large)
-    local w,h=large and 128 or 112,large and 86 or 74
+function C:equipment(x,mid,item,stroke,large,width,height)
+    local w,h=width or (large and 128 or 112),height or (large and 86 or 74)
     local r={x=x,y=mid-h/2,w=w,h=h,photo=true,color=stroke or col.frame}
     if item then
         self.photos=self.photos or {}
         self.photos[item]=r
     end
     self.draws[#self.draws+1]=r
+    return r
 end
 function C:line(x,y,w,text,size,color,align,bold,symbol,tint)
     local label={x=x,y=y,w=w,text=tostring(text),size=size or 20,
@@ -76,6 +77,39 @@ function C:noticeText(x,y,w,text,owner,ink,bold)
         start=owner.noticeStart
     end
     r.noticeStart=start
+end
+
+function C:messageBar(m,x,y,width)
+    local u=self
+    local alert=m.messages[1][3] and m.messages[1][2] or nil
+    if alert and alert~=m.alertText then m.msg=1 end
+    m.alertText=alert
+    m.msg=math.min(m.msg or 1,#m.messages)
+    local message=m.messages[m.msg]
+    local kind=message[3]
+    local warning,ok=kind=="warning",kind=="ok"
+    local ink=ok and col.mint or warning and col.amber or kind and col.red or col.blue
+    local fill=ok and col.green or warning and col.caution or kind and col.alert or col.info
+    local height=LFSOControls.noticeHeight
+    local first=#u.draws+1
+    local multiple=#m.messages>1
+    u:surface(x,y,width,height,fill,col.edge)
+    u:box(x,y+4,4,height-8,ink)
+    u:icon(ok and "ok" or kind and "warning" or "info",x+18,y+height/2-12,24,ink)
+    u:line(x+54,y+height/2-9,206,message[1],18,ink,nil,true)
+    u:box(x+269,y+10,1,height-20,col.edge)
+    u:noticeText(x+291,y,width-313-(multiple and 175 or 0),message[2],m)
+    if multiple then
+        local left=x+width-179
+        u:surface(left,y+7,159,42,col.inset,col.edge,"message")
+        u:icon("left",left+13,y+19,18,col.mint)
+        u:line(left+35,y+19,90,m.msg.." / "..#m.messages,18,col.white,"center",true)
+        u:icon("right",left+128,y+19,18,col.mint)
+        u:field("message",left,y+7,159,42,nil,function(step)
+            m.msg=(m.msg-1+step)%#m.messages+1
+        end).framed=true
+    end
+    u:alignNotice(first,y)
 end
 
 function C:field(id,x,y,w,h,run,adjust,scroll)

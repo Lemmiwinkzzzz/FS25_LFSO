@@ -96,8 +96,20 @@ do
     v.getName=function() return "" end
     assert(G:equipmentName(v,"key")=="key")
 end
+-- Load a real market record alongside finance through the mission callbacks.
+local product={xmlFilename="data/vehicles/test/tool.xml",species=1,categoryName="PLOWS",
+    name="Plow",price=4000,showInStore=true}
+StoreSpecies={VEHICLE=1}
+g_storeManager={
+    getItems=function() return {product} end,
+    getCategoryByName=function(_,k) return {name=k,title="Plows"} end,
+    getIsItemUnlocked=yes
+}
+g_shopMenu={draw=noop,inputEvent=noop,onClose=noop,update=noop}
 local menuFixture=dofile("tests/menu.lua")
 local data=start()
+assert(LFSOShop.instance and LFSOMarketExchange.month==0)
+assert(#R.core.data.modules.market.groups.PLOWS>=1)
 menuFixture:verify()
 dofile("tests/review.lua")(menuFixture,farms,vehicle,vehicles,tractor)
 assert(farms[1].loan==0 and farms[1].cash==100000 and data[1].score==596 and data[2].score==655)
@@ -196,11 +208,16 @@ farms[3]=nil
 assert(not data[3])
 FSCareerMissionInfo.saveToXMLFile(info)
 local saved=R.core:save()
+assert(LFSOMarketExchange.month==1)
+local listings=LFSOMarketExchange.snapshot(R.core.data.modules.market,LFSOMarketExchange:catalog())
 listener:deleteMap()
+assert(not LFSOShop.instance and g_shopMenu.draw==noop and not LFSOMarketExchange.index)
 g_client=nil
 info.isValid=true
 data=start()
 assert(not P.events and R.core:save()==saved and farms[1].cash==now)
+assert(not LFSOShop.instance and LFSOMarketExchange.month==1)
+assert(LFSOMarketExchange.snapshot(R.core.data.modules.market,LFSOMarketExchange:catalog())==listings)
 assert(data[1].pledged.tractor and data[2].pledged.plow)
 assert(transmit("0|view|").farm==2)
 listener:deleteMap()

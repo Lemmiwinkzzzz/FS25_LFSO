@@ -2,13 +2,27 @@
 
 # LFSO player guide
 
-[Overview](README.md) · [Credit report](#credit-report) · [Multiplayer](#multiplayer)
+[Overview](README.md) · [Equipment market](#equipment-market-preview) · [Credit report](#credit-report) · [Multiplayer](#multiplayer)
 
 ## Install
 
 **Back up your complete save first.** The first time you enable LFSO on an existing farm, it clears the standard loan and converts leased equipment to owned equipment.
 
 Place `FS25_LFSO.zip` in your FS25 mods folder. Keep the ZIP intact. Enable LFSO when you load the farm. If you select a starting loan in a new game, the loan runs for 5 years with monthly payments.
+
+## Equipment market preview
+
+Use a copy of your save for this development build. Earlier finance builds cannot read a save that contains market data. Restore the original save to return to the earlier build.
+
+Open the used equipment tab in the shop. This preview lets you compare listings. It does not process a purchase.
+
+- Use **LT** or **RT** on a controller or **Q** or **E** on a keyboard to switch between used equipment and new equipment offers.
+- Use the left stick or **Tab** to move between the filters, the listings and the Message Bar. Use the D-pad or arrow keys to change a filter or select a listing.
+- Compare the price with the same configuration when new. A green minus sign shows a discount. An orange plus sign shows a higher price.
+- Read the seller's note and check the reported issues. Press **X** or **Space** to see available service records. A missing entry does not prove that the owner skipped a service.
+- Press **A** or **Enter** to check the fixed configuration. Press **B** or **Esc** to go back.
+
+The server updates the listings at month-end. All farms see the same prices. Filters and selections apply only to your screen.
 
 ## Open Farm finance
 

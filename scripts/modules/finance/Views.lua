@@ -924,35 +924,7 @@ local function messageBar(m,u,x,y,width)
         local summary=P.summaryPage(m.page,P.loan,m.contextField)
         m.messages[#m.messages+1]=summary
     end
-    local alert=m.messages[1][3] and m.messages[1][2] or nil
-    if alert and alert~=m.alertText then m.msg=1 end
-    m.alertText=alert
-    m.msg=min(m.msg or 1,#m.messages)
-    local message=m.messages[m.msg]
-    local kind=message[3]
-    local warning,ok=kind=="warning",kind=="ok"
-    local ink=ok and C.mint or warning and C.amber or kind and C.red or C.blue
-    local fill=ok and C.green or warning and C.caution or kind and C.alert or C.info
-    local height=LFSOControls.noticeHeight
-    local first=#u.draws+1
-    local multiple=#m.messages>1
-    u:surface(x,y,width,height,fill,C.edge)
-    u:box(x,y+4,4,height-8,ink)
-    u:icon(ok and "ok" or kind and "warning" or "info",x+18,y+height/2-12,24,ink)
-    u:line(x+54,y+height/2-9,206,message[1],18,ink,nil,true)
-    u:box(x+269,y+10,1,height-20,C.edge)
-    u:noticeText(x+291,y,width-313-(multiple and 175 or 0),message[2],m)
-    if multiple then
-        local left=x+width-179
-        u:surface(left,y+7,159,42,C.inset,C.edge,"message")
-        u:icon("left",left+13,y+19,18,C.mint)
-        u:line(left+35,y+19,90,m.msg.." / "..#m.messages,18,C.white,"center",true)
-        u:icon("right",left+128,y+19,18,C.mint)
-        u:field("message",left,y+7,159,42,nil,function(step)
-            m.msg=(m.msg-1+step)%#m.messages+1
-        end).framed=true
-    end
-    u:alignNotice(first,y)
+    u:messageBar(m,x,y,width)
 end
 
 local function dialog(m,u,label,left)

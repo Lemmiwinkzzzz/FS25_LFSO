@@ -42,7 +42,10 @@ function E:run(connection)
     if connection:getIsServer() then
         if g_client and not g_server then
             local ok,data = pcall(LFSOCore.unpack,self.payload)
-            if ok then LFSOPanel:receive(data) end
+            if ok and type(data)=="table" then
+                if data.market then LFSOMarketExchange:receive(data)
+                else LFSOPanel:receive(data) end
+            end
         end
     elseif g_server then
         LFSORuntime:dispatch(connection,self.payload)

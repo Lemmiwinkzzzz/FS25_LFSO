@@ -1,6 +1,6 @@
 # LFSO Message Bar
 
-**Development build 0.4.13.0**
+**Development build 0.5.0.0**
 
 Urgent messages appear first. Summaries stay in the same list. The counter includes every page. Use the selector to read other pages. A single page has no selector.
 
@@ -11,6 +11,21 @@ Urgent messages appear first. Summaries stay in the same list. The counter inclu
 | Cash loan with insufficient collateral | Select more collateral | Summary of the current field | 2 |
 | Completed credit report | Credit updates | Credit mix | 2 |
 | Repossession | Cargo warning | Sale estimate | 3 |
+
+## Equipment market
+
+The used equipment page has two information pages. The offers page and each dialog have one. If the market cannot load, show the warning first and retain the information pages.
+
+| Screen | Message |
+| --- | --- |
+| Used equipment | Price and appearance do not always reflect equipment condition. A good price can hide costly repairs. Some faults may only become apparent during operation. |
+| Used equipment and Service records | A missing entry does not necessarily mean the owner missed a service. |
+| New equipment offers | Offers change at month-end. |
+| Equipment configuration | This listing has a fixed configuration. |
+| Market unavailable | Equipment market unavailable. |
+| Missing catalog | Equipment catalog unavailable. |
+| Different content | Equipment catalogs differ. Check the installed content. |
+| Invalid inventory | Could not read the equipment listings. |
 
 ## Contextual summaries
 

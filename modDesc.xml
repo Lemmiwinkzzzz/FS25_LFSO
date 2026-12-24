@@ -2,7 +2,7 @@
 <modDesc descVersion="114">
     <!-- https://github.com/Lemmiwinkzzzz/FS25_LFSO -->
     <author>Lemmiwinkzzzz</author>
-    <version>0.4.13.0</version>
+    <version>0.5.0.0</version>
     <title>
         <en>Lemmi's Farm Systems Overhaul (LFSO)</en>
     </title>
@@ -12,7 +12,7 @@ Lemmi's Farm Systems Overhaul (LFSO) aims to rebuild the economy in Farming Simu
 
 The first release focuses on loans and finance. It replaces the standard bank loan with fixed-rate cash loans. You choose the loan term, payment schedule and equipment to use as collateral. Your payment history affects your farm's credit score. A higher score can lower the interest rate on your next loan and let you borrow more against the same equipment.
 
-Additional systems are planned for future releases. The next system is still undecided.
+This development build adds an equipment market preview. Open the used equipment tab in the shop to compare listings and read service records. You cannot buy equipment from these listings yet. Use a copy of your save.
 
 Features
 
@@ -45,6 +45,11 @@ Back up your complete save first. On first use in an existing save, LFSO clears 
         <sourceFile filename="scripts/core/Controls.lua"/>
         <sourceFile filename="scripts/modules/finance/Views.lua"/>
         <sourceFile filename="scripts/core/Menu.lua"/>
+        <sourceFile filename="scripts/modules/market/Catalog.lua"/>
+        <sourceFile filename="scripts/modules/market/Market.lua"/>
+        <sourceFile filename="scripts/modules/market/Exchange.lua"/>
+        <sourceFile filename="scripts/modules/market/View.lua"/>
+        <sourceFile filename="scripts/modules/market/Shop.lua"/>
         <sourceFile filename="scripts/core/Runtime.lua"/>
     </extraSourceFiles>
     <l10n>
