@@ -1,4 +1,4 @@
-# LFSO 0.5.0.0 verification
+# LFSO 0.5.0.1 verification
 
 The automated checks use Lua with a simulated game interface. No in-game acceptance result is available.
 
@@ -13,6 +13,18 @@ The automated checks use Lua with a simulated game interface. No in-game accepta
 | Menu | Simulated first position, page order, navigation, remote updates, rebind, denial, late reply, cleanup and dedicated startup. No extra requests during 120 draws. | Confirm first position, icon, tab switching, mouse and controller focus, pause behavior, frame time and traffic. |
 | U07–U26 | Simulated direct input, analog and digital navigation, keypad limits, cancellation, five-row scrolling, repeated equipment moves, payment and refinancing reviews, default warnings and empty lists | Check native bindings, mouse drag, glyphs, dialog focus and calendar labels. Test a refresh during editing on two clients. |
 | Panel | Navigation, quote and acceptance through simulated input | Check layout, translations, resolution, key conflicts and frame time. |
+
+## Used equipment tab and textures
+
+**Incident in 0.5.0.0** — The FS25 1.26.0.0 log showed that LFSO loaded. The standard sale page stayed visible. The log contained no LFSO script error and nine raw texture warnings. The earlier test used an assumed frame name. With the `pageUsedSale` reference, the earlier code failed to open the market in the simulation. It could also open on an unrelated page named Sale.
+
+**Regression tests in 0.5.0.1** — The simulated shop opens the market when the active page matches the registered frame. The test checks an unnamed frame, an unrelated sale, a closed shop, delayed registration, a replacement frame and an exact control ID when the reference is absent. The native draw function and controls return on exit. After the first load, 100 updates and draws generated no further requests, image loads, text measurements, catalog scans or log entries.
+
+**Textures** — The package contains DXT5 versions of `tab.dds`, `menu.dds` and `creditScale.dds`. The three files total 415,536 bytes before ZIP compression. The previous files totaled 1,616,936 bytes. All 27 mipmap levels decoded through 1 × 1. At full resolution, every fully transparent and fully opaque pixel retained its original alpha value. Compression can change intermediate opacity and color values.
+
+**Live checks still required** — Open Used Vehicle Sale in the shop on a test save. Verify the LFSO equipment market, then switch to another shop tab and back. Repeat on a connected client. Check the tab icon, button symbols and credit scale at different interface sizes. Check that the nine raw texture warnings do not recur.
+
+In `log.txt`, search for `LFSO market |`. Check for callback installation, detection of `pageUsedSale`, a listing count and completion of the first draw. On a remote client, the first draw can occur before the listings arrive. If the tab stays unchanged, retain the lines with the shop page ID, name and root. A dedicated server has no shop display.
 
 ## Equipment market preview
 

@@ -190,30 +190,48 @@ function getTextWidth(size,text) metrics=metrics+1 return #text*size*.52 end
 setTextAlignment,setTextColor,renderText,drawFilledRect=noop,noop,noop,noop
 g_screenAspectRatio=16/9
 local stockDraw,stockInput,back,bought=0,0,0,0
-local used,other={draw=noop},{}
-local menu={pageShopUsedVehicles=used,currentPage=other,isOpen=true,update=noop,draw=function()stockDraw=stockDraw+1 end,
+-- The native frame has no obligation to expose a translated name or an ID.
+local used,other={draw=noop},{id="sale",rootName="SALE"}
+local menu={pageUsedSale=used,currentPage=other,isOpen=true,update=noop,onOpen=noop,onPageChange=noop,draw=function()stockDraw=stockDraw+1 end,
     onClickBack=function() back=back+1 end,inputEvent=function()stockInput=stockInput+1 end,
     onClose=noop,keyEvent=noop,mouseEvent=noop,inputReleaseEvent=noop,buyItem=function()bought=bought+1 end}
 menu.buttonsPanel={visible=true,setVisible=function(self,v)self.visible=v end}
 g_shopMenu=menu
 local original=menu.draw
 E:advance(state,2)
+local log,write={},print
+print=function(line)
+    log[#log+1]=line
+    write(line)
+end
+local send,commands=LFSORuntime.send,0
+LFSORuntime.send=function(...)
+    commands=commands+1
+    return send(...)
+end
+S.install()
 S.install()
 local m=S.instance
-menu:draw()
-menu:buyItem()
-assert(not m.opened and bought==1)
-menu.currentPage=used
+menu:onOpen()
 menu:update()
 menu:draw()
 menu:buyItem()
-assert(bought==1 and m.opened and #m.filtered>=6 and active==7 and not menu.buttonsPanel.visible)
+assert(not m.opened and bought==1 and not E.target and active==0,"An unrelated sale page must stay native")
+assert(commands==0 and #log==2 and log[1]:find("callbacks installed") and log[2]:find("id=sale"))
+menu.currentPage=used
+menu:onPageChange()
+menu:draw()
+menu:buyItem()
+assert(bought==1 and m.opened and #m.filtered>=6 and active==7 and not menu.buttonsPanel.visible,
+    "The pageUsedSale frame must open the market and suppress native purchase")
+assert(#log==5 and log[3]:find("Detected pageUsedSale by frame") and log[4]:find("listings") and log[5]:find("draw complete"))
+assert(used.draw~=noop and E.target==m and commands==1)
 local seen=0
 for id,_ in pairs(m.ui.byId) do if id:match("^lot") then seen=seen+1 end end
 assert(seen==6 and m.ui.byId.message and #m.messages==2)
 local before,measure=loads,metrics
 for i=1,100 do menu:update() menu:draw() end
-assert(loads==before and metrics==measure and scans==2)
+assert(loads==before and metrics==measure and scans==2 and commands==1 and #log==5)
 local function input(name,value) return menu:inputEvent(InputAction["MENU_"..name],value or 1,false) end
 assert(input("AXIS_LEFT_RIGHT",1) and m.index==2)
 assert(input("AXIS_UP_DOWN",-1) and m.index==5)
@@ -292,11 +310,53 @@ menu.currentPage=other
 menu:update()
 menu:draw()
 assert(active==0 and not m.opened and menu.buttonsPanel.visible)
+assert(not E.target and used.draw==noop and commands==2)
 menu.currentPage=used
 menu:update()
 menu:draw()
+assert(m.opened and #log==5 and commands==3)
+-- Rebind without changing currentPage. The old frame must immediately
+-- return to the native shop, even if its ID still looks correct.
+used.id="pageUsedSale"
+local replacement={draw=noop}
+menu.pageUsedSale=replacement
+menu:update()
+assert(not m.opened and used.draw==noop and active==0 and not E.target)
+menu.currentPage=replacement
+menu:update()
+assert(m.opened and replacement.draw~=noop and active==7)
 menu:onClose()
 S.uninstall()
-assert(active==0 and menu.draw==original and used.draw==noop)
+assert(active==0 and menu.draw==original and used.draw==noop and replacement.draw==noop and #log==5)
+-- A missing frame reference must never hijack arbitrary sales or a closed shop.
+menu.pageUsedSale,menu.currentPage,menu.isOpen=nil,other,false
+S.install()
+menu:update()
+menu.currentPage=nil
+menu:update()
+menu.currentPage=used
+menu:update()
+assert(not S.instance.opened)
+menu.isOpen=true
+menu.currentPage=other
+menu:onOpen()
+assert(not S.instance.opened)
+menu.currentPage=used
+menu:onPageChange()
+assert(S.instance.opened and log[#log-1]:find("by control ID"))
+S.uninstall()
+assert(not E.target and active==0 and menu.onOpen==noop and menu.onPageChange==noop)
+-- The shop can register its frame after startup. No page change is required.
+used.id=nil
+S.install()
+menu:update()
+assert(not S.instance.opened)
+menu.pageUsedSale=used
+menu:update()
+assert(S.instance.opened and active==7)
+S.uninstall()
+assert(not E.target and active==0)
+LFSORuntime.send,print=send,write
 E:stop()
+print("PASS: used sale frame, late binding, replacement, unrelated pages, bounded diagnostics and idle requests")
 print("PASS: store routing, six visible images, input, filters, records, cache, aspect ratios and teardown")

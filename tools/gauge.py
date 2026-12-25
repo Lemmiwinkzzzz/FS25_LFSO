@@ -1,7 +1,9 @@
-"""Generate the original LFSO credit scale as a BGRA DDS texture."""
+"""Generate the original LFSO credit scale as a DXT5 DDS texture."""
 import math
 from pathlib import Path
 import struct
+from PIL import Image
+from dds import write_dxt5
 
 width, height = 256, 128
 pixels = bytearray()
@@ -18,7 +20,6 @@ for y in range(height):
         if min(abs(score-t) for t in (580, 670, 740, 800)) < 1.8:
             alpha = 0
         pixels.extend(struct.pack("<I", color | round(255 * alpha) << 24))
-header = [124, 0x100f, height, width, width*4, 0, 0] + [0]*11
-header += [32, 0x41, 0, 32, 0xff0000, 0xff00, 0xff, 0xff000000, 0x1000, 0, 0, 0, 0]
+image = Image.frombytes("RGBA", (width, height), bytes(pixels), "raw", "BGRA")
 path = Path(__file__).resolve().parents[1] / "gui" / "creditScale.dds"
-path.write_bytes(b"DDS " + struct.pack("<31I", *header) + pixels)
+write_dxt5(path, image.convert("RGB"), image.getchannel("A"), width, height)

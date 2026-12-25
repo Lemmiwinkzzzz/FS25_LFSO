@@ -1,6 +1,6 @@
 # LFSO Message Bar
 
-**Development build 0.5.0.0**
+**Development build 0.5.0.1**
 
 Urgent messages appear first. Summaries stay in the same list. The counter includes every page. Use the selector to read other pages. A single page has no selector.
 

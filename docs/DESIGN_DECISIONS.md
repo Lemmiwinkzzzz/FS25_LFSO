@@ -463,6 +463,7 @@ Use the screen names and rules above when identifying a design. Option letters a
 | M08 | Offer cash and finance on new and used equipment. Follow L09. Show credit information where it changes the terms. Use the cash Message Bar to explain the limited effect on credit. Keep the same window size for each payment method. |
 | M09 | Offer leasing only on new equipment. Keep the Lease tab visible on used equipment. Disable its controls and explain the restriction. Replace standard lease pricing when leasing is implemented. |
 | M10 | Connect the equipment history to the future maintenance model. Use operating hours for service intervals. Distinguish routine service from diagnosed faults. A component replacement can restore full condition. A repair cannot. Do not add a temporary maintenance bonus. |
+| M11 | Identify the used equipment tab by its native frame. Keep other shop pages and their controls unchanged. Log shop startup, page detection, the first inventory response and the first draw. Avoid repeated log messages during idle frames. |
 
 **Provisional values for 0.5.0.0** — Used listings last 1 to 4 game months. Up to 8 new offers last 1 or 2 game months with price reductions of 4% to 18%. The seller notes, service events, fault reports and price distributions are test data for balancing. The preview shows a read-only configuration list until M07 is available. No new settings are required.
 
@@ -602,6 +603,11 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 
 - M01–M06. Run the market simulations in [tests/market.lua](../tests/market.lua) with the finance tests. Check the inventory, save upgrade, server messages, local filters, service records, controls and image cleanup.
 - Verify the native shop tab, input and rendering in FS25. Check two connected players, a late join and a dedicated restart. See the [test record](../qa/verification.md#equipment-market-preview) for the remaining checks.
+
+### Development check for 0.5.0.1
+
+- M01, M06 and M11. Compare the active page directly with `pageUsedSale`. Use the exact control ID only if the frame reference is absent. Check registration after startup, frame replacement, unrelated pages and cleanup.
+- P08 and C06. Use compressed textures with alpha for the tab, control symbols and credit scale. Verify the full mipmap chain. Check the [test results](../qa/verification.md#used-equipment-tab-and-textures) before live testing.
 
 ## Open items
 

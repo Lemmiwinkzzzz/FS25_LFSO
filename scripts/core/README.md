@@ -30,7 +30,7 @@ In multiplayer, the equipment list can include a temporary numeric network refer
 
 The field shortcut uses the menu text renderer and palette without loading any textures. It caches commands until the rows, selection, waiting state, heading, message or aspect ratio change. Closing it clears this cache. Both views measure long labels on first draw and after layout changes. They split text at a space when a second line is available.
 
-The DDS files ship with the source. To rebuild them after changing the original SVG files, use `python3 tools/menu_art.py` with Inkscape and Pillow. Run the normal package checks after generation.
+The three interface DDS files ship with the source. To regenerate them, install Pillow and ImageMagick 7. Run `python3 tools/gauge.py` for the credit scale. The tab and controls also need Inkscape. Run `python3 tools/menu_art.py` for those two textures. Both scripts generate DXT5 files with mipmaps down to 1 × 1. The standard package checks do not need the graphics tools.
 
 ## Client
 

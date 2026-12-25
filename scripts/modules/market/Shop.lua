@@ -6,27 +6,14 @@ local M=LFSOMenu
 local floor=math.floor
 local directory=g_currentModDirectory
 S.__index=S
-local function usedName(name)
-    if type(name)~="string" then return false end
-    local key=name:lower():gsub("[^a-z]","")
-    return key=="used" or key=="usedvehicles" or key=="useditems" or key=="vehiclesales"
-        or key=="sale" or key=="vehiclesale"
-        or (key:find("shop",1,true) and key:find("used",1,true))~=nil
-        or key:find("shopvehiclesale",1,true)~=nil
-end
-
+-- The shop can bind or replace the frame after mission startup. Compare
+-- the live references. An unrelated page can have the same heading.
 function S:isUsed()
     local menu=self.shop
     local page=menu.currentPage
-    if not page or menu.isOpen==false then return false end
-    if page~=self.lastPage or self.rootName~=page.rootName then
-        self.lastPage,self.rootName=page,page.rootName
-        self.isMarket=usedName(page.id) or usedName(page.name) or usedName(page.rootName)
-        for name,value in pairs(menu) do
-            if value==page and usedName(name) then self.isMarket=true break end
-        end
-    end
-    return self.isMarket
+    if type(page)~="table" or menu.isOpen==false then return false end
+    if menu.pageUsedSale then return page==menu.pageUsedSale end
+    return page.id=="pageUsedSale"
 end
 
 local function image(r)
@@ -85,6 +72,13 @@ function S:balanceChanged()
 end
 function S:receive(rows,err)
     if not self.opened then return end
+    if err and self.lastError~=err then
+        print("LFSO market | "..err)
+    elseif rows and (not self.received or self.lastError) then
+        print("LFSO market | Received "..#rows.." listings.")
+        self.received=true
+    end
+    self.lastError=err
     local old=self.filtered[self.index]
     self.rows,self.ready,self.error=rows or {},true,err
     self.pressed=nil
@@ -99,9 +93,10 @@ end
 -- Restore the previous function even if the selected page has changed.
 local function hideList(self)
     local page=self.shop.currentPage
+    self.page=page
     if type(page.draw)~="function" then return end
     local draw=page.draw
-    self.page,self.originalDraw=page,draw
+    self.originalDraw=draw
     self.listDraw=function(owner,...)
         if self.opened and self:isUsed() then return end
         return draw(owner,...)
@@ -133,7 +128,7 @@ function S:close()
         self.hiddenPanel:setVisible(true)
         self.hiddenPanel=nil
     end
-    if self.page and self.page.draw==self.listDraw then self.page.draw=self.originalDraw end
+    if self.listDraw and self.page.draw==self.listDraw then self.page.draw=self.originalDraw end
     self.page,self.listDraw,self.originalDraw=nil,nil,nil
     E:close()
     self:images()
@@ -255,8 +250,21 @@ local function hook(m,key,handler)
 end
 local function sync(m,base,owner,...)
     local result=base(owner,...)
-    if m.opened and (not m:isUsed() or (m.page and m.page~=owner.currentPage)) then m:close() end
-    if not m.opened and m:isUsed() then m:open() end
+    local page=owner.currentPage
+    local selected=m:isUsed()
+    if m.opened and (not selected or m.page~=page) then m:close() end
+    if selected and not m.opened then
+        if not m.detected then
+            print("LFSO market | Detected pageUsedSale by "..(owner.pageUsedSale and "frame." or "control ID."))
+            m.detected=true
+        end
+        m:open()
+    elseif not m.detected and owner.isOpen~=false and type(page)=="table" and not m.visited[page] then
+        -- Report each unmatched frame once until the first successful match.
+        m.visited[page]=true
+        print("LFSO market | Shop page id="..tostring(page.id).." name="..tostring(page.name)
+            .." root="..tostring(page.rootName).." pageUsedSale="..tostring(owner.pageUsedSale~=nil))
+    end
     if m.opened and m.gamepad~=M.gamepad() then m:refresh() end
     return result
 end
@@ -269,6 +277,10 @@ local function render(m,base,owner,...)
     if m.modal then focus=nil end
     if focus=="grid" then focus="lot"..m.index end
     m.ui:draw(M.viewport(m),focus,nil,m.art)
+    if not m.drawn then
+        print("LFSO market | First market draw complete.")
+        m.drawn=true
+    end
 end
 local function input(m,base,owner,action,value,used)
     if not used and m.opened and m:isUsed() then
@@ -290,15 +302,16 @@ end
 function S.install()
     local menu=g_shopMenu
     if S.instance then return end
-    if not menu or not menu.draw or not menu.inputEvent then
-        print("LFSO equipment market could not connect to the shop.")
+    if not menu or not menu.draw or not menu.inputEvent or not (menu.update or menu.onPageChange) then
+        print("LFSO market | Shop callbacks unavailable.")
         return
     end
-    local m=setmetatable({shop=menu,hooks={}},S)
+    local m=setmetatable({shop=menu,hooks={},visited=setmetatable({},{__mode="k"})},S)
     S.instance=m
     for _,key in ipairs({"MONEY_CHANGED","PLAYER_FARM_CHANGED"}) do
         if MessageType[key] then g_messageCenter:subscribe(MessageType[key],S.balanceChanged,m) end
     end
+    hook(m,"onOpen",sync)
     hook(m,"onPageChange",sync)
     hook(m,"update",sync)
     hook(m,"draw",render)
@@ -323,6 +336,7 @@ function S.install()
             return base(owner,...)
         end)
     end
+    print("LFSO market | Shop callbacks installed. pageUsedSale="..tostring(menu.pageUsedSale~=nil))
 end
 function S.uninstall()
     local m=S.instance
