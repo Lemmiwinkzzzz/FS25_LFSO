@@ -1,6 +1,6 @@
 # LFSO Message Bar
 
-**Development build 0.5.0.1**
+**Development build 0.5.0.2**
 
 Urgent messages appear first. Summaries stay in the same list. The counter includes every page. Use the selector to read other pages. A single page has no selector.
 
@@ -14,10 +14,11 @@ Urgent messages appear first. Summaries stay in the same list. The counter inclu
 
 ## Equipment market
 
-The used equipment page has two information pages. The offers page and each dialog have one. If the market cannot load, show the warning first and retain the information pages.
+The category grid has one information page. The used listings have two. The offers page and each dialog have one. If the market cannot load, show the warning first and retain the information pages.
 
 | Screen | Message |
 | --- | --- |
+| Category grid | Select a category to compare used equipment. |
 | Used equipment | Price and appearance do not always reflect equipment condition. A good price can hide costly repairs. Some faults may only become apparent during operation. |
 | Used equipment and Service records | A missing entry does not necessarily mean the owner missed a service. |
 | New equipment offers | Offers change at month-end. |

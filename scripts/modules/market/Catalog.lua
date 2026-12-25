@@ -27,7 +27,7 @@ local poweredCategories={
     WHEELLOADERVEHICLES=true, SKIDSTEERVEHICLES=true, FORKLIFTS=true
 }
 
-local function describe(store,item)
+local function describe(store,item,metadata)
     if item.species ~= StoreSpecies.VEHICLE or not item.showInStore or item.isBundleItem
         or item.canBeSold == false or not store:getIsItemUnlocked(item)
         or type(item.price) ~= "number" or item.price < 1 or item.price > 1000000000 then return end
@@ -39,20 +39,26 @@ local function describe(store,item)
         local cat = store:getCategoryByName(name)
         if cat and not excluded[cat.name] and cat.type ~= "OBJECT" and cat.type ~= "HANDTOOL" then
             categories[cat.name] = cat.title or cat.name
+            metadata[cat.name]=cat
             powered=powered or poweredCategories[cat.name]
         end
     end
     if not next(categories) then return end
     local brand = g_brandManager and item.brandIndex and g_brandManager:getBrandByIndex(item.brandIndex)
-    local make = brand and brand.title or item.brandNameRaw or ""
+    local make = brand and brand.title
+    if type(make)~="string" or not make:find("%S") then make=item.brandNameRaw end
+    make=type(make)=="string" and make:match("^%s*(.-)%s*$") or ""
+    if make:upper()=="N/A" or make:upper()=="NONE" then make="" end
     local name = item.name
     if type(name) ~= "string" or name == "" then return end
+    if make=="" then name=name:gsub("^[Nn]/[Aa]%s+","") end
     local full = name
     if make ~= "" then
         local prefix = make.." "
         if name:sub(1,#prefix):lower() == prefix:lower() then name=name:sub(#prefix+1)
         else full=prefix..name end
     end
+    if make=="" then make="N/A" end
     local keys = {}
     for k,opts in pairs(item.configurations or {}) do
         if type(opts)=="table" and #opts>0 then keys[#keys+1]=k end
@@ -65,8 +71,9 @@ end
 function C.build(store)
     local c = {models={},byKey={},groups={},order={},signature=1}
     if not store or not store.getItems or not StoreSpecies then return c end
+    local metadata={}
     for _,item in pairs(store:getItems()) do
-        local ok,m=pcall(describe,store,item)
+        local ok,m=pcall(describe,store,item,metadata)
         if ok and m and not c.byKey[m.key] then
             c.byKey[m.key]=m
             c.models[#c.models+1]=m
@@ -83,7 +90,8 @@ function C.build(store)
         for _,k in ipairs(m.keys) do add(k..#m.item.configurations[k]) end
         for name,title in pairs(m.categories) do
             if not c.groups[name] then
-                c.groups[name]={name=name,title=title,models={}}
+                local cat=metadata[name]
+                c.groups[name]={name=name,title=title,models={},section=cat.type,image=cat.image}
                 c.order[#c.order+1]=name
             end
             local list=c.groups[name].models
@@ -96,6 +104,63 @@ function C.build(store)
         c.groups[name].index=i
     end
     return c
+end
+
+-- The local shop determines display order. Never sort or reindex the
+-- catalog used by the server when a client opens the category screen.
+function C.sections(catalog,store,frame)
+    local byType,ordered,seen={},{},{}
+    local function key(value)
+        if type(value)=="table" then value=type(value.id)=="string" and value.id or value.name end
+        if type(value)=="string" then return value:upper() end
+    end
+    local function section(id,info)
+        id=id or "EQUIPMENT"
+        local group=byType[id]
+        if not group then
+            local data=store.categoryTypesByName and store.categoryTypesByName[id]
+            local title=type(info)=="table" and info.title or data and data.title
+            group={title=title or id,items={}}
+            byType[id]=group
+            ordered[#ordered+1]=group
+        end
+        return group
+    end
+    local function add(entry,group)
+        local name=key(entry)
+        local cat=catalog.groups[name]
+        if cat and not seen[name] then
+            group=group or section(key(cat.section))
+            group.items[#group.items+1]=cat
+            seen[name]=true
+        end
+    end
+    if frame and type(frame.categoryTypes)=="table" and type(frame.categories)=="table" then
+        for index,info in ipairs(frame.categoryTypes) do
+            local id=key(info)
+            if id then
+                local group=section(id,info)
+                local name=type(info)=="table" and info.name or info
+                local entries=frame.categories[name] or frame.categories[id] or frame.categories[index]
+                if type(entries)=="table" then
+                    for _,entry in ipairs(entries) do add(entry,group) end
+                end
+            end
+        end
+    end
+    -- The vehicle frame can still be empty when a save opens in the shop.
+    -- StoreManager already applies insertAfter to the category array.
+    for _,info in ipairs(store.categoryTypes or {}) do
+        local id=key(info)
+        if id then section(id,info) end
+    end
+    for _,cat in ipairs(store.categories or {}) do add(cat) end
+    for _,name in ipairs(catalog.order) do add(name) end
+    local result={}
+    for _,group in ipairs(ordered) do
+        if #group.items>0 then result[#result+1]=group end
+    end
+    return result
 end
 
 -- A complete factory configuration set takes precedence over independent

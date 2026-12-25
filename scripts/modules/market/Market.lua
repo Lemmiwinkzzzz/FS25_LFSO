@@ -15,18 +15,21 @@ end
 function M.prepare(state)
     if not state then
         local seed=math.random(1,1000000000)
-        return {version=1,seed=seed,origin=seed,serial=0,groups={}}
+        return {version=2,seed=seed,origin=seed,serial=0,groups={}}
     end
-    assert(state.version==1 and integer(state.seed) and integer(state.origin) and integer(state.serial+1) and type(state.groups)=="table",
+    assert((state.version==1 or state.version==2) and integer(state.seed) and integer(state.origin) and integer(state.serial+1) and type(state.groups)=="table",
         "Invalid equipment market")
     local seen={}
     for _,lots in pairs(state.groups) do
         for _,l in ipairs(lots) do
             assert(integer(l.id) and l.id<=state.serial and not seen[l.id] and integer(l.seed)
                 and integer(l.expires) and type(l.key)=="string","Invalid equipment listing")
+            -- Older listings reproduce their original prices and service logs.
+            if state.version==1 then l.legacy=true end
             seen[l.id]=true
         end
     end
+    state.version=2
     return state
 end
 
@@ -95,23 +98,86 @@ M.work={
 M.issues={"No issues reported.","The engine sometimes needs a second start.",
     "The work lights sometimes go out.","The engine loses power under load.",
     "There is play in a mounting point.","There is an unusual noise during use."}
-local use={
-    {"Used on our own farm.","We shared this with a neighbour.","Most of the work was seasonal.","Used on several farms during harvest."},
-    {"Used for light haulage.","Used mainly around the yard.","Used for fieldwork and transport.","Worked long shifts during harvest."}
-}
+-- Only describe work that the category supports. Unknown equipment uses
+-- neutral wording. Meter readings are tenths of an operating hour.
+local tasks={}
+local function task(names,work)
+    for name in names:gmatch("%S+") do tasks[name]=work end
+end
+task("BEETLOADING","loading sugar beets")
+task("BEETHARVESTERS BEETHARVESTERCUTTERS","harvesting sugar beets")
+task("TRACTORSS TRACTORSM TRACTORSL","tractor work")
+task("TRUCKS TRAILERS TRAILERSSEMI TRAILERSCHANGINGSYSTEM","hauling loads")
+task("CARS","farm trips")
+task("FORKLIFTS","moving pallets")
+task("FRONTLOADERS FRONTLOADERVEHICLES FRONTLOADERTOOLS SKIDSTEERVEHICLES SKIDSTEERTOOLS TELELOADERTOOLS TELELOADERVEHICLES WHEELLOADERTOOLS WHEELLOADERVEHICLES","loader work")
+task("LOWLOADERS","moving equipment")
+task("ANIMALTRANSPORT","moving livestock")
+task("HARVESTERS CUTTERS CORNHEADERS SPECIALHEADERS AUGERWAGONS","harvest work")
+task("CUTTERTRAILERS FORAGEHARVESTERCUTTERTRAILERS","moving headers")
+task("PLOWS SPADERS SUBSOILERS DISCHARROWS POWERHARROWS CULTIVATORS ROLLERS STONEPICKERS","soil preparation")
+task("SEEDERS SEEDTANKS","seeding")
+task("PLANTERS","planting")
+task("SPRAYERS","spraying")
+task("WEEDERS","weed control")
+task("MULCHERS","mulching")
+task("MANURESPREADERS SLURRYTANKS SLURRYTOOLS SLURRYTRANSPORT","manure handling")
+task("FERTILIZERSPREADERS","spreading fertilizer")
+task("MOWERS","mowing")
+task("TEDDERS WINDROWERS GRASSLANDCARE","grassland work")
+task("BALELOADERS BALEWRAPPERS BALINGMISC BALERSROUND BALERSSQUARE","bale work")
+task("FORAGEHARVESTERS FORAGEHARVESTERCUTTERS LOADERWAGONS","forage harvest")
+task("FORAGEMIXERS","mixing feed")
+task("SILOCOMPACTION LEVELER","silage work")
+task("STRAWBLOWERS","bedding livestock")
+task("POTATOHARVESTING","potato harvest")
+task("POTATOPLANTING","planting potatoes")
+task("GRAPEHARVESTERS GRAPETOOLS GRAPETRAILERS","vineyard work")
+task("OLIVEHARVESTERS","olive harvest")
+task("RICEHARVESTERS","rice harvest")
+task("RICEPLANTERS","planting rice")
+task("VEGETABLEPLANTERS","planting vegetables")
+task("PEAHARVESTERS SPINACHHARVESTERS GREENBEANHARVESTERS VEGETABLEHARVESTERS","vegetable harvest")
+task("SUGARCANETRANSPORT SUGARCANEPLANTERS SUGARCANEHARVESTERS","sugarcane work")
+task("COTTONHARVESTERS COTTONTRANSPORT","cotton harvest")
+task("WOODTRANSPORT","moving timber")
+task("WOODCHIPPERS","chipping wood")
+task("WINTEREQUIPMENT","winter work")
+
 local history={
-    "The paperwork went missing during a move.","The last owner kept the receipts.",
-    "Some of the receipts are in the cab.","We kept the workshop invoices.",
-    "Every visit to the workshop is in the log.","Our mechanic kept a service log.",
-    "It could use a thorough check.","It has been standing for a while.",
-    "It needs some attention.","We serviced it before each season."
+    "No paperwork included.","No service log available.",
+    "Some receipts included.","Workshop invoices included.",
+    "Service log included.","The service records are on file.",
+    "It could use a check.","Check it carefully.",
+    "It needs some attention.","We took good care of it."
 }
 local sale={"We need the space this week.","The replacement arrives tomorrow.",
-    "We sold some land and need less equipment.","We changed to a larger model.",
-    "We can wait for the right offer.","We no longer need it for contract work."}
+    "We need less equipment now.","We changed our setup.",
+    "We can wait for the right offer.","No longer needed on the farm."}
+local generic={"Very little use.","Used on our own farm.","Used regularly.","Used on busy workdays."}
+local phrasing={"Brief use for ","Used for ","Used regularly for ","Frequent use for "}
 
 function M.noteLines(row)
-    return {use[row.powered and 2 or 1][row.use],history[row.note],sale[row.reason]}
+    local key=row.category
+    local work=tasks[key]
+    if not work and type(key)=="string" and key:match("^FORESTRY") then work="forestry work" end
+    local level=row.use
+    if row.hours<30 then level=1
+    elseif row.hours<100 or row.age<6 then level=2
+    elseif row.hours<200 or row.hours<row.age*5 then level=math.min(level,3) end
+    if row.hours>=30 then level=math.max(2,level) end
+    local use=work and (phrasing[level]..work..".") or generic[level]
+    local evidence=history[row.note]
+    if row.docs==1 and row.note<7 and row.hours<100 then evidence="No service entries yet." end
+    return {use,evidence,sale[row.reason]}
+end
+
+-- Light through intensive use, in tenths of an hour per game year.
+local rates={{20,32},{33,49},{50,72},{73,96}}
+local function operatingHours(roll,r,near)
+    local rate=rates[r.use]
+    if near then return roll(1,min(29,r.age*5)) end
+    return max(1,floor((r.age*roll(rate[1],rate[2])+6)/12))
 end
 
 -- Price noise and documentation are independent of the hidden wear roll.
@@ -128,7 +194,11 @@ function M.describe(lot,model,category)
     local near=roll(1,100)<=14
     r.age=near and roll(1,9) or roll(6,144)
     r.use,r.reason=roll(1,4),roll(1,6)
-    r.hours=near and roll(1,29) or max(5,floor(r.age*roll(10,54)/10)+r.use*roll(8,75))
+    if lot.legacy then
+        r.hours=near and roll(1,29) or max(5,floor(r.age*roll(10,54)/10)+r.use*roll(8,75))
+    else
+        r.hours=operatingHours(roll,r,near)
+    end
     local care=roll(1,100)
     local condition=max(0,min(100,100-floor(r.hours/12)-floor(r.age/8)+floor((care-55)/3)+roll(-13,10)))
     if not near and roll(1,100)<=5 then condition=0 end

@@ -29,25 +29,58 @@ function V.select(m,i)
     if m.index>=first+6 then first=m.index-(m.index-1)%3-3 end
     m.first=max(1,min(first,1+3*max(0,math.ceil(#m.filtered/3)-2)))
 end
+local columns=6
+V.visibleRows=3
+function V.locate(m,row,column)
+    local rows=m.categoryRows
+    m.row=max(1,min(row,#rows))
+    local line=rows[m.row]
+    m.column=line and max(1,min(column,#line.items)) or 1
+    m.top=max(1,min(m.top,m.row,max(1,#rows-V.visibleRows+1)))
+    if m.row>=m.top+V.visibleRows then m.top=m.row-V.visibleRows+1 end
+end
+function V.categories(m,catalog,frame)
+    local old=m.categoryRows and m.categoryRows[m.row]
+    local selected=old and old.items[m.column].name
+    local rows={}
+    local row,column=1,1
+    for _,section in ipairs(LFSOCatalog.sections(catalog,g_storeManager,frame)) do
+        for i,cat in ipairs(section.items) do
+            if (i-1)%columns==0 then
+                rows[#rows+1]={title=section.title,first=i==1,items={}}
+            end
+            local items=rows[#rows].items
+            items[#items+1]=cat
+            if cat.name==selected then row,column=#rows,#items end
+        end
+    end
+    m.categoryRows,m.catalog=rows,catalog
+    V.locate(m,row,column)
+    if m.category and not catalog.groups[m.category] then
+        m.category,m.brand,m.focus,m.msg=nil,nil,"grid",1
+    end
+end
+
+-- Build the category lookup only when a new server snapshot arrives.
+function V.inventory(m,rows)
+    m.byCategory,m.offers={},{}
+    for _,r in ipairs(rows) do
+        local list=m.offers
+        if not r.offer then
+            list=m.byCategory[r.category]
+            if not list then
+                list={}
+                m.byCategory[r.category]=list
+            end
+        end
+        list[#list+1]=r
+    end
+end
+
 function V.filter(m,id)
-    local cats,brands,items={},{},{}
-    local index=LFSOMarketExchange:catalog()
-    for _,r in ipairs(m.rows) do
-        if r.offer==m.offer then
-            if r.offer then
-                for key,title in pairs(r.model.categories) do cats[key]=title end
-            else cats[r.category]=index.groups[r.category].title end
-        end
-    end
-    m.categories=optionList(cats,"All equipment")
-    if not cats[m.category] then m.category=nil end
-    for _,r in ipairs(m.rows) do
-        if r.offer==m.offer and (not m.category or r.category==m.category or
-            (r.offer and r.model.categories[m.category])) then
-            brands[r.model.make]=r.model.make
-            items[#items+1]=r
-        end
-    end
+    local brands={}
+    local items=m.offer and m.offers or m.byCategory[m.category] or {}
+    for _,r in ipairs(items) do brands[r.model.make]=r.model.make end
     m.brands=optionList(brands,"All brands")
     if not brands[m.brand] then m.brand=nil end
     m.filtered={}
@@ -69,10 +102,9 @@ end
 function V.change(m,field,step)
     if field=="sort" then m.sort=(m.sort-1+step)%#sorts+1
     else
-        local list=field=="category" and m.categories or m.brands
+        local list=m.brands
         local n=find(list,m[field])
         m[field]=list[(n-1+step)%#list+1].key
-        if field=="category" then m.brand=nil end
     end
     V.filter(m)
 end
@@ -97,6 +129,12 @@ local function header(m,u)
     end
     local n=#m.filtered
     local text=n>0 and (m.first.."–"..min(n,m.first+5).." of "..n..(n==1 and " listing" or " listings")) or "0 listings"
+    if V.browsing(m) then
+        local count=m.catalog and #m.catalog.order
+        text=count and (count..(count==1 and " category" or " categories")) or ""
+    elseif m.category then
+        u:line(505,75,445,m.catalog.groups[m.category].title,20,C.white,nil,true)
+    end
     right(u,960,76,397,text,17,C.muted,false)
 end
 local function selector(m,u,id,label,title,x,w,lw)
@@ -110,9 +148,8 @@ local function selector(m,u,id,label,title,x,w,lw)
 end
 local function grid(m,u)
     u:surface(20,123,845,523,C.tile,C.border)
-    selector(m,u,"category","Category",m.categories[find(m.categories,m.category)].title,34,309,88)
-    selector(m,u,"brand","Brand",m.brands[find(m.brands,m.brand)].title,356,239,61)
-    selector(m,u,"sort","Sort by",sorts[m.sort],609,241,74)
+    selector(m,u,"brand","Brand",m.brands[find(m.brands,m.brand)].title,34,395,70)
+    selector(m,u,"sort","Sort by",sorts[m.sort],451,393,79)
     for k=0,5 do
         local i=m.first+k
         local r=m.filtered[i]
@@ -189,10 +226,7 @@ local function details(m,u,r)
     end
     u:surface(881,527,479,119,C.tile,C.border)
     u:line(x,539,340,"Seller’s note",20,C.white,nil,true)
-    u:line(x,568,28,"“",34,C.mint,nil,true)
-    for i,text in ipairs(M.noteLines(r)) do
-        u:line(x+34,567+22*(i-1),401,text,17,C.white)
-    end
+    u:paragraph(x,564,437,74,"“"..table.concat(M.noteLines(r)," ").."”",18,C.white)
 end
 
 local function dialog(m,u,r)
@@ -250,9 +284,66 @@ local function dialog(m,u,r)
     u:prompt("B","Esc","Back","back")
 end
 
+function V.browsing(m)
+    return not m.offer and not m.category
+end
+function V.cardId(row,column)
+    return "category"..row.."_"..column
+end
+local function categoryGrid(m,u)
+    local rows=m.categoryRows
+    local n=#rows
+    local y,last=123,min(n,m.top+V.visibleRows-1)
+    local headers=1
+    for i=m.top+1,last do
+        if rows[i].first then headers=headers+1 end
+    end
+    local height=floor((519-headers*30-2*11)/V.visibleRows)
+    for i=m.top,last do
+        local row=rows[i]
+        if row.first or i==m.top then
+            u:line(21,y,1300,row.title,20,C.white,nil,true)
+            y=y+30
+        end
+        for j,cat in ipairs(row.items) do
+            local x=20+(j-1)*222
+            local selected=i==m.row and j==m.column
+            local id=V.cardId(i,j)
+            u:surface(x,y,211,height,selected and C.active or C.tile,selected and C.mint or C.edge,id)
+            local photo=u:equipment(x+5,y+(height-30)/2,cat,selected and C.selected or C.frame,false,201,height-40)
+            photo.image=m.photos[cat]
+            u:line(x+9,y+height-29,193,cat.title,17,selected and C.mint or C.white,"center",true)
+            local f=u:field(id,x,y,211,height)
+            f.row,f.column,f.framed=i,j,true
+        end
+        y=y+height+11
+    end
+    if n>V.visibleRows then
+        u:box(1353,123,5,514,C.inset)
+        u:box(1353,123+514*(m.top-1)/n,5,514*V.visibleRows/n,C.mint)
+        u:field("track",1346,123,17,514)
+    elseif n==0 then
+        u:line(20,375,1340,m.ready and "No categories available." or "Loading equipment…",21,C.muted,"center")
+    end
+    m.messages={{"Used equipment","Select a category to compare used equipment."}}
+    if m.error then table.insert(m.messages,1,{"Market unavailable",m.error,"warning"}) end
+    u:messageBar(m,20,657,1340)
+    u.prompts={gamepad=m.gamepad}
+    if m.error then
+        u:prompt("horizontal","← / →","Change message")
+    elseif n>0 then
+        u:prompt("L","Tab","Change group")
+        u:prompt("D","Arrows","Choose category")
+    end
+    u:prompt("both","Q / E","Change tab","page")
+    if n>0 then u:prompt("A","Enter","Open category","press") end
+    u:prompt("B","Esc","Back","back")
+end
+
 function V.build(m)
     local u=LFSOControls.new()
     header(m,u)
+    if V.browsing(m) then categoryGrid(m,u) return u end
     grid(m,u)
     local r=m.filtered[m.index]
     details(m,u,r)
@@ -266,7 +357,7 @@ function V.build(m)
     u:prompt("L","Tab","Move focus")
     if m.focus=="grid" then u:prompt("D","Arrows","Choose listing")
     else u:prompt("horizontal","← / →",m.focus=="message" and "Change message" or "Change value") end
-    u:prompt("both","Q / E","Change tab")
+    u:prompt("both","Q / E","Change tab","page")
     if not m.offer then
         local off=not r or #r.records==0
         u:prompt("X","Space","Service records",not off and "secondary" or nil,off)

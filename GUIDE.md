@@ -12,12 +12,14 @@ Place `FS25_LFSO.zip` in your FS25 mods folder. Keep the ZIP intact. Enable LFSO
 
 ## Equipment market preview
 
-Use a copy of your save for this development build. Earlier finance builds cannot read a save that contains market data. Restore the original save to return to the earlier build.
+Use a copy of your save for this development build. The market save format changed in 0.5.0.2. Keep the original save if you want to return to an earlier build.
 
 Open the used equipment tab in the shop. This preview lets you compare listings. It does not process a purchase.
 
 - Use **LT** or **RT** on a controller or **Q** or **E** on a keyboard to switch between used equipment and new equipment offers.
-- Use the left stick or **Tab** to move between the filters, the listings and the Message Bar. Use the D-pad or arrow keys to change a filter or select a listing.
+- On **Used equipment**, use the left stick or **Tab** to move between category groups. Use the D-pad or arrow keys to select a category. Press **A** or **Enter**, or click the category, to see its listings. **Back** returns to that category in the grid.
+- Use the left stick or **Tab** to move between **Brand**, **Sort by**, the listings and the Message Bar. Use the D-pad or arrow keys to change a value or select a listing. **N/A** means the brand is unavailable.
+- With a mouse, click a listing to select it. Click the selected listing to see its configuration. Click **Service history** to see the available records.
 - Compare the price with the same configuration when new. A green minus sign shows a discount. An orange plus sign shows a higher price.
 - Read the seller's note and check the reported issues. Press **X** or **Space** to see available service records. A missing entry does not prove that the owner skipped a service.
 - Press **A** or **Enter** to check the fixed configuration. Press **B** or **Esc** to go back.

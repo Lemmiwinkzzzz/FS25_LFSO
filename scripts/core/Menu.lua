@@ -344,6 +344,8 @@ function M:route(action,value)
     end
     if not active(self) then return false end
     if action==a.MENU_AXIS_UP_DOWN or action==a.MENU_AXIS_LEFT_RIGHT then
+        -- The market has separate repeat timers for the stick and D-pad.
+        if self.shop then return self:navigate(action,value) end
         if math.abs(value)<0.5 then return true end
         local direction=value>0 and 1 or -1
         local horizontal=action==a.MENU_AXIS_LEFT_RIGHT

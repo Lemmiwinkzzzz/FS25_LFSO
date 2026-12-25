@@ -42,16 +42,51 @@ add(102,"EXCLUDED").showInStore=false
 add(103,"EXCLUDED").price=0
 add(104,"EXCLUDED").isBundleItem=true
 add(105,"EXCLUDED").canBeSold=false
+items[1].brandNameRaw=nil
+items[2].brandNameRaw="  n/a  "
+items[3].name="East Model 3"
+local names={"Drivables","Loaders","More equipment"}
+local types,categories,byName={},{},{}
+for i,title in ipairs(names) do types[i]={name="GROUP"..i,title=title} end
+for i=1,96 do
+    local name="CATEGORY"..i
+    local cat={name=name,title="Type "..i,type=types[i<=6 and 1 or i<=16 and 2 or 3].name,image="shop/"..name..".dds"}
+    categories[i],byName[name]=cat,cat
+end
 local scans=0
-g_storeManager={getItems=function() scans=scans+1 return items end,
-    getCategoryByName=function(_,name)return {name=name,title=name} end,
+g_storeManager={categoryTypes=types,categories=categories,getItems=function() scans=scans+1 return items end,
+    getCategoryByName=function(_,name)return byName[name] or {name=name,title=name} end,
     getIsItemUnlocked=function(_,it) return not it.locked end}
 local index=E:catalog()
 assert(#index.order==96 and #index.models==96 and scans==1)
+for i=1,3 do
+    local model=index.groups["CATEGORY"..i].models[1]
+    assert(model.make==(i==3 and "East" or "N/A"))
+    assert(model.full==(i==3 and "East Model 3" or "Model "..i))
+end
+local frame={categoryTypes=types,categories={GROUP1={{id="category3"},{id="category1"},{id="category2"}}}}
+local groups=LFSOCatalog.sections(index,g_storeManager,frame)
+assert(#groups==3 and #groups[1].items==6 and groups[1].items[1].name=="CATEGORY3")
+assert(groups[1].items[4].name=="CATEGORY4" and groups[2].items[1].image=="shop/CATEGORY7.dds")
+assert(LFSOCatalog.sections(index,g_storeManager)[1].items[1].name=="CATEGORY1")
+assert(index.order[1]=="CATEGORY1" and index.order[3]=="CATEGORY11")
 local seed=42073
 local state=M.prepare({seed=seed,origin=seed,serial=0,version=1,groups={}})
 M.advance(state,index,0)
 local payload=E.snapshot(state,index)
+-- Reproduce a saved listing from the first version of the market.
+local old=M.prepare({seed=1,origin=1,serial=1,version=1,groups={CATEGORY1={
+    {key=index.groups.CATEGORY1.models[1].key,id=1,seed=42073,expires=3}}}})
+assert(old.version==2 and old.groups.CATEGORY1[1].legacy)
+local oldPayload=E.snapshot(old,index)
+assert(E.snapshot(M.prepare(C.unpack(C.pack(old))),index)==oldPayload)
+local sample={category="BEETLOADING",age=19,hours=281,use=4,note=4,reason=6,docs=3}
+local note=table.concat(M.noteLines(sample)," ")
+assert(note:find("loading sugar beets") and not note:find("transport"))
+sample.hours,sample.docs,sample.note=8,1,1
+assert(M.noteLines(sample)[1]=="Brief use for loading sugar beets.")
+sample.category="CUSTOM"
+assert(M.noteLines(sample)[1]=="Very little use.")
 assert(#payload>12288)
 local snapshot=C.pack(state)
 local recovered=M.prepare(C.unpack(snapshot))
@@ -88,6 +123,10 @@ for i,r in ipairs(all) do
             if not r.powered then assert(M.work[entry[2]][2]=="Equipment") end
             prev=entry[1]
         end
+        assert(r.hours<=r.age*8 and (r.age<12 or r.hours>=math.floor(r.age*20/12)))
+        if r.hours<30 then assert(M.noteLines(r)[1]=="Very little use.") end
+        if r.hours<200 then assert(M.noteLines(r)[1]~="Used on busy workdays.") end
+        if r.docs==1 then assert(not M.noteLines(r)[2]:find("included") or r.note==1) end
         assert(#M.noteLines(r)==3 and #table.concat(M.noteLines(r)," ")>10)
     end
 end
@@ -178,11 +217,12 @@ InputAction={}
 RenderText={ALIGN_LEFT=1,ALIGN_RIGHT=2}
 MessageType={}
 local fixture=dofile("tests/menu.lua")
-local active,loads,metrics=0,0,0
+Input.MOUSE_BUTTON_WHEEL_UP,Input.MOUSE_BUTTON_WHEEL_DOWN=4,5
+local active,loads,metrics,peak=0,0,0,0
 function Overlay.new(file)
     active,loads=active+1,loads+1
-    assert(active<=7)
-    local o={overlayId=loads,setUVs=noop,setDimension=noop,setPosition=noop,setColor=noop,render=noop}
+    peak=math.max(active,peak)
+    local o={file=file,overlayId=loads,setUVs=noop,setDimension=noop,setPosition=noop,setColor=noop,render=noop}
     function o:delete() assert(not self.deleted) self.deleted=true active=active-1 end
     return o
 end
@@ -197,6 +237,11 @@ local menu={pageUsedSale=used,currentPage=other,isOpen=true,update=noop,onOpen=n
     onClose=noop,keyEvent=noop,mouseEvent=noop,inputReleaseEvent=noop,buyItem=function()bought=bought+1 end}
 menu.buttonsPanel={visible=true,setVisible=function(self,v)self.visible=v end}
 g_shopMenu=menu
+menu.pageShopVehicles=frame
+local rootClicks=0
+local function nativeMouse() rootClicks=rootClicks+1 return true end
+local root={mouseEvent=nativeMouse,target=menu}
+g_gui.currentListener=root
 local original=menu.draw
 E:advance(state,2)
 local log,write={},print
@@ -222,17 +267,113 @@ menu.currentPage=used
 menu:onPageChange()
 menu:draw()
 menu:buyItem()
-assert(bought==1 and m.opened and #m.filtered>=6 and active==7 and not menu.buttonsPanel.visible,
-    "The pageUsedSale frame must open the market and suppress native purchase")
+assert(bought==1 and m.opened and V.browsing(m) and active==17 and not menu.buttonsPanel.visible,
+    "The pageUsedSale frame must open the category screen and suppress native purchase")
 assert(#log==5 and log[3]:find("Detected pageUsedSale by frame") and log[4]:find("listings") and log[5]:find("draw complete"))
 assert(used.draw~=noop and E.target==m and commands==1)
-local seen=0
-for id,_ in pairs(m.ui.byId) do if id:match("^lot") then seen=seen+1 end end
-assert(seen==6 and m.ui.byId.message and #m.messages==2)
-local before,measure=loads,metrics
-for i=1,100 do menu:update() menu:draw() end
-assert(loads==before and metrics==measure and scans==2 and commands==1 and #log==5)
 local function input(name,value) return menu:inputEvent(InputAction["MENU_"..name],value or 1,false) end
+local function hit(field,from)
+    local area=LFSOMenu.viewport(m)
+    return area.absPosition[1]+(field.x+field.w*(from or .5))*area.absSize[1]/1380,1-(field.y+field.h/2)/760
+end
+local function click(x,y,listener)
+    listener=listener or root
+    assert(listener:mouseEvent(x,y,true,false,Input.MOUSE_BUTTON_LEFT,false))
+    assert(listener:mouseEvent(x,y,false,true,Input.MOUSE_BUTTON_LEFT,false))
+end
+local function footer(cmd)
+    menu:draw()
+    for _,p in ipairs(m.ui.prompts) do
+        if p.command==cmd then return click(p.x+p.width/2,m.ui.prompts.center) end
+    end
+    error("Missing footer action "..cmd)
+end
+local function idle()
+    menu:draw()
+    local before,measure=loads,metrics
+    for i=1,100 do menu:update() menu:draw() end
+    assert(loads==before and metrics==measure and scans==2 and commands==1 and #log==5)
+end
+local function quote()
+    for _,d in ipairs(m.ui.draws) do
+        if d.paragraph then
+            assert(d.text:match("^“.*”$") and d.block and table.concat(d.block," ")==d.text)
+            assert(#d.block*d.pitch<=d.h*m.ui.height)
+            return
+        end
+    end
+    error("Missing seller note")
+end
+idle()
+assert(#m.categoryRows[1].items==6 and m.categoryRows[1].title=="Drivables")
+assert(m.categoryRows[2].title=="Loaders" and m.categoryRows[2].first and not m.categoryRows[3].first)
+assert(m.ui.byId.category3_4 and not m.ui.byId.category3_5 and not m.ui.byId.lot1)
+assert(m.photos[m.catalog.groups.CATEGORY3].file=="shop/CATEGORY3.dds")
+local x,y=hit(m.ui.byId.category1_2)
+root:mouseEvent(x,y,false,false,nil)
+assert(m.hover=="category1_2" and m.column==1)
+root:mouseEvent(x,y,true,false,1)
+root:mouseEvent(.01,y,false,true,1)
+assert(V.browsing(m) and rootClicks==1 and not m.pressed)
+click(x,y)
+assert(m.category=="CATEGORY1" and m.brands[2].title=="N/A" and not m.ui.byId.category)
+menu:draw()
+quote()
+footer("back")
+assert(m.column==2 and V.browsing(m))
+click(hit(m.ui.byId.tab2))
+assert(m.offer and #m.filtered==8)
+click(hit(m.ui.byId.tab1))
+assert(V.browsing(m) and m.column==2)
+m.analog=true
+input("AXIS_UP_DOWN",-1)
+assert(m.row==2)
+input("AXIS_UP_DOWN",-1)
+assert(m.row==4)
+input("AXIS_UP_DOWN",1)
+input("AXIS_UP_DOWN",1)
+m.analog=nil
+assert(m.row==1 and m.top==1)
+for i=1,4 do input("AXIS_LEFT_RIGHT",1) end
+input("AXIS_UP_DOWN",-1)
+assert(m.column==6 and m.row==2)
+input("AXIS_UP_DOWN",-1)
+assert(m.column==4 and m.row==3)
+input("AXIS_UP_DOWN",-1)
+assert(m.top==2 and m.row==4)
+input("ACCEPT")
+assert(m.category=="CATEGORY20")
+input("BACK")
+assert(m.row==4 and m.column==4 and m.top==2)
+root:mouseEvent(x,y,true,false,5)
+assert(m.top==3)
+root:mouseEvent(x,y,true,false,4)
+assert(m.top==2)
+click(hit(m.ui.byId.track))
+assert(m.top>2 and m.row==m.top)
+menu:keyEvent(0,Input.KEY_tab,0,true,false)
+local chosen,record
+for i,line in ipairs(m.categoryRows) do
+    for j,cat in ipairs(line.items) do
+        local lots=m.byCategory[cat.name]
+        if #lots>=9 then
+            for _,r in ipairs(lots) do
+                if #r.records>5 then chosen,record={i,j},r.id break end
+            end
+        end
+        if chosen then break end
+    end
+    if chosen then break end
+end
+assert(chosen)
+V.locate(m,chosen[1],chosen[2])
+m:refresh()
+footer("press")
+assert(m.category and #m.filtered>=9 and active==7 and not m.ui.byId.category)
+for _,r in ipairs(m.filtered) do assert(r.category==m.category) end
+assert(m.ui.byId.message and #m.messages==2 and m.ui.byId.sort and m.ui.byId.brand)
+idle()
+quote()
 assert(input("AXIS_LEFT_RIGHT",1) and m.index==2)
 assert(input("AXIS_UP_DOWN",-1) and m.index==5)
 input("AXIS_UP_DOWN",-1)
@@ -242,36 +383,46 @@ assert(m.modal=="configuration")
 menu:draw()
 input("BACK")
 assert(not m.modal and back==0)
-for i,r in ipairs(m.filtered) do if #r.records>5 then V.select(m,i) break end end
+for i,r in ipairs(m.filtered) do if r.id==record then V.select(m,i) break end end
 m:refresh()
-input("ACTIVATE")
+click(hit(m.ui.byId.history))
 assert(m.modal=="records")
 menu:draw()
 input("AXIS_UP_DOWN",-1)
 assert(m.offset==2)
-input("BACK")
-local was=m.index
-m.analog=true
-input("AXIS_UP_DOWN",1)
-m.analog=nil
-assert(m.focus~="grid" and m.index==was)
-m.focus="category"
-input("AXIS_LEFT_RIGHT",1)
-assert(m.category and #m.filtered>=1)
-for _,r in ipairs(m.filtered) do assert(r.category==m.category) end
-local f=m.ui.byId.category
-local area=LFSOMenu.viewport(m)
-local x=area.absPosition[1]+(f.x+4)*area.absSize[1]/1380
-local y=1-(f.y+10)/760
-menu:mouseEvent(x,y,true,false,Input.MOUSE_BUTTON_LEFT,false)
-menu:mouseEvent(x,y,false,true,Input.MOUSE_BUTTON_LEFT,false)
-assert(m.category==nil)
-m.focus="sort"
-input("AXIS_LEFT_RIGHT",1)
+footer("back")
+assert(not m.modal)
+click(hit(m.ui.byId.sort,.85))
 assert(m.filtered[1].price>=m.filtered[#m.filtered].price)
+click(hit(m.ui.byId.brand,.85))
+assert(m.brand)
+click(hit(m.ui.byId.brand,.15))
+assert(not m.brand)
 fixture.gamepad=true
 menu:update()
-menu:draw()
+m.focus="grid"
+local locks=0
+FocusManager.lockFocusInput=function() locks=locks+1 end
+g_time=100
+input("AXIS_UP_DOWN",-1)
+assert(m.index==4)
+input("AXIS_UP_DOWN",-1)
+assert(m.index==4)
+m.analog=true
+input("AXIS_UP_DOWN",1)
+assert(m.index==4 and m.focus=="brand" and locks==0)
+input("AXIS_LEFT_RIGHT",1)
+assert(m.focus=="sort")
+input("AXIS_UP_DOWN",-1)
+assert(m.focus=="grid")
+m.analog=false
+g_time=345
+input("AXIS_UP_DOWN",-1)
+assert(m.index==7)
+menu:inputReleaseEvent(InputAction.MENU_AXIS_UP_DOWN)
+input("AXIS_UP_DOWN",1)
+assert(m.index==4)
+m.analog=nil
 input("LIST_PAGE_NEXT")
 input("LIST_PAGE_NEXT")
 assert(m.offer and #m.filtered==8)
@@ -279,9 +430,32 @@ for _,r in ipairs(m.filtered) do assert(r.remaining==1 or r.remaining==2) end
 menu:draw()
 menu:inputReleaseEvent(InputAction.MENU_LIST_PAGE_NEXT)
 input("LIST_PAGE_NEXT")
-assert(not m.offer)
+assert(not m.offer and V.browsing(m))
+fixture.gamepad=false
+menu:update()
+input("ACCEPT")
+assert(m.category)
 for _,aspect in ipairs({4/3,16/9,21/9,32/9}) do
     g_screenAspectRatio=aspect
+    menu:draw()
+    quote()
+    x,y=hit(m.ui.byId.lot2)
+    local was=m.index
+    root:mouseEvent(x,y,false,false,nil)
+    assert(m.hover=="lot2" and m.index==was)
+    root:mouseEvent(x,y,true,false,1)
+    local x3,y3=hit(m.ui.byId.lot3)
+    root:mouseEvent(x3,y3,false,true,1)
+    assert(m.index==was and not m.modal)
+    click(x,y)
+    assert(m.index==2 and not m.modal)
+    x,y=hit(m.ui.byId.lot3)
+    click(x,y,menu)
+    assert(m.index==3 and not m.modal)
+    click(x,y)
+    assert(m.modal=="configuration")
+    footer("back")
+    assert(not m.modal)
     menu:draw()
     for _,d in ipairs(m.ui.draws) do
         if d==m.ui.draws[1] then assert(d.x==0 and d.y==0 and d.w==1380 and d.h==760)
@@ -305,16 +479,26 @@ end
 assert(not m.modal)
 for _,r in ipairs(m.filtered) do assert(r.id~=selectedId) end
 input("BACK")
-assert(back==1)
+assert(back==0 and V.browsing(m))
+-- Handle a catalog mismatch without exposing stale categories or listings.
+m:receive(nil,"Equipment catalogs differ. Check the installed content.")
+assert(#m.categoryRows==0 and #m.filtered==0 and m.msg==1 and #m.messages==2)
+input("AXIS_LEFT_RIGHT",1)
+assert(m.msg==2)
+m:receive(E.cache.rows)
+assert(m.ui.byId.category1_1 and m.focus=="grid" and m.msg==1)
+assert(#log==7 and log[6]:find("catalogs differ") and log[7]:find("listings"))
+input("BACK")
+assert(back==1 and peak<=19 and rootClicks==1)
 menu.currentPage=other
 menu:update()
 menu:draw()
-assert(active==0 and not m.opened and menu.buttonsPanel.visible)
+assert(active==0 and not m.opened and menu.buttonsPanel.visible and root.mouseEvent==nativeMouse)
 assert(not E.target and used.draw==noop and commands==2)
 menu.currentPage=used
 menu:update()
 menu:draw()
-assert(m.opened and #log==5 and commands==3)
+assert(m.opened and #log==7 and commands==3)
 -- Rebind without changing currentPage. The old frame must immediately
 -- return to the native shop, even if its ID still looks correct.
 used.id="pageUsedSale"
@@ -324,10 +508,10 @@ menu:update()
 assert(not m.opened and used.draw==noop and active==0 and not E.target)
 menu.currentPage=replacement
 menu:update()
-assert(m.opened and replacement.draw~=noop and active==7)
+assert(m.opened and replacement.draw~=noop and active==17)
 menu:onClose()
 S.uninstall()
-assert(active==0 and menu.draw==original and used.draw==noop and replacement.draw==noop and #log==5)
+assert(active==0 and menu.draw==original and used.draw==noop and replacement.draw==noop and #log==7)
 -- A missing frame reference must never hijack arbitrary sales or a closed shop.
 menu.pageUsedSale,menu.currentPage,menu.isOpen=nil,other,false
 S.install()
@@ -353,10 +537,10 @@ menu:update()
 assert(not S.instance.opened)
 menu.pageUsedSale=used
 menu:update()
-assert(S.instance.opened and active==7)
+assert(S.instance.opened and active==17)
 S.uninstall()
 assert(not E.target and active==0)
 LFSORuntime.send,print=send,write
 E:stop()
 print("PASS: used sale frame, late binding, replacement, unrelated pages, bounded diagnostics and idle requests")
-print("PASS: store routing, six visible images, input, filters, records, cache, aspect ratios and teardown")
+print("PASS: grouped categories, mouse selection, controller handoff, seller notes, filters, records, idle draw and teardown")

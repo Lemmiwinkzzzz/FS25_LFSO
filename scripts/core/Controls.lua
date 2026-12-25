@@ -58,6 +58,12 @@ function C:wrappedLine(x,y,w,text,ink,size)
     local r=self.draws[#self.draws]
     r.wrap,r.h=true,48
 end
+-- A fixed paragraph uses the available width and shows the complete text.
+function C:paragraph(x,y,w,h,text,size,ink)
+    self:line(x,y,w,text,size,ink)
+    local r=self.draws[#self.draws]
+    r.paragraph,r.h=true,h
+end
 -- The height and two text baselines are common to every notification.
 C.noticeHeight=56
 local noticeInterval=6000
@@ -286,6 +292,18 @@ local function layoutLabel(r,x,top,w,h,dx,dy)
     local size=r.size*dy
     local measured=getTextWidth(size,r.text)
     local room=r.w*tw
+    if r.paragraph then
+        local lines=noticeLines(r.text,size,room)
+        local height=r.h*th
+        while #lines*size*1.2>height and size>dy do
+            size=size-dy
+            lines=noticeLines(r.text,size,room)
+        end
+        r.font,r.anchor,r.tx=size,RenderText.ALIGN_LEFT,a
+        r.block,r.pitch=lines,size*1.2
+        r.ty=b-(height-r.pitch*#lines)/2-size
+        return
+    end
     if r.wrap then
         r.first,r.second=nil,nil
         if measured>room then
@@ -535,7 +553,11 @@ function C:draw(area,focus,overlay,art,drag)
                 ink=c
                 setTextColor(c[1],c[2],c[3],c[4] or 1)
             end
-            if r.lines then
+            if r.block then
+                for j,line in ipairs(r.block) do
+                    renderText(r.tx,r.ty-(j-1)*r.pitch,r.font,line)
+                end
+            elseif r.lines then
                 local elapsed=math.max(0,(g_time or 0)-r.noticeStart)
                 local index=1+2*(floor(elapsed/noticeInterval)%r.pages)
                 local nextLine=r.lines[index+1]

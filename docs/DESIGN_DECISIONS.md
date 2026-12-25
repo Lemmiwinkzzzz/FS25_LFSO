@@ -455,15 +455,19 @@ Use the screen names and rules above when identifying a design. Option letters a
 | --- | --- |
 | M01 | Open the LFSO market on the existing used equipment tab. Keep access to the other shop pages. Show Used equipment and New equipment offers. Follow U03 and U04 for the controls and Message Bar. |
 | M02 | Include all eligible equipment categories. Exclude hand tools and consumables. Keep at least 1 used listing in each eligible category. Usually show 5 to 10, with a maximum of 20. Allow separate listings for the same model. Give each listing its own expiration. |
-| M03 | Show six cards at a time in two rows. Filter by category and brand. Sort the results locally. Show the brand, model, operating hours and asking price. Compare the same configuration when new. Show a discount in green with a minus sign and a higher price in orange with a plus sign. |
+| M03 | Open Used equipment with the store category grid. Keep the store headers, groups, images and order. Start each group on a new row of six. Open a category to show up to six listings in two rows. Use Brand and Sort by locally. Show the brand, model, operating hours and asking price. Use N/A for an unavailable brand and omit it from the full name. Compare the same configuration when new. Show a discount in green with a minus sign and a higher price in orange with a plus sign. |
 | M04 | Allow prices to overlap across different equipment conditions. Some nearly new items can cost more than new equipment. Vary the seller's reason for selling, prior use, care and quality of documentation. Keep the true condition and undisclosed faults private. |
-| M05 | Show operating hours, age, reported issues, service history and a seller's note. Use X to open the available service records. A missing record does not prove that service was missed. The absence of a reported issue does not prove that the equipment has no faults. |
+| M05 | Show operating hours, age, reported issues, service history and a seller's note. Match the use to the age, hours and type of equipment. Use general wording for unknown categories. Show the full note in one paragraph with both quotation marks. Use X to open the available service records. A missing record does not prove that service was missed. The absence of a reported issue does not prove that the equipment has no faults. |
 | M06 | Use one server inventory for all farms. Save each listing across restarts. Refresh open markets at month-end. Keep each player's selection local. Opening the market must preserve the player's finance session. |
 | M07 | For purchase integration, open the standard 3D configurator from Purchase Options. Lock the configuration on used equipment. Keep configuration choices on new equipment. Route the standard purchase and lease actions to a common LFSO window. |
 | M08 | Offer cash and finance on new and used equipment. Follow L09. Show credit information where it changes the terms. Use the cash Message Bar to explain the limited effect on credit. Keep the same window size for each payment method. |
 | M09 | Offer leasing only on new equipment. Keep the Lease tab visible on used equipment. Disable its controls and explain the restriction. Replace standard lease pricing when leasing is implemented. |
 | M10 | Connect the equipment history to the future maintenance model. Use operating hours for service intervals. Distinguish routine service from diagnosed faults. A component replacement can restore full condition. A repair cannot. Do not add a temporary maintenance bonus. |
 | M11 | Identify the used equipment tab by its native frame. Keep other shop pages and their controls unchanged. Log shop startup, page detection, the first inventory response and the first draw. Avoid repeated log messages during idle frames. |
+
+**Development choices for 0.5.0.2** — Keep the small set of new offers in one list. In Used equipment, the left stick moves between groups and the D-pad moves between categories. Back from a listing grid restores the selected category and scroll position. A mouse click selects a listing. A click on the selected listing opens its configuration. Store actions must not pass through to the hidden sale list.
+
+New listings use a provisional range of 2 to 9.6 operating hours per game year. Nearly new listings use a separate range up to 2.9 hours. Preserve existing listings until their original expiration. Apply the updated note text to all listings.
 
 **Provisional values for 0.5.0.0** — Used listings last 1 to 4 game months. Up to 8 new offers last 1 or 2 game months with price reductions of 4% to 18%. The seller notes, service events, fault reports and price distributions are test data for balancing. The preview shows a read-only configuration list until M07 is available. No new settings are required.
 
@@ -604,6 +608,11 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 - M01–M06. Run the market simulations in [tests/market.lua](../tests/market.lua) with the finance tests. Check the inventory, save upgrade, server messages, local filters, service records, controls and image cleanup.
 - Verify the native shop tab, input and rendering in FS25. Check two connected players, a late join and a dedicated restart. See the [test record](../qa/verification.md#equipment-market-preview) for the remaining checks.
 
+### Development check for 0.5.0.2
+
+- M01–M06 and M11. Check category order against the Vehicles tab. Test the mouse, the left stick immediately after the D-pad, the return position and both Message Bar states.
+- P08 and V01. Keep category order local and separate from server identifiers. Check the [market tests](../qa/verification.md#equipment-market-preview) and compare existing listings across the save upgrade.
+
 ### Development check for 0.5.0.1
 
 - M01, M06 and M11. Compare the active page directly with `pageUsedSale`. Use the exact control ID only if the frame reference is absent. Check registration after startup, frame replacement, unrelated pages and cleanup.
@@ -630,6 +639,7 @@ The initial record groups earlier proposals, alternatives and changes by subject
 
 | Superseded direction | Current decision |
 | --- | --- |
+| Category selector above the listings | M03. Open the category grid first. Keep only Brand and Sort by above the listings. |
 | Boxes around clickable actions in the bottom row | U03. Use symbols and text with an underline for focus. |
 | Taller confirmation notices with space for an additional warning | U04. Use the common two-line bar and select each additional message separately. |
 | Separate navigation hints and native actions, two keypad rows | U03 and U07. Use one LFSO control row at the bottom right. |

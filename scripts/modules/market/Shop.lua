@@ -17,13 +17,19 @@ function S:isUsed()
 end
 
 local function image(r)
-    local item=r.model.item
-    local filename=item.imageFilename
-    for _,key in ipairs(r.model.keys) do
-        local opt=item.configurations[key][r.options[key]]
-        if opt and opt.vehicleIcon and opt.vehicleIcon~="" then filename=opt.vehicleIcon break end
+    local filename
+    if r.models then
+        filename=r.image
+        if not filename or filename=="" then filename=r.models[1].item.imageFilename end
+    else
+        local item=r.model.item
+        filename=item.imageFilename
+        for _,key in ipairs(r.model.keys) do
+            local opt=item.configurations[key][r.options[key]]
+            if opt and opt.vehicleIcon and opt.vehicleIcon~="" then filename=opt.vehicleIcon break end
+        end
     end
-    if not filename or filename=="" or (ShopController and filename==ShopController.EMPTY_FILENAME) then return end
+    if type(filename)~="string" or filename=="" or (ShopController and filename==ShopController.EMPTY_FILENAME) then return end
     local overlay=Overlay.new(filename,0,0,1,1)
     if overlay and overlay.overlayId and overlay.overlayId~=0 then
         local path=filename:lower():gsub("\\","/")
@@ -38,9 +44,14 @@ end
 function S:images()
     local keep={}
     if self.opened then
-        for i=self.first,math.min(self.first+5,#self.filtered) do
-            local r=self.filtered[i]
-            keep[r]=true
+        if V.browsing(self) then
+            for i=self.top,math.min(self.top+V.visibleRows-1,#self.categoryRows) do
+                for _,cat in ipairs(self.categoryRows[i].items) do keep[cat]=true end
+            end
+        else
+            for i=self.first,math.min(self.first+5,#self.filtered) do
+                keep[self.filtered[i]]=true
+            end
         end
     end
     for r,texture in pairs(self.photos) do
@@ -57,6 +68,7 @@ function S:images()
     end
 end
 function S:refresh()
+    self.hover=nil
     self:images()
     self.gamepad=M.gamepad()
     self.ui=V.build(self)
@@ -80,7 +92,14 @@ function S:receive(rows,err)
     end
     self.lastError=err
     local old=self.filtered[self.index]
-    self.rows,self.ready,self.error=rows or {},true,err
+    self.ready,self.error=true,err
+    V.inventory(self,rows or {})
+    if rows then
+        if not self.catalog then self.focus="grid" end
+        if self.catalog~=E:catalog() then V.categories(self,E:catalog(),self.shop.pageShopVehicles) end
+    else
+        self.catalog,self.category,self.categoryRows,self.focus=nil,nil,{},self.offer and "grid" or "message"
+    end
     self.pressed=nil
     V.filter(self,old and old.id)
     self.year,self.period=LFSOFarm:calendar()
@@ -104,16 +123,39 @@ local function hideList(self)
     page.draw=self.listDraw
 end
 
+-- Gui sends clicks to the listener tree before it tries the shop controller.
+-- Capture only the visible shop content. The rail and other dialogs stay native.
+local function bindPointer(self)
+    local root=g_gui and g_gui.currentListener
+    if not root or root==self.shop or root.target~=self.shop or type(root.mouseEvent)~="function" then return end
+    if root==self.mouseRoot then return end
+    if self.mouseRoot and self.mouseRoot.mouseEvent==self.rootMouse then
+        self.mouseRoot.mouseEvent=self.originalMouse
+    end
+    local previous=root.mouseEvent
+    self.mouseRoot,self.originalMouse=root,previous
+    self.rootMouse=function(owner,x,y,down,up,button,used,...)
+        if not used and self.opened and self:isUsed() and g_gui.currentListener==root
+            and self:mouse(x,y,down,up,button) then return true end
+        return previous(owner,x,y,down,up,button,used,...)
+    end
+    root.mouseEvent=self.rootMouse
+end
+
 function S:open()
     self.opened=true
     hideList(self)
+    bindPointer(self)
     local panel=self.shop.buttonsPanel
     if panel and panel.visible and panel.setVisible then
         self.hiddenPanel=panel
         panel:setVisible(false)
     end
     self.offer,self.sort,self.brand,self.category=false,1,nil,nil
-    self.rows,self.photos,self.focus,self.msg={},{},"grid",1
+    self.photos,self.focus,self.msg={},"grid",1
+    self.categoryRows,self.row,self.column,self.top={},1,1,1
+    self.repeatInput={focus={},axis={}}
+    V.inventory(self,{})
     self.ready,self.error,self.balance,self.year=false,nil,nil,nil
     self.art=LFSOControls.loadArt(directory)
     M.listenForRelease(self)
@@ -129,24 +171,76 @@ function S:close()
         self.hiddenPanel=nil
     end
     if self.listDraw and self.page.draw==self.listDraw then self.page.draw=self.originalDraw end
+    if self.mouseRoot and self.mouseRoot.mouseEvent==self.rootMouse then
+        self.mouseRoot.mouseEvent=self.originalMouse
+    end
+    self.mouseRoot,self.rootMouse,self.originalMouse=nil,nil,nil
     self.page,self.listDraw,self.originalDraw=nil,nil,nil
     E:close()
     self:images()
     if self.triggers then g_inputBinding:removeActionEventsByTarget(self.triggers) end
     if self.art then self.art.overlay:delete() end
-    self.triggers,self.ui,self.art,self.rows,self.filtered,self.pressed,self.modal=nil,nil,nil,nil,nil,nil,nil
+    self.triggers,self.ui,self.art,self.filtered,self.pressed,self.modal=nil,nil,nil,nil,nil,nil
+    self.catalog,self.categoryRows,self.byCategory,self.offers,self.repeatInput=nil,nil,nil,nil,nil
 end
 
-local filters={"category","brand","sort"}
+-- Do not lock the game's shared axes. A fresh stick movement can follow
+-- a D-pad sample in the same frame. Release also works in a paused shop.
+function S:navigate(action,value)
+    local cmd=self.analog and "focus" or "axis"
+    local held=self.repeatInput[cmd]
+    local travel=math.abs(value or 0)
+    if travel<.5 then
+        if travel<.25 and held.action==action then held.action=nil end
+        return true
+    end
+    local sign=value>0 and 1 or -1
+    if M.gamepad() then
+        local now,frame=g_time or 0,self.triggers.frame
+        local repeatPress=held.action==action and held.sign==sign
+        if repeatPress then
+            local elapsed=now-held.time
+            local paused=elapsed==0 and frame-held.frame>=held.frames
+            if not paused and elapsed<held.delay then return true end
+        end
+        held.action,held.sign,held.time,held.frame=action,sign,now,frame
+        held.delay,held.frames=repeatPress and 120 or 240,repeatPress and 8 or 15
+    end
+    local horizontal=action==InputAction.MENU_AXIS_LEFT_RIGHT
+    return self:handle(cmd,horizontal and sign or 0,horizontal and 0 or -sign)
+end
+
 local function position(m,dx,dy)
     if m.focus=="grid" then
-        if dy<0 then m.focus=filters[(m.index-1)%3+1]
+        if dy<0 then m.focus=(m.index-1)%3==2 and "sort" or "brand"
         elseif dy>0 and #m.messages>1 then m.focus="message" end
     elseif m.focus=="message" then
         if dy<0 then m.focus="grid" end
-    else
-        local i=m.focus=="category" and 1 or m.focus=="brand" and 2 or 3
-        if dy>0 then m.focus="grid" else m.focus=filters[i+dx] or m.focus end
+    elseif dy>0 then m.focus="grid"
+    elseif dx<0 then m.focus="brand"
+    elseif dx>0 then m.focus="sort" end
+end
+
+local function browse(m,cmd,dx,dy)
+    local row,column=m.row,m.column
+    local current=m.categoryRows[row]
+    if m.error then
+        if cmd=="axis" and dx~=0 then m.ui.byId.message.adjust(dx) end
+        return
+    end
+    if current and cmd=="press" then
+        m.category,m.brand,m.msg=current.items[column].name,nil,1
+        V.filter(m)
+        return
+    end
+    if cmd=="axis" then
+        V.locate(m,row+dy,column+dx)
+    elseif cmd=="tab" or cmd=="focus" then
+        local step=cmd=="tab" and dx or dy
+        if step==0 then return end
+        repeat row=row+step until not m.categoryRows[row] or m.categoryRows[row].first
+        if m.categoryRows[row] then V.locate(m,row,column)
+        elseif #m.messages>1 then m.focus="message" end
     end
 end
 local function move(m,dx,dy)
@@ -175,20 +269,34 @@ function S:handle(cmd,dx,dy)
             self.offset=math.max(1,math.min(count(self)-4,self.offset+dy))
         else return true end
     elseif cmd=="back" then
-        self.shop:onClickBack()
-        return true
+        if not self.category then
+            self.shop:onClickBack()
+            return true
+        end
+        self.category,self.brand,self.focus,self.msg=nil,nil,"grid",1
+        V.filter(self)
     elseif cmd=="page" then
         self.offer,self.focus,self.msg=not self.offer,"grid",1
         self.category,self.brand=nil,nil
         V.filter(self)
+    elseif V.browsing(self) then
+        local row,col,msg,focus=self.row,self.column,self.msg,self.focus
+        browse(self,cmd,dx,dy)
+        if not self.category and row==self.row and col==self.column and msg==self.msg and focus==self.focus then return true end
     elseif cmd=="tab" then
-        local order={"category","brand","sort","grid"}
-        if #self.messages>1 then order[5]="message" end
+        local order={"brand","sort","grid"}
+        if #self.messages>1 then order[4]="message" end
         for i,name in ipairs(order) do
             if self.focus==name then self.focus=order[(i-1+dx)%#order+1] break end
         end
-    elseif cmd=="axis" then move(self,dx,dy)
-    elseif cmd=="focus" then position(self,dx,dy)
+    elseif cmd=="axis" then
+        local index,focus,sort,brand,msg=self.index,self.focus,self.sort,self.brand,self.msg
+        move(self,dx,dy)
+        if index==self.index and focus==self.focus and sort==self.sort and brand==self.brand and msg==self.msg then return true end
+    elseif cmd=="focus" then
+        local focus=self.focus
+        position(self,dx,dy)
+        if focus==self.focus then return true end
     elseif cmd=="secondary" or cmd=="press" then
         if not r or (cmd=="press" and self.focus~="grid") or (cmd=="secondary" and #r.records==0) then return true end
         self.modal=cmd=="press" and "configuration" or "records"
@@ -200,14 +308,28 @@ end
 
 function S:mouse(x,y,down,up,button)
     local area=M.viewport(self)
-    if x<area.absPosition[1] and not self.modal then return false end
+    if x<area.absPosition[1] and not self.modal then
+        self.hover,self.pressed=nil,nil
+        return false
+    end
+    if not down and not up and self.gamepad then return true end
     local u=self.ui
     local px,py=u:coordinates(area,x,y)
     local f=u:at(px,py)
-    if down and (button==Input.MOUSE_BUTTON_WHEEL_UP or button==Input.MOUSE_BUTTON_WHEEL_DOWN) then
+    if not down and not up then
+        -- Show which card will receive a click without changing its details.
+        self.hover=f and f.framed and f.id or nil
+        return true
+    end
+    if down and button and (button==Input.MOUSE_BUTTON_WHEEL_UP or button==Input.MOUSE_BUTTON_WHEEL_DOWN) then
         local step=button==Input.MOUSE_BUTTON_WHEEL_UP and -1 or 1
         if self.modal then return self:handle("axis",0,step) end
         if f and f.adjust then f.adjust(step) self.focus=f.id
+        elseif V.browsing(self) then
+            self.focus="grid"
+            local top=math.max(1,math.min(self.top+step,#self.categoryRows-V.visibleRows+1))
+            V.locate(self,self.row+top-self.top,self.column)
+            self.top=top
         else self.focus="grid" V.select(self,self.index+3*step) end
         self:refresh()
     elseif button==Input.MOUSE_BUTTON_LEFT then
@@ -218,14 +340,25 @@ function S:mouse(x,y,down,up,button)
             local previous=self.pressed
             self.pressed=nil
             if id and id==previous then
-                if prompt then return self:handle(id) end
+                if prompt then
+                    if not prompt.disabled then return self:handle(id) end
+                    return true
+                end
                 if id=="track" then
                     local ratio=math.max(0,math.min(1,(py-f.y)/f.h))
                     if self.modal then self.offset=1+math.floor(ratio*math.max(0,count(self)-5)+.5)
+                    elseif V.browsing(self) then
+                        self.focus="grid"
+                        self.top=1+floor((#self.categoryRows-V.visibleRows)*ratio+.5)
+                        V.locate(self,self.top,self.column)
                     else V.select(self,1+math.floor((#self.filtered-1)*ratio+.5)) self.focus="grid" end
                 elseif id=="history" then return self:handle("secondary")
                 elseif id=="tab1" or id=="tab2" then
                     if (id=="tab2")~=self.offer then return self:handle("page",1) end
+                elseif f.row then
+                    self.focus="grid"
+                    V.locate(self,f.row,f.column)
+                    return self:handle("press")
                 elseif f.index then
                     if self.index==f.index and self.focus=="grid" then return self:handle("press") end
                     self.focus="grid"
@@ -265,7 +398,10 @@ local function sync(m,base,owner,...)
         print("LFSO market | Shop page id="..tostring(page.id).." name="..tostring(page.name)
             .." root="..tostring(page.rootName).." pageUsedSale="..tostring(owner.pageUsedSale~=nil))
     end
-    if m.opened and m.gamepad~=M.gamepad() then m:refresh() end
+    if m.opened then
+        if g_gui and g_gui.currentListener~=m.mouseRoot then bindPointer(m) end
+        if m.gamepad~=M.gamepad() then m:refresh() end
+    end
     return result
 end
 local function render(m,base,owner,...)
@@ -275,8 +411,10 @@ local function render(m,base,owner,...)
     new2DLayer()
     local focus=m.focus
     if m.modal then focus=nil end
-    if focus=="grid" then focus="lot"..m.index end
-    m.ui:draw(M.viewport(m),focus,nil,m.art)
+    if focus=="grid" then
+        focus=V.browsing(m) and V.cardId(m.row,m.column) or "lot"..m.index
+    end
+    m.ui:draw(M.viewport(m),m.hover or focus,nil,m.art)
     if not m.drawn then
         print("LFSO market | First market draw complete.")
         m.drawn=true
@@ -318,10 +456,16 @@ function S.install()
     hook(m,"inputEvent",input)
     hook(m,"keyEvent",keyEvent)
     hook(m,"inputReleaseEvent",function(s,base,owner,action,...)
-        if s.triggers then M.releaseTrigger(s.triggers,action) end
+        if s.triggers then
+            M.releaseTrigger(s.triggers,action)
+            for _,held in pairs(s.repeatInput) do
+                if held.action==action then held.action=nil end
+            end
+        end
         return base(owner,action,...)
     end)
     hook(m,"mouseEvent",function(s,base,owner,x,y,down,up,button,used,...)
+        if used and up then s.pressed=nil end
         if not used and s.opened and s:isUsed() and s:mouse(x,y,down,up,button) then return true end
         return base(owner,x,y,down,up,button,used,...)
     end)
