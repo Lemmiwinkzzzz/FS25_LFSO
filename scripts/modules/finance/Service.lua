@@ -12,6 +12,12 @@ function S.prepare(data)
             assert(l.id > last and l.id < f.nextId and l.principal >= l.past and l.past >= 0)
             assert(F.balance(l) > 0 and l.payment > 0 and l.interest >= 0 and l.accrual >= 0)
             assert(l.step == 1 or l.step == 3 or l.step == 12)
+            if l.promo then
+                local p=l.promo
+                assert(l.kind=="equipment" and l.state=="active" and p.discount>0 and p.discount<=p.original
+                    and p.early>=0 and p.early+l.principal<=p.original and p.original<=1000000000000
+                    and p.original%1==0 and p.early%1==0 and p.discount%1==0,"Invalid promotion balance")
+            end
             if data.version == 1 then
                 -- Older test saves have no installment dates. Do not invent deadlines.
                 assert(l.missed == 0 and l.past+l.interest == 0 and l.state == "active",
@@ -132,7 +138,7 @@ local function summary(f,game,id,session,message,batch,inventory)
             remaining = F.remaining(l,f.month)
         end
         result.loans[#result.loans+1] = {remaining=remaining,
-            billed=l.interest,deadline=l.deadline,highest=l.highest,
+            billed=l.interest,promo=l.promo and copyTable(l.promo),deadline=l.deadline,highest=l.highest,
             principal=l.principal,accrual=l.accrual,maturity=l.maturity,
             oldest=l.arrears[1] and l.arrears[1].month, id=l.id, kind=l.kind, due=l.due, step=l.step,
             amount=F.balance(l), payment=l.payment, past=l.past+l.interest,
@@ -240,9 +246,9 @@ function S.request(data,game,id,session,old,op,args,batch)
     end
     if op == "pay" then
         local copy = stage()
-        local ok,reason = F.pay(copy,args.id,args.amount,old.cash)
+        local ok,reason,fee = F.pay(copy,args.id,args.amount,old.cash)
         if not ok then return view(reason) end
-        commit(copy,-args.amount)
+        commit(copy,-args.amount-fee)
         return view("Payment recorded")
     end
     return view("Request expired")

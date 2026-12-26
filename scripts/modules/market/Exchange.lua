@@ -12,7 +12,10 @@ end
 local function line(r,model)
     local v={r.id,r.model,r.category,r.base,r.price,r.hours or 0,r.age or 0,r.docs or 0,
         r.issue or 0,r.use or 0,r.note or 0,r.reason or 0}
-    if r.expires then v[#v+1]=r.expires end
+    if r.expires then
+        v[#v+1]=r.expires
+        v[#v+1]=r.deal
+    end
     for _,k in ipairs(model.keys) do v[#v+1]=r.options[k] end
     for _,record in ipairs(r.records) do v[#v+1]=record[1]*10+record[2] end
     return table.concat(v,",")
@@ -44,6 +47,9 @@ function E.read(s,catalog,month)
         if r.offer then
             i=i+1
             r.remaining=v[i]-(month or 0)
+            i=i+1
+            r.deal=v[i]
+            assert(LFSOFinance.deals[r.deal] and r.price==LFSOFinance.offerPrice(r.base,r.deal))
         end
         for _,key in ipairs(m.keys) do
             i=i+1
@@ -73,8 +79,13 @@ local function deliver(peer,token,known)
         send(peer,{market=token,error="Equipment catalog unavailable."})
         return
     end
+    -- Farm-specific information never enters the shared inventory cache.
+    local core=LFSORuntime.core
+    local finance=core and core.data.modules.finance
+    local farm=finance and finance.farms and LFSOFarm:authorize(peer)
+    local score=farm and finance.farms[farm] and finance.farms[farm].score
     if month==known then
-        send(peer,{market=token,month=month,cached=true})
+        send(peer,{market=token,month=month,cached=true,farm=farm,score=score})
         return
     end
     if not E.snapshotData then E.snapshotData=E.snapshot(E.state,index) end
@@ -82,6 +93,7 @@ local function deliver(peer,token,known)
     local total=math.max(1,math.ceil(#data/limit))
     for i=1,total do
         send(peer,{market=token,month=month,signature=index.signature,part=i,total=total,
+            farm=i==total and farm or nil,score=i==total and score or nil,
             bytes=data:sub((i-1)*limit+1,i*limit)})
     end
 end
@@ -110,7 +122,7 @@ function E:receive(p)
     if p.error then return target:receive(nil,p.error) end
     if self.cache and self.cache.month>p.month then return end
     if p.cached and self.cache and self.cache.month==p.month then
-        return target:receive(self.cache.rows)
+        return target:receive(self.cache.rows,nil,p.farm,p.score)
     end
     if p.signature~=self:catalog().signature then
         return target:receive(nil,"Equipment catalogs differ. Check the installed content.")
@@ -124,7 +136,7 @@ function E:receive(p)
         local ok,rows=pcall(E.read,table.concat(pending),self.index,p.month)
         if not ok then return target:receive(nil,"Could not read the equipment listings.") end
         self.cache={month=p.month,rows=rows}
-        target:receive(rows)
+        target:receive(rows,nil,p.farm,p.score)
     end
 end
 
@@ -136,6 +148,14 @@ function E:close()
     if not self.target then return end
     self.target,self.pending=nil,nil
     LFSORuntime:send(self.token,"marketclose")
+end
+function E:permissionsChanged()
+    if not self.peers or not self.month then return end
+    for peer,token in pairs(self.peers) do
+        if peer==LFSOFarm or g_currentMission.userManager:getUserIdByConnection(peer) then
+            deliver(peer,token,self.month)
+        else self.peers[peer]=nil end
+    end
 end
 function E:reload()
     local state,month=self.state,self.month

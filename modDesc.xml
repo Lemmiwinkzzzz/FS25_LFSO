@@ -2,7 +2,7 @@
 <modDesc descVersion="114">
     <!-- https://github.com/Lemmiwinkzzzz/FS25_LFSO -->
     <author>Lemmiwinkzzzz</author>
-    <version>0.5.0.2</version>
+    <version>0.5.0.3</version>
     <title>
         <en>Lemmi's Farm Systems Overhaul (LFSO)</en>
     </title>
@@ -12,14 +12,14 @@ Lemmi's Farm Systems Overhaul (LFSO) aims to rebuild the economy in Farming Simu
 
 The first release focuses on loans and finance. It replaces the standard bank loan with fixed-rate cash loans. You choose the loan term, payment schedule and equipment to use as collateral. Your payment history affects your farm's credit score. A higher score can lower the interest rate on your next loan and let you borrow more against the same equipment.
 
-This development build adds an equipment market preview. Open the used equipment tab in the shop to compare listings and read service records. You cannot buy equipment from these listings yet. Use a copy of your save.
+This development build adds an equipment market preview. Open the used equipment tab to compare used listings, read service records and preview financing offers on new equipment. You cannot buy equipment from these listings yet. Use a copy of your save.
 
 Features
 
 - Farm overview — See how much cash will remain after this month's payments.
 - Cash loans — Compare payments and total interest for fixed-rate loans of 1, 2, 3 or 5 years.
 - Payment schedules — Pay monthly or quarterly. For terms of 2 years or more, you can also pay annually.
-- Early repayment — Make extra payments or pay off a loan in full without a fee.
+- Early repayment — Make extra payments or pay off a standard loan in full without a fee.
 - Credit report — See how five factors contribute to your score and how a higher rating affects your loan terms.
 - Equipment collateral — Compare each item's resale value with its adjusted value and choose the sale order.
 - Refinancing — Check if a lower rate saves you money after the refinancing fee.

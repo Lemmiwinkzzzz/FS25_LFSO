@@ -11,6 +11,10 @@ See the [design record](../../../docs/DESIGN_DECISIONS.md) for gameplay rules. T
 - The purchase schedules are available to the ledger tests. The server rejects purchase requests from the loan screen until purchase verification is available.
 - A new highest rating unlocks one refinancing opportunity per qualifying loan. A rating drop cancels unused opportunities. Verify the term, payoff, fee, cash and collateral again on acceptance. Retain the loan ID and deduct the fee once.
 
+## Equipment offers
+
+M13 uses a fixed plan, the configured price and the farm rating. Only the finance discount permits a 48-month equipment term. M14 tracks the original financed amount, discount and cumulative principal paid early. Compute the change in the cumulative fee when posting each voluntary payment. Add the remaining fee to the cost of refinancing. Scheduled collection and arrears do not incur the fee. The market preview has no permission to issue a loan or debit cash.
+
 ## Payments and recovery
 
 The forecast and the ledger use the same calculation for the next installment. This includes a smaller final payment after an extra payment. Collect complete installments in date order. Retry each month. Keep the original due date after a partial payment. After the third monthly retry, freeze unpaid default debt. Allow the full next month for payment before recovery.

@@ -183,9 +183,65 @@ function C.options(m,roll)
         local option=options[idx]
         if option and type(option.price)=="number" then price=price+option.price end
     end
+    return ids,C.price(m,ids,price)
+end
+
+function C.price(m,ids,price)
+    local item=m.item
+    if not price then
+        price=item.price
+        for _,key in ipairs(m.keys) do
+            local option=item.configurations[key][ids[key]]
+            if not option then return nil end
+            if type(option.price)=="number" then price=price+option.price end
+        end
+    end
     if StoreItemUtil and StoreItemUtil.getDefaultPrice then
         local ok,configured=pcall(StoreItemUtil.getDefaultPrice,item,ids)
         if ok and type(configured)=="number" and configured>0 then price=configured end
     end
-    return ids,math.max(1,math.floor(price+.5))
+    return math.max(1,math.floor(price+.5))
+end
+
+-- Cycle complete factory sets together. Independent changes are allowed
+-- only when the item has no subconfiguration dependencies.
+function C.choice(m,ids,key,step)
+    local item=m.item
+    local sets=item.configurationSets
+    local options=item.configurations and item.configurations[key]
+    if not options then return end
+    if sets and #sets>0 then
+        local function value(set,k)
+            return (set.configurations and set.configurations[k])
+                or (item.defaultConfigurationIds and item.defaultConfigurationIds[k]) or 1
+        end
+        local current=0
+        for i,set in ipairs(sets) do
+            local match=true
+            for _,k in ipairs(m.keys) do if value(set,k)~=ids[k] then match=false break end end
+            if match then current=i break end
+        end
+        for n=1,#sets do
+            local set=sets[(current-1+n*step)%#sets+1]
+            if value(set,key)~=ids[key] then
+                local choice,valid={},true
+                for _,k in ipairs(m.keys) do
+                    choice[k]=value(set,k)
+                    local option=item.configurations[k][choice[k]]
+                    if not option or option.isSelectable==false then valid=false break end
+                end
+                if valid then return choice end
+            end
+        end
+    elseif not next(item.subConfigurations or {}) then
+        for n=1,#options-1 do
+            local i=(ids[key]-1+n*step)%#options+1
+            if options[i].isSelectable~=false then
+                local choice={}
+                for _,k in ipairs(m.keys) do choice[k]=ids[k] end
+                choice[key]=i
+                return choice
+            end
+        end
+    end
 end

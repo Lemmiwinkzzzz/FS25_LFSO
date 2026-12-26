@@ -223,3 +223,71 @@ relative=reload(relative)
 assert(relative.carry==december and #relative.historyRows==2)
 assert(relative.historyRows[1].month==1 and relative.historyRows[2].month==2)
 print("PASS: calendar year, carryover and relative statement conversion")
+
+-- Only the verified purchase path can use these plans. Amounts are cents.
+do
+    local function promo(plan)
+        local state=F.new(0,40000000,0)
+        local terms=F.offerTerms(100000,plan,state.score)
+        terms.items={"a"}
+        local offer=assert(F.quote(state,terms,inv))
+        local loan=assert(F.accept(state,offer,inv,terms.deposit))
+        return state,loan,offer
+    end
+    assert(not F.allowed("equipment",48,1))
+    for i,row in ipairs({{90000,18000,48,7},{100000,30000,36,5},{85000,17000,60,7}}) do
+        local state,loan,offer=promo(i)
+        assert(offer.cost==row[1]*100 and offer.deposit==row[2]*100 and offer.term==row[3])
+        assert(offer.rate==row[4] and offer.step==1 and offer.amount==offer.cost-offer.deposit)
+        assert(offer.discount==10000000-offer.cost and F.earlyFee(loan,loan.principal)==offer.discount)
+        local invalid=F.offerTerms(100000,i,state.score)
+        invalid.items={"b"}
+        invalid.term=24
+        assert(not F.quote(state,invalid,inv))
+        invalid.term,invalid.step=offer.term,3
+        assert(not F.quote(state,invalid,inv))
+        local scheduled=0
+        for month=1,offer.term do scheduled=scheduled-tick(state,30000000) end
+        assert(#state.loans==0 and scheduled==offer.amount+offer.totalInterest)
+    end
+    local state,loan,offer=promo(1)
+    local principal=offer.amount
+    assert(F.earlyFee(loan,principal/4)==250000)
+    assert(not F.pay(state,loan.id,principal,principal+offer.discount-1))
+    assert(loan.promo.early==0 and loan.principal==principal)
+    local paid=0
+    for i=1,60 do
+        local ok,_,amount=F.pay(state,loan.id,101,100000)
+        assert(ok)
+        paid=paid+amount
+    end
+    state=reload(state)
+    loan=state.loans[1]
+    assert(paid+F.earlyFee(loan,loan.principal)==offer.discount)
+    local current=loan.principal
+    assert(tick(state,0)==0)
+    local missed=loan.past+loan.interest
+    assert(missed>0 and F.earlyFee(loan,missed)==0)
+    assert(F.pay(state,1,missed,missed))
+    assert(loan.principal<current and loan.promo.early==6060)
+    state,loan,offer=promo(3)
+    data.farms[1]=state
+    function game:inventory() return inv end
+    game.money=20000000
+    local view=send(a)
+    local amount=loan.principal/4
+    assert(F.earlyFee(view.loans[1],amount)==375000)
+    local receipt=send(a,view,"pay",{id=1,amount=amount})
+    assert(receipt.message=="Payment recorded" and game.money==20000000-amount-375000)
+    assert(send(a,view,"pay",{id=1,amount=amount}).error)
+    loan=data.farms[1].loans[1]
+    loan.eligible=true
+    local offer1=send(a,send(a),"refinance",{id=1,indices={3},term=36,step=1})
+    local q=assert(offer1.offer)
+    assert(q.earlyFee==1125000 and q.fee==100000+math.floor(loan.principal/50+.5)+1125000)
+    local before=game.money
+    assert(send(a,offer1,"accept").message:find("refinanced"))
+    assert(game.money==before-q.fee and not data.farms[1].loans[1].promo)
+    assert(not send(a,send(a),"quote",{kind="equipment",term=48,step=1,amount=7200000,cost=9000000,indices={3}}).offer)
+    print("PASS: promotion terms, scheduled payments, cumulative early fees, cash checks, save and refinancing")
+end

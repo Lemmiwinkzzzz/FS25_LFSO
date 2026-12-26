@@ -1,6 +1,7 @@
 -- Retain one page of cards. Sorting and navigation use the local snapshot.
 LFSOMarketView={}
 local V,C,M=LFSOMarketView,LFSOControls.colors,LFSOMarket
+local F=LFSOFinance
 local min,max,floor=math.min,math.max,math.floor
 local function money(v) return LFSOPanel.money(v*100) end
 local function hours(t) return t and string.format("%.1f h",t/10) or "—" end
@@ -89,7 +90,7 @@ function V.filter(m,id)
     end
     local key=rank[m.sort]
     table.sort(m.filtered,function(a,b)
-        local a1,b1=key(a),key(b)
+        local a1,b1=key(m.previews[a] or a),key(m.previews[b] or b)
         return a1<b1 or (a1==b1 and a.id<b.id)
     end)
     m.first=1
@@ -154,17 +155,20 @@ local function grid(m,u)
         local i=m.first+k
         local r=m.filtered[i]
         if not r then break end
+        local original=r
+        r=m.previews[r] or r
         local x,y=34+k%3*270,191+floor(k/3)*224
         local selected=m.index==i
         local id="lot"..i
         u:surface(x,y,259,213,selected and C.active or C.inset,selected and C.mint or C.edge,id)
         local photo=u:equipment(x+4,y+60,r,selected and C.selected or C.frame,false,251,112)
-        photo.image=m.photos[r]
+        photo.image=m.photos[original]
         u:line(x+12,y+121,158,r.model.make,16,selected and C.mint or C.muted)
         right(u,x+171,y+121,76,r.offer and "New" or hours(r.hours),16,C.muted,false)
         u:line(x+12,y+143,235,r.model.name,19,C.white,nil,true)
         u:box(x+12,y+171,235,1,C.border)
-        u:line(x+12,y+179,77,string.format("%+d%%",r.percent),18,r.percent>0 and C.amber or C.mint,nil,true)
+        local badge=r.deal==2 and "Low rate" or string.format("%+d%%",r.percent)
+        u:line(x+12,y+179,77,badge,18,r.percent>0 and C.amber or C.mint,nil,true)
         right(u,x+90,y+179,157,money(r.price),19,selected and C.mint or C.white)
         local field=u:field(id,x,y,259,213)
         field.index,field.framed=i,true
@@ -191,14 +195,36 @@ local function details(m,u,r)
     u:line(x,141,285,r.model.full,21,C.white,nil,true)
     right(u,x+291,143,146,r.model.categories[category] or "Equipment",16,C.muted,false)
     if r.offer then
-        pair(u,207,"New price",money(r.base))
-        pair(u,252,"Offer price",money(r.price),C.mint)
-        pair(u,295,"Discount",money(r.base-r.price),C.mint)
+        local plan=F.deals[r.deal]
+        local q=F.offerTerms(r.base,r.deal,m.score)
+        pair(u,185,"New price",money(r.base))
+        if plan.reduction>0 then
+            pair(u,220,"Rate reduction","2 percentage points",C.mint)
+        else
+            pair(u,220,"Discount",money(r.base-r.price).."  ("..plan.discount.."%)",C.mint)
+        end
+        pair(u,255,"Offer price",money(r.price),C.mint)
+        pair(u,293,"Offer ends",r.remaining==1 and "End of this month" or "End of next month")
         u:surface(881,352,479,294,C.tile,C.border)
-        u:line(x,373,437,"New equipment offer",21,C.white,nil,true)
-        pair(u,424,"Offer ends",r.remaining==1 and "End of this month" or "End of next month")
-        u:box(x,459,437,1,C.border)
-        u:wrappedLine(x,478,437,"The offer applies to the listed configuration.",C.muted,18)
+        u:line(x,366,259,plan.title,20,C.white,nil,true)
+        right(u,x+263,368,174,"Financing required",16,C.amber)
+        u:box(x,397,437,1,C.border)
+        pair(u,406,"Down payment",plan.down.."%   "..LFSOPanel.money(q.deposit),
+            m.balance and q.deposit>m.balance and C.red or C.white)
+        pair(u,439,"Loan amount",LFSOPanel.money(q.amount))
+        pair(u,472,"Loan term",LFSOPanel.duration(q.term))
+        if q.rate then
+            u:line(x,505,194,"Annual interest rate",18,C.muted)
+            right(u,1103,505,119,m.score.." / 850",18,C.white)
+            u:icon("arrow",1233,503,24,C.muted)
+            right(u,1267,505,71,q.rate.."%",19,C.mint)
+        else
+            pair(u,505,"Annual interest rate",plan.reduction>0 and "Standard less 2 points" or "Standard rate",C.mint)
+        end
+        pair(u,538,"Monthly payment",q.payment and LFSOPanel.money(q.payment) or "—",C.mint)
+        pair(u,571,"Total interest",q.totalInterest and LFSOPanel.money(q.totalInterest) or "—")
+        pair(u,604,"Early repayment fee",q.discount>0 and "Up to "..LFSOPanel.money(q.discount) or "None",
+            q.discount>0 and C.amber or C.white)
         return
     end
     u:surface(x,180,437,73,C.inset)
@@ -209,14 +235,9 @@ local function details(m,u,r)
     u:line(x+204,213,215,age(r.age),21,C.white,nil,true)
     u:line(x,266,437,"Reported issues",19,C.white,nil,true)
     u:line(x,298,437,M.issues[r.issue],17,r.issue==1 and C.muted or C.amber)
-    u:surface(881,351,479,163,C.tile,C.border,"history")
+    u:surface(881,351,479,163,C.tile,C.border)
     u:line(x,366,214,"Service history",20,C.white,nil,true)
-    local available=#r.records>0
-    right(u,x+215,369,available and 194 or 220,M.status[r.docs],17,available and C.mint or C.muted)
-    if available then
-        u:icon("right",x+418,369,17,C.mint)
-        u:field("history",881,351,479,163).framed=true
-    end
+    right(u,x+215,369,222,M.status[r.docs],17,C.muted,false)
     u:surface(x,403,437,31,C.inset)
     for i,name in ipairs({"Work","Maintenance","Repairs"}) do
         local y=409+(i-1)*34
@@ -226,13 +247,14 @@ local function details(m,u,r)
     end
     u:surface(881,527,479,119,C.tile,C.border)
     u:line(x,539,340,"Seller’s note",20,C.white,nil,true)
-    u:paragraph(x,564,437,74,"“"..table.concat(M.noteLines(r)," ").."”",18,C.white)
+    u:paragraph(x,564,437,74,"“"..M.sellerNote(r).."”",18,C.white)
 end
 
 local function dialog(m,u,r)
     local records=m.modal=="records"
     local n=records and #r.records or #r.model.keys
     local first=m.offset
+    local editable=r.offer and not F.deals[r.deal].fixed and #r.model.keys>0
     u:beginModal(u.draws,148,95,1084,548)
     u:surface(148,95,1084,548,C.bg,C.edge)
     u:box(150,97,1080,59,C.header)
@@ -240,7 +262,7 @@ local function dialog(m,u,r)
     right(u,995,115,211,n==0 and "Standard" or first.."–"..min(n,first+4).." of "..n,17,C.muted,false)
     u:surface(170,169,1040,83,C.tile,C.border)
     local summary=records and {{"Operating hours",hours(r.hours)},{"Age",age(r.age)},{"Record status",M.status[r.docs]}}
-        or {{"New price",money(r.base)},{"Listed price",money(r.price)},{"Price difference",string.format("%+d%%",r.percent)}}
+        or {{"New price",money(r.base)},{"Listed price",money(r.price)},{r.deal==2 and "Rate reduction" or "Price difference",r.deal==2 and "2 percentage points" or string.format("%+d%%",r.percent)}}
     for i,v in ipairs(summary) do
         local a=194+(i-1)*345
         if i>1 then u:box(a-24,181,1,59,C.edge) end
@@ -266,7 +288,19 @@ local function dialog(m,u,r)
             local key=r.model.keys[i]
             local option=r.model.item.configurations[key][r.options[key]]
             local title=key:gsub("(%l)(%u)","%1 %2"):gsub("^%l",string.upper)
-            row(y,{title,option and option.name or "Standard"})
+            local value=option and option.name or "Standard"
+            if editable then
+                local changes=LFSOCatalog.choice(r.model,r.options,key,1)
+                local selected=i==m.option
+                u:surface(586,y-6,594,36,selected and C.focus or C.inset,selected and C.lime or C.edge)
+                u:line(190,y,384,title,17,C.white)
+                u:line(621,y,524,value,17,changes and C.white or C.muted,"center")
+                if changes then
+                    u:icon("left",597,y,18,C.mint)
+                    u:icon("right",1150,y,18,C.mint)
+                    u:field("option"..i,586,y-6,594,36).option=i
+                end
+            else row(y,{title,value}) end
         end
         if i<min(n,first+4) then u:box(182,y+34,990,1,C.border) end
     end
@@ -277,10 +311,14 @@ local function dialog(m,u,r)
         u:field("track",1194,311,18,228)
     end
     m.messages=records and {{"Service records","A missing entry does not necessarily mean the owner missed a service."}}
+        or editable and {{"Configuration","Available factory options change the offer price. The financing terms are fixed."}}
         or {{"Configuration","This listing has a fixed configuration."}}
     u:messageBar(m,170,562,1040)
     u.prompts={gamepad=m.gamepad}
-    if n>5 then u:prompt("vertical","↑ / ↓","Scroll list") end
+    if editable then
+        u:prompt("vertical","↑ / ↓","Choose option")
+        u:prompt("horizontal","← / →","Change value")
+    elseif n>5 then u:prompt("vertical","↑ / ↓","Scroll list") end
     u:prompt("B","Esc","Back","back")
 end
 
@@ -308,11 +346,15 @@ local function categoryGrid(m,u)
         for j,cat in ipairs(row.items) do
             local x=20+(j-1)*222
             local selected=i==m.row and j==m.column
+            local count=m.byCategory[cat.name] and #m.byCategory[cat.name] or 0
+            local empty=count==0
             local id=V.cardId(i,j)
-            u:surface(x,y,211,height,selected and C.active or C.tile,selected and C.mint or C.edge,id)
+            u:surface(x,y,211,height,empty and C.inset or selected and C.active or C.tile,empty and C.border or C.edge,id)
             local photo=u:equipment(x+5,y+(height-30)/2,cat,selected and C.selected or C.frame,false,201,height-40)
             photo.image=m.photos[cat]
-            u:line(x+9,y+height-29,193,cat.title,17,selected and C.mint or C.white,"center",true)
+            if empty then u:box(x+4,y+4,203,height-38,C.black) end
+            u:line(x+10,y+height-29,153,cat.title,16,empty and C.muted or C.white,nil,true)
+            right(u,x+165,y+height-30,36,count,18,empty and C.muted or C.mint)
             local f=u:field(id,x,y,211,height)
             f.row,f.column,f.framed=i,j,true
         end
@@ -336,7 +378,11 @@ local function categoryGrid(m,u)
         u:prompt("D","Arrows","Choose category")
     end
     u:prompt("both","Q / E","Change tab","page")
-    if n>0 then u:prompt("A","Enter","Open category","press") end
+    if n>0 then
+        local key=rows[m.row].items[m.column].name
+        local enabled=m.byCategory[key]~=nil
+        u:prompt("A","Enter","Open category",enabled and "press" or nil,not enabled)
+    end
     u:prompt("B","Esc","Back","back")
 end
 
@@ -346,9 +392,13 @@ function V.build(m)
     if V.browsing(m) then categoryGrid(m,u) return u end
     grid(m,u)
     local r=m.filtered[m.index]
+    r=m.previews[r] or r
     details(m,u,r)
     if r and m.modal then dialog(m,u,r) return u end
-    m.messages=m.offer and {{"New equipment offers","Offers change at month-end."}} or {
+    local terms=r and r.deal==2 and "The reduced rate requires a 30% down payment. No early repayment fee applies."
+        or "Repaying 25% of the original principal early costs 25% of the discount. This also applies to refinancing."
+    m.messages=m.offer and {{"Financing terms",terms},
+        {"New equipment offers","Preview only. Financing terms are fixed. Offers change at month-end."}} or {
         {"Used equipment","Price and appearance do not always reflect equipment condition. A good price can hide costly repairs. Some faults may only become apparent during operation."},
         {"Service records","A missing entry does not necessarily mean the owner missed a service."}}
     if m.error then table.insert(m.messages,1,{"Market unavailable",m.error,"warning"}) end

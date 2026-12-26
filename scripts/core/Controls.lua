@@ -639,9 +639,12 @@ function A:erase()
     self.digits,self.fresh=self.digits:sub(1,-2),false
     self.value=(tonumber(self.digits) or 0)*100
 end
+function A:total()
+    return self.value+(self.loan and LFSOFinance.earlyFee(self.loan,self.value) or 0)
+end
 function A:valid()
     return self.value>0 and self.value<=1000000000000
-        and (not self.payment or (self.value<=self.cash and self.value<=self.maximum))
+        and (not self.payment or (self:total()<=self.cash and self.value<=self.maximum))
 end
 function A:move(dx,dy)
     local key=self.key

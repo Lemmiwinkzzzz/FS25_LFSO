@@ -375,7 +375,7 @@ function P:beginDraft(loan)
 end
 
 function P:canReview()
-    local fee=self.loan and 100000+math.floor(self.amount/50+.5) or 0
+    local fee=F.refinanceFee(self.loan,self.amount)
     return self.amount>=100 and self.amount<=1000000000000
         and self.amount<=F.capacity(self.data.score,self.resale)
         and (not self.loan or self.data.cash>=fee)
@@ -458,7 +458,8 @@ function P:build()
         row(q.replace and "Accept refinancing" or "Accept loan",money(q.amount),funded and "accept" or nil)
         if q.replace then
             row("Current payment",schedule(F.nextPayment(self.loan,d.month),self.loan.step))
-            row("Refinancing fee",money(q.fee))
+            if (q.earlyFee or 0)>0 then row("Early repayment fee",money(q.earlyFee)) end
+            row("Refinancing fee",money(q.fee-(q.earlyFee or 0)))
             row("Cash after refinancing",money(d.cash-q.fee))
             row("Net Loan Cost",P.moneyChange(q.netCost))
             self.note = text.credit
@@ -486,8 +487,11 @@ function P:build()
         local l = self.loan
         self.heading = "Loan #"..l.id.."     |     "..l.kind
         if self.screen == "confirm" then
-            row("Confirm payment",money(self.pay),"confirm")
-            row("Cash after payment",money(d.cash-self.pay))
+            local fee=F.earlyFee(l,self.pay)
+            local total=self.pay+fee
+            row("Confirm payment",money(total),total<=d.cash and "confirm" or nil)
+            if fee>0 then row("Early repayment fee",money(fee)) end
+            row("Cash after payment",money(d.cash-total))
             row("Balance after payment",money(l.amount-self.pay))
             if l.state == "settling" then self.note = text.payoff end
         elseif self.screen == "recovery" then

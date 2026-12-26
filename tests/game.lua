@@ -109,7 +109,7 @@ g_shopMenu={draw=noop,inputEvent=noop,onClose=noop,update=noop}
 local menuFixture=dofile("tests/menu.lua")
 local data=start()
 assert(LFSOShop.instance and LFSOMarketExchange.month==0)
-assert(#R.core.data.modules.market.groups.PLOWS>=1)
+assert(#R.core.data.modules.market.groups.PLOWS<=1)
 menuFixture:verify()
 dofile("tests/review.lua")(menuFixture,farms,vehicle,vehicles,tractor)
 assert(farms[1].loan==0 and farms[1].cash==100000 and data[1].score==596 and data[2].score==655)

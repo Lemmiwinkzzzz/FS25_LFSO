@@ -45,6 +45,18 @@ add(105,"EXCLUDED").canBeSold=false
 items[1].brandNameRaw=nil
 items[2].brandNameRaw="  n/a  "
 items[3].name="East Model 3"
+-- Use a mix of small, medium and large categories. Keep the first model
+-- of each group for the name and controller checks.
+local totalModels=96
+for i=1,96 do
+    local size=i==1 and 1 or i==2 and 2 or i<=6 and 4 or i<=12 and 8 or 12
+    for j=2,size do
+        totalModels=totalModels+1
+        local it=add(1000+totalModels,"CATEGORY"..i)
+        it.configurations=items[2].configurations
+        it.configurationSets=items[2].configurationSets
+    end
+end
 local names={"Drivables","Loaders","More equipment"}
 local types,categories,byName={},{},{}
 for i,title in ipairs(names) do types[i]={name="GROUP"..i,title=title} end
@@ -58,9 +70,9 @@ g_storeManager={categoryTypes=types,categories=categories,getItems=function() sc
     getCategoryByName=function(_,name)return byName[name] or {name=name,title=name} end,
     getIsItemUnlocked=function(_,it) return not it.locked end}
 local index=E:catalog()
-assert(#index.order==96 and #index.models==96 and scans==1)
+assert(#index.order==96 and #index.models==totalModels and scans==1)
 for i=1,3 do
-    local model=index.groups["CATEGORY"..i].models[1]
+    local model=index.byKey[items[i].xmlFilename]
     assert(model.make==(i==3 and "East" or "N/A"))
     assert(model.full==(i==3 and "East Model 3" or "Model "..i))
 end
@@ -77,17 +89,39 @@ local payload=E.snapshot(state,index)
 -- Reproduce a saved listing from the first version of the market.
 local old=M.prepare({seed=1,origin=1,serial=1,version=1,groups={CATEGORY1={
     {key=index.groups.CATEGORY1.models[1].key,id=1,seed=42073,expires=3}}}})
-assert(old.version==2 and old.groups.CATEGORY1[1].legacy)
+assert(old.version==3 and old.groups.CATEGORY1[1].legacy)
 local oldPayload=E.snapshot(old,index)
 assert(E.snapshot(M.prepare(C.unpack(C.pack(old))),index)==oldPayload)
-local sample={category="BEETLOADING",age=19,hours=281,use=4,note=4,reason=6,docs=3}
-local note=table.concat(M.noteLines(sample)," ")
-assert(note:find("loading sugar beets") and not note:find("transport"))
-sample.hours,sample.docs,sample.note=8,1,1
-assert(M.noteLines(sample)[1]=="Brief use for loading sugar beets.")
-sample.category="CUSTOM"
-assert(M.noteLines(sample)[1]=="Very little use.")
+local sample={category="BEETLOADING",age=19,hours=281,use=4,note=4,reason=6,docs=3,records={},issue=1}
+local styles,beet={},false
+for i=1,100 do
+    sample.id,sample.seller=i,nil
+    local note=M.sellerNote(sample)
+    assert(not note:find("transport") and M.sellerNote(sample)==note)
+    if note:find("loading sugar beets") then beet=true end
+    local _,sentences=note:gsub("%.[%s$]","")
+    styles[sentences+1]=true
+end
+assert(beet and styles[1] and styles[2] and styles[3])
+sample.hours,sample.docs,sample.note,sample.category=8,1,1,"CUSTOM"
+for i=1,100 do
+    sample.id,sample.seller=i,nil
+    local note=M.sellerNote(sample)
+    assert(not note:find("beets") and not note:find("Long days") and not note:find("hours on this one"))
+end
 assert(#payload>12288)
+-- Imported used listings remain until expiry even if an earlier save
+-- exceeded the new cap. New offers receive a plan on upgrade.
+do
+    local lots={}
+    for i=1,8 do lots[i]={key=index.groups.CATEGORY1.models[1].key,id=i,seed=i,expires=2} end
+    local inventory=M.prepare({version=2,seed=1,origin=1,serial=9,groups={
+        CATEGORY1=lots,["@"]={{key=lots[1].key,id=9,seed=91,expires=2}}}})
+    M.advance(inventory,index,1)
+    assert(#inventory.groups.CATEGORY1==8 and inventory.groups["@"][1].deal==1)
+    M.advance(inventory,index,2)
+    assert(#inventory.groups.CATEGORY1<=1)
+end
 local snapshot=C.pack(state)
 local recovered=M.prepare(C.unpack(snapshot))
 M.advance(recovered,index,0)
@@ -104,7 +138,9 @@ local all=E.read(payload,index)
 local duplicate,hasHistory
 for i,r in ipairs(all) do
     assert(r.id and r.price>0 and not r.private and not r.seed)
-    if r.offer then assert(r.price<r.base and r.remaining>=1 and r.remaining<=2) else
+    if r.offer then
+        assert(r.price==LFSOFinance.offerPrice(r.base,r.deal) and r.remaining>=1 and r.remaining<=2)
+    else
         if r.price>r.base then stats.premium=stats.premium+1 end
         if r.issue>1 then stats.issue=stats.issue+1 end
         if r.docs==1 then stats.none=stats.none+1 assert(#r.records==0) end
@@ -124,10 +160,10 @@ for i,r in ipairs(all) do
             prev=entry[1]
         end
         assert(r.hours<=r.age*8 and (r.age<12 or r.hours>=math.floor(r.age*20/12)))
-        if r.hours<30 then assert(M.noteLines(r)[1]=="Very little use.") end
-        if r.hours<200 then assert(M.noteLines(r)[1]~="Used on busy workdays.") end
-        if r.docs==1 then assert(not M.noteLines(r)[2]:find("included") or r.note==1) end
-        assert(#M.noteLines(r)==3 and #table.concat(M.noteLines(r)," ")>10)
+        local note=M.sellerNote(r)
+        assert(#note>5 and (r.hours>=200 or not note:find("Long days")))
+        r.seller=nil
+        assert(note==M.sellerNote(r))
     end
 end
 assert(duplicate and hasHistory)
@@ -141,9 +177,16 @@ for month=1,24 do
     M.advance(recovered,index,month)
     for _,name in ipairs(index.order) do
         local lots=recovered.groups[name]
-        assert(#lots>=1 and #lots<=20)
+        local size=#index.groups[name].models
+        local cap=size<=2 and size or size<=5 and 3 or size<=10 and 10 or 20
+        assert(#lots<=cap)
+        local seen={}
+        for _,lot in ipairs(lots) do
+            seen[lot.key]=(seen[lot.key] or 0)+1
+            assert(seen[lot.key]<=(size<=5 and 1 or size<=10 and 2 or 3))
+        end
         total=total+1
-        if #lots>=5 and #lots<=10 then typical=typical+1 end
+        if #lots>=1 and #lots<=5 then typical=typical+1 end
     end
     for _,lots in pairs(recovered.groups) do
         for _,lot in ipairs(lots) do
@@ -153,7 +196,18 @@ for month=1,24 do
     end
     assert(not next(kept))
 end
-assert(typical/total>.6)
+assert(typical/total>.5)
+for _,case in ipairs({{1,95,5,0,0,1},{2,90,10,0,0,1},{3,70,30,0,0,1},
+        {5,70,30,0,0,1},{6,45,50,5,0,2},{10,45,50,5,0,2},{11,25,60,12,3,3}}) do
+    local bins={0,0,0,0}
+    for n=1,100 do
+        local target,cap=M.target(case[1],function(a,b) return b==100 and n or b end)
+        assert(cap==case[6])
+        local bin=target==0 and 1 or target<=5 and 2 or target<=10 and 3 or 4
+        bins[bin]=bins[bin]+1
+    end
+    for j=1,4 do assert(bins[j]==case[j+1]) end
+end
 print("PASS: catalog, duplicate models, new offers, hidden condition, service records, turnover and save upgrade")
 
 -- Public snapshots must not invalidate a manager's outstanding finance quote.
@@ -180,7 +234,15 @@ local function receive()
     remote.packets={}
 end
 E:advance(state,0)
-local target={calls=0,receive=function(self,rows,err) self.rows,self.err=rows,err self.calls=self.calls+1 end}
+local target={calls=0,receive=function(self,rows,err,farm,score)
+    self.rows,self.err,self.farm,self.score=rows,err,farm,score
+    self.calls=self.calls+1
+end}
+local manager=true
+g_farmManager.getFarmByUserId=function(_,uid)
+    return {farmId=1,userIdToPlayer={[uid]={isFarmManager=manager}}}
+end
+core.data.modules.finance.farms={[1]={score=678}}
 core.sessions[remote]={token=712}
 LFSORuntime.core=core
 E.token,E.target=7,target
@@ -190,27 +252,36 @@ local packets=#remote.packets
 LFSORuntime:dispatch(remote,"7|market|")
 assert(#remote.packets==packets)
 receive()
+assert(target.farm==1 and target.score==678 and E.cache.score==nil)
+manager=false
 assert(target.calls==1 and #target.rows==#all and core.sessions[remote].token==712)
 for i,r in ipairs(target.rows) do assert(r.id==all[i].id and r.price==all[i].price) end
 E.token=8
 LFSORuntime:dispatch(remote,"8|market|0")
 assert(#remote.packets==1)
 receive()
-assert(target.calls==2)
+assert(target.calls==2 and not target.farm and not target.score)
+manager=true
 LFSORuntime:dispatch(remote,"7|marketclose|")
 E:advance(state,1)
 receive()
-assert(target.calls==3 and E.cache.month==1)
+assert(target.calls==3 and E.cache.month==1 and target.score==678)
+manager=false
+E:permissionsChanged()
+receive()
+assert(target.calls==4 and not target.score and not target.farm)
+manager=true
 LFSORuntime:dispatch(remote,"8|marketclose|")
 E:advance(state,2)
 assert(#remote.packets==0)
 E:receive({market=7,error="Expired"})
-assert(target.calls==3)
+assert(target.calls==4)
 E:receive({market=8,signature=-1,month=2})
 assert(target.err and not target.rows)
 E:stop()
 print("PASS: paged remote snapshots, cache, month refresh, stale close, mismatched catalog and finance isolation")
 
+g_currentMission.missionInfo={isMultiplayer=false}
 -- Native tab, callbacks, input, hit testing and cleanup.
 g_inputBinding={registerActionEvent=noop,removeActionEventsByTarget=noop}
 InputAction={}
@@ -305,6 +376,27 @@ local function quote()
     error("Missing seller note")
 end
 idle()
+do
+    local empty=false
+    for i,row in ipairs(m.categoryRows) do
+        for j,cat in ipairs(row.items) do
+            if not m.byCategory[cat.name] then
+                V.locate(m,i,j)
+                m:refresh()
+                menu:draw()
+                click(hit(m.ui.byId[V.cardId(i,j)]))
+                input("ACCEPT")
+                assert(V.browsing(m) and not m.category and #m.filtered==0)
+                empty=true
+                break
+            end
+        end
+        if empty then break end
+    end
+    assert(empty)
+    V.locate(m,1,1)
+    m:refresh()
+end
 assert(#m.categoryRows[1].items==6 and m.categoryRows[1].title=="Drivables")
 assert(m.categoryRows[2].title=="Loaders" and m.categoryRows[2].first and not m.categoryRows[3].first)
 assert(m.ui.byId.category3_4 and not m.ui.byId.category3_5 and not m.ui.byId.lot1)
@@ -316,10 +408,14 @@ root:mouseEvent(x,y,true,false,1)
 root:mouseEvent(.01,y,false,true,1)
 assert(V.browsing(m) and rootClicks==1 and not m.pressed)
 click(x,y)
-assert(m.category=="CATEGORY1" and m.brands[2].title=="N/A" and not m.ui.byId.category)
-menu:draw()
-quote()
-footer("back")
+if m.byCategory.CATEGORY1 then
+    assert(m.category=="CATEGORY1" and m.brands[2].title=="N/A" and not m.ui.byId.category)
+    menu:draw()
+    quote()
+    footer("back")
+else
+    assert(V.browsing(m) and not m.category)
+end
 assert(m.column==2 and V.browsing(m))
 click(hit(m.ui.byId.tab2))
 assert(m.offer and #m.filtered==8)
@@ -342,8 +438,10 @@ assert(m.column==4 and m.row==3)
 input("AXIS_UP_DOWN",-1)
 assert(m.top==2 and m.row==4)
 input("ACCEPT")
-assert(m.category=="CATEGORY20")
-input("BACK")
+if m.byCategory.CATEGORY20 then
+    assert(m.category=="CATEGORY20")
+    input("BACK")
+else assert(not m.category) end
 assert(m.row==4 and m.column==4 and m.top==2)
 root:mouseEvent(x,y,true,false,5)
 assert(m.top==3)
@@ -356,7 +454,7 @@ local chosen,record
 for i,line in ipairs(m.categoryRows) do
     for j,cat in ipairs(line.items) do
         local lots=m.byCategory[cat.name]
-        if #lots>=9 then
+        if lots and #lots>=9 then
             for _,r in ipairs(lots) do
                 if #r.records>5 then chosen,record={i,j},r.id break end
             end
@@ -385,7 +483,10 @@ input("BACK")
 assert(not m.modal and back==0)
 for i,r in ipairs(m.filtered) do if r.id==record then V.select(m,i) break end end
 m:refresh()
-click(hit(m.ui.byId.history))
+assert(not m.ui.byId.history)
+click(hit({x=881,y=351,w=479,h=163}))
+assert(not m.modal)
+footer("secondary")
 assert(m.modal=="records")
 menu:draw()
 input("AXIS_UP_DOWN",-1)
@@ -426,7 +527,44 @@ m.analog=nil
 input("LIST_PAGE_NEXT")
 input("LIST_PAGE_NEXT")
 assert(m.offer and #m.filtered==8)
-for _,r in ipairs(m.filtered) do assert(r.remaining==1 or r.remaining==2) end
+local plansSeen,changed={},{}
+assert(m.score==678)
+for i,r in ipairs(m.filtered) do
+    assert(r.remaining==1 or r.remaining==2)
+    plansSeen[r.deal]=true
+    V.select(m,i)
+    m:refresh()
+    menu:draw()
+    local expectedRate=r.deal==2 and 4 or 6
+    local scoreShown,rateShown=false,false
+    for _,d in ipairs(m.ui.draws) do
+        if d.text=="678 / 850" then scoreShown=true end
+        if d.text==expectedRate.."%" then rateShown=true end
+    end
+    assert(scoreShown and rateShown)
+    input("ACCEPT")
+    menu:draw()
+    assert(m.modal=="configuration")
+    if r.deal==3 then
+        assert(not m.ui.byId.option1)
+        m:changeOption(1,1)
+        assert(not m.previews[r])
+    elseif r.options.motor then
+        local original=r.options.motor
+        assert(m.ui.byId.option1)
+        m:handle("axis",1,0)
+        local choice=assert(m.previews[r])
+        assert(choice.options.motor~=original and choice.options.motor==choice.options.wheel)
+        assert(r.options.motor==original and r.base~=choice.base)
+        assert(choice.price==LFSOFinance.offerPrice(choice.base,r.deal))
+        changed[r.deal]=true
+        m:handle("axis",-1,0)
+        assert(m.previews[r].price==r.price)
+    end
+    input("BACK")
+end
+assert(plansSeen[1] and plansSeen[2] and plansSeen[3] and changed[1] and changed[2])
+assert(commands==1 and bought==1)
 menu:draw()
 menu:inputReleaseEvent(InputAction.MENU_LIST_PAGE_NEXT)
 input("LIST_PAGE_NEXT")
@@ -478,7 +616,7 @@ for month=3,6 do
 end
 assert(not m.modal)
 for _,r in ipairs(m.filtered) do assert(r.id~=selectedId) end
-input("BACK")
+if not V.browsing(m) then input("BACK") end
 assert(back==0 and V.browsing(m))
 -- Handle a catalog mismatch without exposing stale categories or listings.
 m:receive(nil,"Equipment catalogs differ. Check the installed content.")
@@ -544,3 +682,4 @@ LFSORuntime.send,print=send,write
 E:stop()
 print("PASS: used sale frame, late binding, replacement, unrelated pages, bounded diagnostics and idle requests")
 print("PASS: grouped categories, mouse selection, controller handoff, seller notes, filters, records, idle draw and teardown")
+print("PASS: weighted stock, empty categories, discount plans, private rates and configuration restrictions")

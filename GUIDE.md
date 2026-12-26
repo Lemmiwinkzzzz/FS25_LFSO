@@ -12,19 +12,33 @@ Place `FS25_LFSO.zip` in your FS25 mods folder. Keep the ZIP intact. Enable LFSO
 
 ## Equipment market preview
 
-Use a copy of your save for this development build. The market save format changed in 0.5.0.2. Keep the original save if you want to return to an earlier build.
+Use a copy of your save for this development build. The market save format changed in 0.5.0.3. Keep the original save if you want to return to an earlier build.
 
 Open the used equipment tab in the shop. This preview lets you compare listings. It does not process a purchase.
 
 - Use **LT** or **RT** on a controller or **Q** or **E** on a keyboard to switch between used equipment and new equipment offers.
-- On **Used equipment**, use the left stick or **Tab** to move between category groups. Use the D-pad or arrow keys to select a category. Press **A** or **Enter**, or click the category, to see its listings. **Back** returns to that category in the grid.
+- The number on each category shows the available listings. Empty categories stay in position and appear dim. On **Used equipment**, use the left stick or **Tab** to move between category groups. Use the D-pad or arrow keys to select a category. Press **A** or **Enter**, or click the category, to see its listings. **Back** returns to that category in the grid.
 - Use the left stick or **Tab** to move between **Brand**, **Sort by**, the listings and the Message Bar. Use the D-pad or arrow keys to change a value or select a listing. **N/A** means the brand is unavailable.
-- With a mouse, click a listing to select it. Click the selected listing to see its configuration. Click **Service history** to see the available records.
+- With a mouse, click a listing to select it. Click the selected listing to see its configuration. Click **Service records** in the bottom row to see the available records. The Service history panel shows a summary only.
 - Compare the price with the same configuration when new. A green minus sign shows a discount. An orange plus sign shows a higher price.
 - Read the seller's note and check the reported issues. Press **X** or **Space** to see available service records. A missing entry does not prove that the owner skipped a service.
 - Press **A** or **Enter** to check the fixed configuration. Press **B** or **Esc** to go back.
 
-The server updates the listings at month-end. All farms see the same prices. Filters and selections apply only to your screen.
+The server updates the listings at month-end. Small categories can stay empty for several months. Each listing has its own expiration date. After an upgrade, existing used listings stay until they expire. Existing new offers receive the revised terms.
+
+### New equipment offers
+
+The market shows financing estimates only. All three offers require monthly payments. The down payment applies to the offer price. The farm manager can see the rate and estimated payments for the farm. Other players see the general terms.
+
+| Offer | Discount | Down payment | Term | Annual interest rate | Configuration |
+| --- | ---: | ---: | --- | --- | --- |
+| Finance discount | 10% | 20% | 4 years | Standard | Adjustable |
+| Special financing | None | 30% | 3 years | Standard minus 2 percentage points | Adjustable |
+| Fixed configuration | 15% | 20% | 5 years | Standard | Fixed |
+
+Select **View configuration**. Use the D-pad or arrow keys to move up or down and to change available options left or right. With a mouse, click the arrows. Changes apply only to your preview. Some factory options change together. Options with unknown dependencies stay fixed.
+
+A price discount has an early repayment fee. For example, if the discount is $10,000 and you pay 25% of the original loan principal early, the fee is $2,500. Refinancing counts as early repayment of the remaining principal. Scheduled payments have no fee. Total fees for early repayment cannot exceed the original discount.
 
 ## Open Farm finance
 
@@ -49,7 +63,7 @@ To change the order later, open the loan and select **Change collateral sale ord
 
 LFSO collects scheduled payments automatically. If cash is insufficient, LFSO retries each month, starting with the oldest unpaid installment on the loan.
 
-Open **Loans**, select the loan and choose **Make a payment**. You can pay extra without a fee. Select **Use payoff amount** to clear the exact balance, even if the displayed amount is rounded.
+Open **Loans**, select the loan and choose **Make a payment**. Standard loans have no early repayment fee. Select **Use payoff amount** to clear the exact balance, even if the displayed amount is rounded.
 
 ## Credit report
 

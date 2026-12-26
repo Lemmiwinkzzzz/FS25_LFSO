@@ -1,4 +1,4 @@
-# LFSO 0.5.0.2 verification
+# LFSO 0.5.0.3 verification
 
 The automated checks use Lua with a simulated game interface. No in-game acceptance result is available.
 
@@ -30,13 +30,19 @@ In `log.txt`, search for `LFSO market |`. Check for callback installation, detec
 
 **Automated checks** — The market fixture covers 96 eligible categories and 24 monthly updates. It checks eligibility, duplicates, option sets, price variation, missing records, expiration, save upgrades and repeat loads. A simulated remote client receives the public inventory in parts. The test checks a cached response, a delayed close, a catalog mismatch and an existing finance session. A market request cannot authorize a financial transaction.
 
-**Store layout and input in 0.5.0.2** — The [market tests](../tests/market.lua) simulate ordered groups with six and ten categories. They check a partial row, category images, the missing brand label, the return position and the two listing controls. They also check the note text for beet loading and unknown equipment, complete quotation marks and the text bounds. The tests cover a switch from D-pad to stick without a clock advance, repeated input, tabs, service records, configuration details and a catalog error.
+**Store layout and input in 0.5.0.3** — The [market tests](../tests/market.lua) simulate ordered groups with six and ten categories. They check a partial row, category images, the missing brand label, the return position and the two listing controls. They also check the note text for beet loading and unknown equipment, complete quotation marks and the text bounds. The tests cover a switch from D-pad to stick without a clock advance, repeated input, tabs, service records, configuration details and a catalog error.
 
-The simulator sends mouse events to the listener before the controller. It checks clicks on the rail, categories, filters, listings, tabs, service history, scroll bar and footer. It checks canceled clicks and the return to the original listener. Listing clicks and text checks cover 4:3, 16:9, 21:9 and 32:9. The [FS25 GUI reference](https://gdn.giants-software.com/documentation_scripting_fs25.php?version=script&category=43&class=436) describes mouse dispatch at lines 690–702 and control input at lines 830–869. The [store reference](https://gdn.giants-software.com/documentation_scripting_fs25.php?version=script&category=75&class=609) describes category names, titles, images, types and insertion order at lines 390–419.
+The simulator sends mouse events to the listener before the controller. It checks clicks on the rail, categories, filters, listings, tabs, the inactive Service history summary, scroll bar and footer. It checks canceled clicks and the return to the original listener. Listing clicks and text checks cover 4:3, 16:9, 21:9 and 32:9. The [FS25 GUI reference](https://gdn.giants-software.com/documentation_scripting_fs25.php?version=script&category=43&class=436) describes mouse dispatch at lines 690–702 and control input at lines 830–869. The [store reference](https://gdn.giants-software.com/documentation_scripting_fs25.php?version=script&category=75&class=609) describes category names, titles, images, types and insertion order at lines 390–419.
 
 **Performance** — The test limits the market to 18 visible category images or 6 visible listing images and one shared interface texture. After layout, 100 updates and draws on each grid caused no additional market requests, texture loads, text measurements or catalog scans. These results do not measure game frame time.
 
-**Additional samples** — A 60-month simulation used catalog names, categories and base prices for 606 eligible models in 101 categories. Category counts ranged from 1 to 20. Approximately 81% of the counts were between 5 and 10. The first snapshot contained 797 listings and 40,774 bytes of public data before protocol overhead. The sample excluded configuration data. A separate upgrade check loaded a simulated 0.5.0.1 save in 0.5.0.2. All 801 listings produced identical public data before expiration. The new save uses market format 2. Keep a copy before upgrading.
+**Inventory sample** — A 60-month simulation used catalog names, categories and base prices for 606 eligible models in 101 categories. The sample excluded configuration data. Used inventory ranged from 0 to 20 listings per category. Approximately 52% of the category counts were between 1 and 5. The first snapshot had 132 listings and 6,641 bytes of public data before protocol overhead. The seller notes had 118 distinct texts.
+
+**Category size** — In a separate 10,000-month simulation, the rice harvester category had one eligible model. It was empty for 8,700 months and had one listing for 1,300 months. Small tractors had 22 eligible models and showed 1 to 5 listings for 7,183 months. These counts include listings that remained from previous months. They differ from the target weights in M12.
+
+**Upgrade** — Loading a simulated 0.5.0.2 save preserved the public data for all 793 used listings. The same data survived a save and reload. All original used listings expired by month 5. Market save format 3 changes the terms on existing new offers. Keep a copy of the original save.
+
+**Offers** — The tests check all three financing plans, fixed and adjustable configurations, scheduled and split early payments, and refinancing. The multiplayer simulation checks that the shared inventory excludes farm scores and that the preview clears private terms after a loss of permission. These tests do not cover equipment delivery or purchase.
 
 **In-game checks still required**
 
@@ -46,6 +52,8 @@ The simulator sends mouse events to the listener before the controller. It check
 4. Compare the same listing on two clients. Open a finance quote on one client. Change month with a service record open. Check expiration, refresh, late join, reconnect and server restart.
 5. Click several cards, return to the category grid and check the selected position. Test the left stick directly after the D-pad. Verify that the hidden sale list does not receive a click.
 6. Measure the first open, filter changes, repeated scrolling, month-end, network traffic and memory after close. Check the game log for script errors and texture warnings.
+7. Check the counts on empty and populated categories. Check that X, Space and the footer open Service records. A click on the Service history summary must have no effect.
+8. Compare the same offer on two farms with different scores. Change a configuration and check the price and payments. Check the locked offer. Remove manager access with the offer open and check that the farm rate disappears.
 
 ## Message Bar, collateral and durations in 0.4.13.0
 

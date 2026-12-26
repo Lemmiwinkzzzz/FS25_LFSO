@@ -89,6 +89,7 @@ function R:send(token,op,fields)
 end
 
 function R:permissionsChanged()
+    LFSOMarketExchange:permissionsChanged()
     -- A permission or connection change can retire an outstanding quote.
     if self.core then
         for peer,v in pairs(self.core.sessions) do

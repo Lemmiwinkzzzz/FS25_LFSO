@@ -76,7 +76,7 @@ This is the master record for LFSO. Read it before planning, changing or testing
 | L01 | Separate cash borrowing from purchase financing. Do not ask for a loan purpose or purchase budget on the cash loan screen. |
 | L02 | Use a fixed annual interest rate for each agreement. Credit affects the rate offered on a new agreement. An existing rate stays fixed until the agreement ends. |
 | L03 | The loan type determines its available terms. The player selects a permitted term and a payment frequency for the agreement. |
-| L04 | Allow early repayment without a penalty. Distinguish a payment, a full payoff and a refinancing fee. |
+| L04 | Standard loans and special rate offers have no early repayment fee. Apply M14 only to financed price discounts. Distinguish a payment, a full payoff and a refinancing fee. |
 | L05 | Give the player an estimate and a separate review before acceptance. Show the cash effect, cost, payment dates, frequency, payment amount and collateral. Recheck the offer on the server before committing it. |
 
 **Approved — L06.** Use the following standard terms for new loans and refinancing. Store durations in months. A starting loan keeps its initial terms until it is refinanced.
@@ -454,10 +454,10 @@ Use the screen names and rules above when identifying a design. Option letters a
 | ID | Decision |
 | --- | --- |
 | M01 | Open the LFSO market on the existing used equipment tab. Keep access to the other shop pages. Show Used equipment and New equipment offers. Follow U03 and U04 for the controls and Message Bar. |
-| M02 | Include all eligible equipment categories. Exclude hand tools and consumables. Keep at least 1 used listing in each eligible category. Usually show 5 to 10, with a maximum of 20. Allow separate listings for the same model. Give each listing its own expiration. |
+| M02 | Include all eligible equipment categories. Exclude hand tools and consumables. Allow 0 to 20 used listings. Apply the weights and duplicate limits in M12. Show the listing count on each category. Dim empty categories and retain their positions. Give each listing its own expiration. |
 | M03 | Open Used equipment with the store category grid. Keep the store headers, groups, images and order. Start each group on a new row of six. Open a category to show up to six listings in two rows. Use Brand and Sort by locally. Show the brand, model, operating hours and asking price. Use N/A for an unavailable brand and omit it from the full name. Compare the same configuration when new. Show a discount in green with a minus sign and a higher price in orange with a plus sign. |
 | M04 | Allow prices to overlap across different equipment conditions. Some nearly new items can cost more than new equipment. Vary the seller's reason for selling, prior use, care and quality of documentation. Keep the true condition and undisclosed faults private. |
-| M05 | Show operating hours, age, reported issues, service history and a seller's note. Match the use to the age, hours and type of equipment. Use general wording for unknown categories. Show the full note in one paragraph with both quotation marks. Use X to open the available service records. A missing record does not prove that service was missed. The absence of a reported issue does not prove that the equipment has no faults. |
+| M05 | Show operating hours, age, reported issues, service history and a seller's note. Match the use to the age, hours and type of equipment. Use general wording for unknown categories. Show the full note in one paragraph with both quotation marks. Keep the summary neutral, without a chevron or click target. Use X, Space or the Service records footer action to open available records. Vary seller personality, length, structure and content. Keep the text stable for each listing. A missing record does not prove that service was missed. The absence of a reported issue does not prove that the equipment has no faults. |
 | M06 | Use one server inventory for all farms. Save each listing across restarts. Refresh open markets at month-end. Keep each player's selection local. Opening the market must preserve the player's finance session. |
 | M07 | For purchase integration, open the standard 3D configurator from Purchase Options. Lock the configuration on used equipment. Keep configuration choices on new equipment. Route the standard purchase and lease actions to a common LFSO window. |
 | M08 | Offer cash and finance on new and used equipment. Follow L09. Show credit information where it changes the terms. Use the cash Message Bar to explain the limited effect on credit. Keep the same window size for each payment method. |
@@ -465,11 +465,39 @@ Use the screen names and rules above when identifying a design. Option letters a
 | M10 | Connect the equipment history to the future maintenance model. Use operating hours for service intervals. Distinguish routine service from diagnosed faults. A component replacement can restore full condition. A repair cannot. Do not add a temporary maintenance bonus. |
 | M11 | Identify the used equipment tab by its native frame. Keep other shop pages and their controls unchanged. Log shop startup, page detection, the first inventory response and the first draw. Avoid repeated log messages during idle frames. |
 
+### M12 — Used equipment supply
+
+Count distinct eligible models in the installed catalog. Configuration choices do not increase this count. Draw one target per category per month on the server. Use equal probabilities within each permitted range. Keep active listings until expiration. Only fill the gap to the target. The limits apply to new stock. A save upgrade can temporarily leave more listings than the new limit.
+
+| Models | Target 0 | Target 1–5 | Target 6–10 | Target 11–20 | Maximum listings | Maximum per model |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 95% | 5% | 0% | 0% | 1 | 1 |
+| 2 | 90% | 10% | 0% | 0% | 2 | 1 |
+| 3–5 | 70% | 30% | 0% | 0% | 3 | 1 |
+| 6–10 | 45% | 50% | 5% | 0% | 10 | 2 |
+| 11 or more | 25% | 60% | 12% | 3% | 20 | 3 |
+
+### M13 — New equipment offers
+
+Require financing on all three plans. Fix the terms of each offer. Apply the down payment to the discounted price. Use the farm rating for the standard rate. The preview assumes monthly payments and a balanced mix of plans. The 4-year term is exclusive to A. Keep the L06 standard equipment terms unchanged.
+
+| Plan | Price discount | Rate reduction | Down payment | Term | Configuration |
+| --- | ---: | --- | ---: | --- | --- |
+| A — Finance discount | 10% | None | 20% | 4 years | Adjustable |
+| B — Special financing | None | 2 percentage points | 30% | 3 years | Adjustable |
+| C — Fixed configuration | 15% | None | 20% | 5 years | Fixed |
+
+### M14 — Recovery of the equipment discount
+
+For A and C, multiply the original discount by the cumulative principal paid early divided by the original financed principal. Round the cumulative fee to cents and deduct prior fees. Never charge more than the original discount. Exclude scheduled installments, overdue amounts and interest. On refinancing, recover the share for the remaining principal in addition to the standard fee. Show the combined cash cost. Do not carry the discount to the replacement loan. Forced recovery after default does not count as voluntary early payment.
+
+**Development scope for 0.5.0.3** — Show the offers and estimated payments in the market. Apply the rules in the finance ledger. Keep M07 and M08 separate. The market cannot transfer money or deliver equipment. L09 still requires a verified purchase. Use market save format 3. On upgrade, assign current terms to existing new offers and preserve used listing facts until expiration.
+
 **Development choices for 0.5.0.2** — Keep the small set of new offers in one list. In Used equipment, the left stick moves between groups and the D-pad moves between categories. Back from a listing grid restores the selected category and scroll position. A mouse click selects a listing. A click on the selected listing opens its configuration. Store actions must not pass through to the hidden sale list.
 
 New listings use a provisional range of 2 to 9.6 operating hours per game year. Nearly new listings use a separate range up to 2.9 hours. Preserve existing listings until their original expiration. Apply the updated note text to all listings.
 
-**Provisional values for 0.5.0.0** — Used listings last 1 to 4 game months. Up to 8 new offers last 1 or 2 game months with price reductions of 4% to 18%. The seller notes, service events, fault reports and price distributions are test data for balancing. The preview shows a read-only configuration list until M07 is available. No new settings are required.
+**Provisional values** — Used listings last 1 to 4 game months. Up to 8 new offers last 1 or 2 game months. Adjust only supported factory options in the preview. Keep used equipment and plan C fixed. No new player settings are required.
 
 ## Verification
 
@@ -608,6 +636,12 @@ A temporary Lua simulation of the LFSO development code tested the L06 term list
 - M01–M06. Run the market simulations in [tests/market.lua](../tests/market.lua) with the finance tests. Check the inventory, save upgrade, server messages, local filters, service records, controls and image cleanup.
 - Verify the native shop tab, input and rendering in FS25. Check two connected players, a late join and a dedicated restart. See the [test record](../qa/verification.md#equipment-market-preview) for the remaining checks.
 
+### Development check for 0.5.0.3
+
+- M02, M05 and M12. Verify probability boundaries, duplicate limits, empty categories, expiry, seller text and the service records action.
+- L04, L09, M13 and M14. Test fixed and adjustable configurations, repayment fees, refinancing, access changes and separate farm scores. Verify no purchase or cash action is available from the preview.
+- P08 and V01. See the [market checks](../qa/verification.md#equipment-market-preview) for performance results and in-game checks.
+
 ### Development check for 0.5.0.2
 
 - M01–M06 and M11. Check category order against the Vehicles tab. Test the mouse, the left stick immediately after the D-pad, the return position and both Message Bar states.
@@ -639,6 +673,8 @@ The initial record groups earlier proposals, alternatives and changes by subject
 
 | Superseded direction | Current decision |
 | --- | --- |
+| At least one used listing per category | M12. Reduce available stock for small categories and allow empty categories. |
+| Unconditional new equipment discounts | M13 and M14. Require financing and recover discounts on early repayment. |
 | Category selector above the listings | M03. Open the category grid first. Keep only Brand and Sort by above the listings. |
 | Boxes around clickable actions in the bottom row | U03. Use symbols and text with an underline for focus. |
 | Taller confirmation notices with space for an additional warning | U04. Use the common two-line bar and select each additional message separately. |

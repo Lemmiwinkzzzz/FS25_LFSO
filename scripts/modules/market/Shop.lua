@@ -62,7 +62,7 @@ function S:images()
     end
     for r in pairs(keep) do
         if self.photos[r]==nil then
-            local ok,texture=pcall(image,r)
+            local ok,texture=pcall(image,self.previews[r] or r)
             self.photos[r]=ok and texture or false
         end
     end
@@ -76,13 +76,17 @@ end
 function S:balanceChanged()
     if not self.opened then return end
     local farm=g_currentMission:getFarmId()
+    if farm~=self.farmId then
+        self.farmId,self.score=farm,nil
+        E:open(self)
+    end
     local cash=LFSOFarm:exists(farm) and LFSOFarm:cash(farm) or nil
     if self.balance~=cash then
         self.balance=cash
         self:refresh()
     end
 end
-function S:receive(rows,err)
+function S:receive(rows,err,owner,score)
     if not self.opened then return end
     if err and self.lastError~=err then
         print("LFSO market | "..err)
@@ -93,10 +97,17 @@ function S:receive(rows,err)
     self.lastError=err
     local old=self.filtered[self.index]
     self.ready,self.error=true,err
+    self.farmId=g_currentMission:getFarmId()
+    self.score=owner==self.farmId and score or nil
+    if rows~=self.source then self.previews={} end
+    self.source=rows
     V.inventory(self,rows or {})
     if rows then
         if not self.catalog then self.focus="grid" end
         if self.catalog~=E:catalog() then V.categories(self,E:catalog(),self.shop.pageShopVehicles) end
+        if self.category and not self.byCategory[self.category] then
+            self.category,self.brand,self.focus,self.msg=nil,nil,"grid",1
+        end
     else
         self.catalog,self.category,self.categoryRows,self.focus=nil,nil,{},self.offer and "grid" or "message"
     end
@@ -153,6 +164,7 @@ function S:open()
     end
     self.offer,self.sort,self.brand,self.category=false,1,nil,nil
     self.photos,self.focus,self.msg={},"grid",1
+    self.farmId,self.score,self.previews=g_currentMission:getFarmId(),nil,{}
     self.categoryRows,self.row,self.column,self.top={},1,1,1
     self.repeatInput={focus={},axis={}}
     V.inventory(self,{})
@@ -182,6 +194,7 @@ function S:close()
     if self.art then self.art.overlay:delete() end
     self.triggers,self.ui,self.art,self.filtered,self.pressed,self.modal=nil,nil,nil,nil,nil,nil
     self.catalog,self.categoryRows,self.byCategory,self.offers,self.repeatInput=nil,nil,nil,nil,nil
+    self.previews,self.score,self.farmId,self.source=nil,nil,nil,nil
 end
 
 -- Do not lock the game's shared axes. A fresh stick movement can follow
@@ -228,7 +241,7 @@ local function browse(m,cmd,dx,dy)
         if cmd=="axis" and dx~=0 then m.ui.byId.message.adjust(dx) end
         return
     end
-    if current and cmd=="press" then
+    if current and cmd=="press" and m.byCategory[current.items[column].name] then
         m.category,m.brand,m.msg=current.items[column].name,nil,1
         V.filter(m)
         return
@@ -261,10 +274,37 @@ local function count(m)
     if m.modal=="records" then return #r.records end
     return #r.model.keys
 end
+function S:changeOption(index,step)
+    local original=self.filtered[self.index]
+    if not original or not original.offer or LFSOFinance.deals[original.deal].fixed then return true end
+    local r=self.previews[original] or original
+    local ids=LFSOCatalog.choice(r.model,r.options,r.model.keys[index],step)
+    if ids then
+        local base=LFSOCatalog.price(r.model,ids)
+        if base then
+            local copy={}
+            for k,v in pairs(original) do copy[k]=v end
+            copy.options,copy.base,copy.price=ids,base,LFSOFinance.offerPrice(base,r.deal)
+            self.previews[original]=copy
+            if self.photos[original] then self.photos[original]:delete() end
+            self.photos[original]=nil
+            self.option=index
+            self:refresh()
+        end
+    end
+    return true
+end
+
 function S:handle(cmd,dx,dy)
     local r=self.filtered[self.index]
     if self.modal then
-        if cmd=="back" then self.modal,self.msg=nil,self.previousMessage
+        if cmd=="back" then
+            self.modal,self.msg=nil,self.previousMessage
+            if r.offer and self.previews[r] then V.filter(self,r.id) end
+        elseif cmd=="axis" and self.modal=="configuration" and r.offer and not LFSOFinance.deals[r.deal].fixed then
+            if dx~=0 then return self:changeOption(self.option,dx) end
+            self.option=math.max(1,math.min(count(self),self.option+dy))
+            self.offset=math.min(self.option,math.max(self.offset,self.option-4))
         elseif cmd=="axis" and dy~=0 then
             self.offset=math.max(1,math.min(count(self)-4,self.offset+dy))
         else return true end
@@ -300,7 +340,7 @@ function S:handle(cmd,dx,dy)
     elseif cmd=="secondary" or cmd=="press" then
         if not r or (cmd=="press" and self.focus~="grid") or (cmd=="secondary" and #r.records==0) then return true end
         self.modal=cmd=="press" and "configuration" or "records"
-        self.previousMessage,self.msg,self.offset=self.msg,1,1
+        self.previousMessage,self.msg,self.offset,self.option=self.msg,1,1,1
     else return true end
     self:refresh()
     return true
@@ -346,19 +386,23 @@ function S:mouse(x,y,down,up,button)
                 end
                 if id=="track" then
                     local ratio=math.max(0,math.min(1,(py-f.y)/f.h))
-                    if self.modal then self.offset=1+math.floor(ratio*math.max(0,count(self)-5)+.5)
+                    if self.modal then
+                        self.offset=1+math.floor(ratio*math.max(0,count(self)-5)+.5)
+                        self.option=self.offset
                     elseif V.browsing(self) then
                         self.focus="grid"
                         self.top=1+floor((#self.categoryRows-V.visibleRows)*ratio+.5)
                         V.locate(self,self.top,self.column)
                     else V.select(self,1+math.floor((#self.filtered-1)*ratio+.5)) self.focus="grid" end
-                elseif id=="history" then return self:handle("secondary")
+                elseif f.option then return self:changeOption(f.option,px<f.x+f.w/2 and -1 or 1)
                 elseif id=="tab1" or id=="tab2" then
                     if (id=="tab2")~=self.offer then return self:handle("page",1) end
                 elseif f.row then
                     self.focus="grid"
                     V.locate(self,f.row,f.column)
-                    return self:handle("press")
+                    if self.byCategory[self.categoryRows[self.row].items[self.column].name] then
+                        return self:handle("press")
+                    end
                 elseif f.index then
                     if self.index==f.index and self.focus=="grid" then return self:handle("press") end
                     self.focus="grid"

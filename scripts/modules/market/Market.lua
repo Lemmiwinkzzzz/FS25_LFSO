@@ -1,4 +1,4 @@
--- The save holds only stable model keys, lot seeds, identifiers and deadlines.
+-- Save only the lot identity, generator inputs, promotion and deadline.
 -- Generation uses a private sequence so browsing cannot affect the simulation.
 LFSOMarket={id="market",optionalOnUpgrade=true}
 local M=LFSOMarket
@@ -15,29 +15,44 @@ end
 function M.prepare(state)
     if not state then
         local seed=math.random(1,1000000000)
-        return {version=2,seed=seed,origin=seed,serial=0,groups={}}
+        return {version=3,seed=seed,origin=seed,serial=0,groups={}}
     end
-    assert((state.version==1 or state.version==2) and integer(state.seed) and integer(state.origin) and integer(state.serial+1) and type(state.groups)=="table",
+    assert((state.version==1 or state.version==2 or state.version==3) and integer(state.seed) and integer(state.origin) and integer(state.serial+1) and type(state.groups)=="table",
         "Invalid equipment market")
     local seen={}
-    for _,lots in pairs(state.groups) do
-        for _,l in ipairs(lots) do
+    for name,lots in pairs(state.groups) do
+        for i,l in ipairs(lots) do
             assert(integer(l.id) and l.id<=state.serial and not seen[l.id] and integer(l.seed)
                 and integer(l.expires) and type(l.key)=="string","Invalid equipment listing")
             -- Older listings reproduce their original prices and service logs.
             if state.version==1 then l.legacy=true end
+            if name=="@" then
+                if state.version<3 then l.deal=(i-1)%3+1 end
+                assert(integer(l.deal) and l.deal<=3,"Invalid equipment promotion")
+            end
             seen[l.id]=true
         end
     end
-    state.version=2
+    state.version=3
     return state
 end
 
-local function count(roll)
+-- Draw a target once per category and month. Surviving listings count
+-- towards it. A model is one catalog key, regardless of its options.
+function M.target(size,roll)
     local n=roll(1,100)
-    if n<=10 then return roll(1,4) end
-    if n<=90 then return roll(5,10) end
-    return roll(11,20)
+    if size<1 then return 0,0 end
+    if size==1 then return n<=95 and 0 or 1,1 end
+    if size==2 then return n<=90 and 0 or roll(1,2),1 end
+    if size<=5 then return n<=70 and 0 or roll(1,3),1 end
+    if size<=10 then
+        if n<=45 then return 0,2 end
+        return n<=95 and roll(1,5) or roll(6,10),2
+    end
+    if n<=25 then return 0,3 end
+    if n<=85 then return roll(1,5),3 end
+    if n<=97 then return roll(6,10),3 end
+    return roll(11,20),3
 end
 
 -- Keep existing lots until their own expiry. Reconcile removed store items
@@ -48,7 +63,9 @@ function M.advance(state,catalog,month)
     for name in pairs(groups) do
         if name~="@" and not catalog.groups[name] then groups[name]=nil end
     end
-    local function fill(name,models,target,offer)
+    local function fill(name,models,target,limit)
+        local offer=name=="@"
+        local plans=offer and {0,0,0}
         local lots=groups[name] or {}
         groups[name]=lots
         local used={}
@@ -57,19 +74,32 @@ function M.advance(state,catalog,month)
             local m=catalog.byKey[l.key]
             if not m or l.expires<=month or (not offer and not m.categories[name]) then
                 table.remove(lots,j)
-            else used[m.key]=true end
+            else
+                used[m.key]=(used[m.key] or 0)+1
+                if offer then plans[l.deal]=plans[l.deal]+1 end
+            end
         end
         while #lots<target do
             state.serial=state.serial+1
             state.seed=state.seed*48271%2147483647
             local roll=random(state.seed%2147483600+31)
             local index=roll(1,#models)
-            if offer then
-                while used[models[index].key] do index=index%#models+1 end
+            -- The target never exceeds the pool capacity. Bound the search
+            -- even when older saves contain more copies than today's limit.
+            for _=1,#models do
+                if (used[models[index].key] or 0)<limit then break end
+                index=index%#models+1
             end
             local m=models[index]
-            used[m.key]=true
-            lots[#lots+1]={key=m.key,id=state.serial,seed=state.seed,
+            used[m.key]=(used[m.key] or 0)+1
+            local deal
+            if offer then
+                local fewest=min(plans[1],plans[2],plans[3])
+                deal=roll(1,3)
+                while plans[deal]~=fewest do deal=deal%3+1 end
+                plans[deal]=plans[deal]+1
+            end
+            lots[#lots+1]={key=m.key,id=state.serial,seed=state.seed,deal=deal,
                 expires=month+roll(1,offer and 2 or 4)}
         end
     end
@@ -77,10 +107,13 @@ function M.advance(state,catalog,month)
         local group=catalog.groups[name]
         -- Keep a stable target within the month, including after a reload.
         local seed=(month*104729+group.index*9973+state.origin)%2147483646+1
-        local target=count(random(seed))
-        fill(name,group.models,target,false)
+        -- Mix consecutive months before the first draw to avoid a repeating
+        -- monthly progression through the probability bands.
+        seed=(seed*(31+seed%65521))%2147483646+1
+        local target,limit=M.target(#group.models,random(seed))
+        fill(name,group.models,target,limit)
     end
-    fill("@",catalog.models,min(8,#catalog.models),true)
+    fill("@",catalog.models,min(8,#catalog.models),1)
 end
 
 M.status={"No records","Fragmented","Detailed","Meticulous"}
@@ -106,7 +139,7 @@ local function task(names,work)
 end
 task("BEETLOADING","loading sugar beets")
 task("BEETHARVESTERS BEETHARVESTERCUTTERS","harvesting sugar beets")
-task("TRACTORSS TRACTORSM TRACTORSL","tractor work")
+task("TRACTORSS TRACTORSM TRACTORSL","fieldwork")
 task("TRUCKS TRAILERS TRAILERSSEMI TRAILERSCHANGINGSYSTEM","hauling loads")
 task("CARS","farm trips")
 task("FORKLIFTS","moving pallets")
@@ -144,32 +177,95 @@ task("WOODTRANSPORT","moving timber")
 task("WOODCHIPPERS","chipping wood")
 task("WINTEREQUIPMENT","winter work")
 
-local history={
-    "No paperwork included.","No service log available.",
-    "Some receipts included.","Workshop invoices included.",
-    "Service log included.","The service records are on file.",
-    "It could use a check.","Check it carefully.",
-    "It needs some attention.","We took good care of it."
+-- Generate copy locally from public facts only. Keep the seller's voice
+-- stable when reopening a listing, sorting or joining another player's farm.
+local reasons={
+    {"Quick sale. Need the shed space.","Collect this week and make an offer.","Moving soon. Priced to go."},
+    {"Replacement due next week.","New one is on order.","Trade-in fell through. Ready for pickup."},
+    {"Less ground to cover now.","The farm is downsizing.","Surplus after a change of acreage."},
+    {"Changed the equipment setup.","No room for two on this farm.","Changing the way the farm runs."},
+    {"Price firm.","In no hurry to sell.","Sensible offers only."},
+    {"No further contracts booked.","The last contract ended.","Contract work has dried up."}
 }
-local sale={"We need the space this week.","The replacement arrives tomorrow.",
-    "We need less equipment now.","We changed our setup.",
-    "We can wait for the right offer.","No longer needed on the farm."}
-local generic={"Very little use.","Used on our own farm.","Used regularly.","Used on busy workdays."}
-local phrasing={"Brief use for ","Used for ","Used regularly for ","Frequent use for "}
-
-function M.noteLines(row)
-    local key=row.category
-    local work=tasks[key]
-    if not work and type(key)=="string" and key:match("^FORESTRY") then work="forestry work" end
-    local level=row.use
-    if row.hours<30 then level=1
-    elseif row.hours<100 or row.age<6 then level=2
-    elseif row.hours<200 or row.hours<row.age*5 then level=math.min(level,3) end
-    if row.hours>=30 then level=math.max(2,level) end
-    local use=work and (phrasing[level]..work..".") or generic[level]
-    local evidence=history[row.note]
-    if row.docs==1 and row.note<7 and row.hours<100 then evidence="No service entries yet." end
-    return {use,evidence,sale[row.reason]}
+local evidence={
+    {"No paperwork with it.","The folder went missing in the move."},
+    {"Nothing in writing.","No service log to pass on."},
+    {"A few receipts come with it.","Only part of the file remains."},
+    {"Workshop invoices included.","Receipts available on request."},
+    {"Service log included.","Service book comes with it."},
+    {"Records filed by operating hour.","Ask for the service file."},
+    {"Worth a careful look before buying.","Check it over before making an offer."},
+    {"Best to try it under load first.","Give it a good run before deciding."},
+    {"Might need some attention.","Allow a little room in the repair budget."},
+    {"Stored under cover.","Cleaned after use."}
+}
+local function meter(t)
+    return string.format("%.1f h",t/10)
+end
+function M.sellerNote(r)
+    if r.seller then return r.seller end
+    local seed=((r.id%1000000)*1013+r.hours*17+r.age*37+r.reason*103)%2147483646+1
+    local roll=random(seed)
+    local function pick(list) return list[roll(1,#list)] end
+    local reason=pick(reasons[r.reason])
+    local detail=pick(evidence[r.note])
+    local hint=r.note>=7 and r.note<=9
+    if not hint and r.docs==1 and r.hours<30 then
+        detail=pick({"No service entries yet.","No invoices to pass on."})
+    elseif not hint and r.records[1] and roll(1,3)==1 then
+        local record=r.records[1]
+        detail=M.work[record[2]][3].." at "..meter(record[1]).."."
+    end
+    local work=tasks[r.category]
+    if not work and type(r.category)=="string" and r.category:match("^FORESTRY") then work="forestry work" end
+    local job=work or "farm work"
+    local story
+    if r.hours<30 then
+        story=pick({"Bought for "..job.." and barely used.","Only "..meter(r.hours).." on the clock.",
+            "Meant for "..job..", but plans changed."})
+    elseif r.hours<100 or r.age<6 then
+        story=pick({"Used for "..job..".","A few jobs and that was it.","Kept as a spare for "..job.."."})
+    elseif r.use==4 and r.hours>=200 and r.hours>=r.age*5 then
+        story=pick({"Long days of "..job..".","Earned its keep doing "..job..".","Plenty of hours on this one."})
+    elseif r.age>=36 and r.use==1 then
+        story=pick({"A few hours of "..job.." each year.","Kept around for the occasional job.","More time in the shed than out."})
+    else
+        story=pick({"Mainly used for "..job..".","Bought for "..job..".","Used on the home farm."})
+    end
+    -- Let the job supply the story when a seller describes a particular
+    -- operation. Only claim work across multiple seasons for older listings.
+    if r.hours>=30 and roll(1,2)==1 then
+        local key=r.category
+        if key=="BEETLOADING" then
+            story=pick({"Loaded beets straight from the pile into trucks.","The last beet truck left yesterday."})
+        elseif key=="RICEHARVESTERS" then
+            story=pick({"Finished the last paddy before the rain.","Bought for the rice harvest."})
+        elseif key=="FORKLIFTS" then
+            story=pick({"Spent most of its time in the warehouse.","Mostly pallet work in the loading bay."})
+        elseif key=="TRACTORSS" or key=="TRACTORSM" or key=="TRACTORSL" then
+            story=pick({"Mostly yard duties.","Spent the season pulling trailers.","Used for fieldwork on the home farm."})
+        elseif key=="BALERSROUND" or key=="BALERSSQUARE" then
+            story=pick({"Finished the last cut with it.","Mostly straw after harvest."})
+        elseif key=="TRUCKS" then
+            story=pick({"Short runs between the yard and the mill.","Mostly local deliveries."})
+        elseif r.age>=36 and r.use==1 then
+            story="The spare for the past two seasons."
+        end
+    end
+    -- A terse advert, a personal story, a workshop record, an urgent sale
+    -- and a cautious account need different structures, not just synonyms.
+    local voice=roll(1,7)
+    local text
+    if voice==1 then text=hint and detail or reason
+    elseif voice==2 then text=story.." "..detail
+    elseif voice==3 then text=meter(r.hours).." on the meter — "..detail
+    elseif voice==4 then text=reason.." "..(hint and detail or story)
+    elseif voice==5 then text=detail.." "..reason
+    elseif voice==6 then text=story.." "..reason.." "..detail
+    elseif r.issue>1 then text=M.issues[r.issue].." "..(hint and detail or reason)
+    else text=hint and detail or story end
+    r.seller=text
+    return text
 end
 
 -- Light through intensive use, in tenths of an hour per game year.
@@ -187,8 +283,8 @@ function M.describe(lot,model,category)
     local ids,base=LFSOCatalog.options(model,roll)
     local r={id=lot.id,model=model.index,category=category,base=base,options=ids,records={}}
     if category==0 then
-        r.expires=lot.expires
-        r.price=max(1,floor(base*(100-roll(4,18))/100+.5))
+        r.expires,r.deal=lot.expires,lot.deal
+        r.price=LFSOFinance.offerPrice(base,r.deal)
         return r
     end
     local near=roll(1,100)<=14

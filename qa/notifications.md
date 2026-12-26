@@ -1,6 +1,6 @@
 # LFSO Message Bar
 
-**Development build 0.5.0.2**
+**Development build 0.5.0.3**
 
 Urgent messages appear first. Summaries stay in the same list. The counter includes every page. Use the selector to read other pages. A single page has no selector.
 
@@ -14,19 +14,30 @@ Urgent messages appear first. Summaries stay in the same list. The counter inclu
 
 ## Equipment market
 
-The category grid has one information page. The used listings have two. The offers page and each dialog have one. If the market cannot load, show the warning first and retain the information pages.
+The category grid has one information page. The used listings have two. The offers page has two. Each market dialog has one. If the market cannot load, show the warning first and retain the information pages.
 
 | Screen | Message |
 | --- | --- |
 | Category grid | Select a category to compare used equipment. |
 | Used equipment | Price and appearance do not always reflect equipment condition. A good price can hide costly repairs. Some faults may only become apparent during operation. |
 | Used equipment and Service records | A missing entry does not necessarily mean the owner missed a service. |
-| New equipment offers | Offers change at month-end. |
+| Discounted offers | Repaying 25% of the original principal early costs 25% of the discount. This also applies to refinancing. |
+| Special financing | The reduced rate requires a 30% down payment. No early repayment fee applies. |
+| New equipment offers | Preview only. Financing terms are fixed. Offers change at month-end. |
+| Adjustable configuration | Available factory options change the offer price. The financing terms are fixed. |
 | Equipment configuration | This listing has a fixed configuration. |
 | Market unavailable | Equipment market unavailable. |
 | Missing catalog | Equipment catalog unavailable. |
 | Different content | Equipment catalogs differ. Check the installed content. |
 | Invalid inventory | Could not read the equipment listings. |
+
+For agreements with a price discount, the finance ledger also supports these messages.
+
+| Screen | Message |
+| --- | --- |
+| Loan details and refinance | Cash fee includes {amount} for early repayment. |
+| Confirm refinancing | Total fees include {amount} for early repayment. |
+| Confirm payment | Total payment includes {amount} for early repayment. |
 
 ## Contextual summaries
 

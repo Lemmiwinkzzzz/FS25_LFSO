@@ -569,7 +569,7 @@ local function funding(m,u,d)
     local step=({1,3,12})[P.step]
     local amount=P.amount
     local payment,interest=F.terms(amount,rating.rate,months,step)
-    local fee=old and 100000+floor(amount/50+.5) or 0
+    local fee,early=F.refinanceFee(old,amount)
     local cap=V.capacity()
     local ok=P:canReview()
     if old then
@@ -647,6 +647,7 @@ local function funding(m,u,d)
     elseif old and fee>d.cash then notice(m,"Refinancing fee",T.fee,true) end
     if old then
         local net=amount+interest+fee-old.total
+        if early>0 then notice(m,"Early repayment fee","Cash fee includes "..money(early).." for early repayment.","warning") end
         notice(m,"Net Loan Cost","Includes the fee and the change in interest.",net>=50 and "warning")
         if step~=old.step then
             notice(m,"Monthly equivalent","Current "..money(floor(nextBill(old,d)/old.step+.5)).."    New "..money(floor(payment/step+.5)))
@@ -881,7 +882,9 @@ local function detail(m,u,d)
         row(u,textLeft,380,inner,"Payment frequency",frequencies or "—")
         row(u,textLeft,420,inner,"Base fee",can and money(100000) or "—")
         row(u,textLeft,460,inner,"2% of the loan balance",can and money(percentage) or "—")
-        row(u,textLeft,509,inner,"Cash fee",can and money(100000+percentage) or "—",can and C.white or C.muted,"total")
+        local fee,early=F.refinanceFee(l,l.amount)
+        row(u,textLeft,509,inner,"Cash fee",can and money(fee) or "—",can and C.white or C.muted,"total")
+        if can and early>0 then notice(m,"Early repayment fee","Cash fee includes "..money(early).." for early repayment.","warning") end
         if can then
             action(m,"primary","Refinance loan",function() loanForm(m,l) end)
             notice(m,"Cash fee","The fee is due at acceptance.")
@@ -909,7 +912,7 @@ local function detail(m,u,d)
     row(u,textRight,282,inner,"Payments remaining",l.paymentCount or "—")
     row(u,textRight,326,inner,"Final payment date",l.monthsLeft and date(d,l.monthsLeft) or "—")
     row(u,textRight,370,inner,"Annual interest rate",l.rate.."%")
-    row(u,textRight,414,inner,"Early repayment fee",money(0))
+    row(u,textRight,414,inner,l.promo and "Early fee for full payoff" or "Early repayment fee",money(F.earlyFee(l,l.amount)))
     row(u,textRight,458,inner,"Remaining interest",l.total and money(l.total-l.amount) or "—")
     row(u,textRight,509,inner,"Total remaining repayment",l.total and money(l.total) or "—",C.white,"total")
 end
@@ -967,7 +970,9 @@ end
 local function payment(m,u,d)
     local l=P.loan
     local full=P.pay==l.amount
-    local valid=P.pay>0 and P.pay<=min(l.amount,d.cash)
+    local fee=F.earlyFee(l,P.pay)
+    local paymentToday=P.pay+fee
+    local valid=P.pay>0 and P.pay<=l.amount and paymentToday<=d.cash
         and (full or l.state~="settling" and P.pay<l.principal+l.billed)
     local left,interest,count,nextInterest
     if l.total and valid then
@@ -979,7 +984,7 @@ local function payment(m,u,d)
         nextInterest=total-(l.amount-P.pay)
     end
     local msg
-    if P.pay>d.cash then msg=T.cash
+    if paymentToday>d.cash then msg=T.cash
     elseif nearPayoff(P.pay,l.amount) then
         msg=m.page=="confirm" and "A balance will remain." or
             "Select “Use payoff amount” to close the loan."
@@ -996,28 +1001,30 @@ local function payment(m,u,d)
     local savedTime=left and duration(l.monthsLeft-left) or "—"
     local savedMoney=interest and money(interest) or "—"
     if m.page=="confirm" then
+        if fee>0 then notice(m,"Early repayment fee","Total payment includes "..money(fee).." for early repayment.","warning") end
         notice(m,full and "Full payment" or "Extra payment",msg)
         dialog(m,u,"Confirm payment","Loan details")
         row(u,185,291,474,"Loan balance",money(l.amount))
         row(u,185,354,474,"Balance after payment",money(l.amount-P.pay))
-        row(u,185,417,474,"Time saved",savedTime)
+        if fee>0 then row(u,185,417,474,"Early repayment fee",money(fee),C.amber)
+        else row(u,185,417,474,"Time saved",savedTime) end
         row(u,719,291,474,"Available cash",money(d.cash))
-        row(u,719,354,474,"Total payment today",money(P.pay))
-        row(u,719,417,474,"Cash after payment",money(d.cash-P.pay),C.mint)
+        row(u,719,354,474,"Total payment today",money(paymentToday))
+        row(u,719,417,474,"Cash after payment",money(d.cash-paymentToday),C.mint)
         row(u,185,501,1008,"Interest saved",savedMoney,C.mint)
         row(u,185,556,1008,"Collateral",#l.items==0 and "None" or full and "Released" or "Unchanged",C.white,"last")
         action(m,"primary","Confirm payment",valid and function() go(m,"confirm") end or nil)
         return
     end
     summary(u,{{"Loan balance",money(l.amount),nil,288},{"Loan balance after payment",money(l.amount-P.pay),nil,385},
-        {"Available cash",money(d.cash),nil,304},{"Cash after payment",money(d.cash-P.pay),valid and C.mint or C.red,363}})
+        {"Available cash",money(d.cash),nil,304},{"Cash after payment",money(d.cash-paymentToday),valid and C.mint or C.red,363}})
     form(u,"Payment details","Loan comparison")
     paymentStatus(u,661,196,l)
     V.amountField(m,u,textLeft,263,inner,"Payment amount",P.pay)
     u:box(textLeft,342,inner,1,C.border)
-    row(u,textLeft,393,inner,"Full payoff amount",money(l.amount))
-    row(u,textLeft,486,inner,"Early repayment fee",money(0))
-    row(u,textLeft,594,inner,"Total payment today",money(P.pay),C.white,"total")
+    row(u,textLeft,393,inner,"Full payoff amount",money(l.amount+F.earlyFee(l,l.amount)))
+    row(u,textLeft,486,inner,"Early repayment fee",money(fee),fee>0 and C.amber or C.white)
+    row(u,textLeft,594,inner,"Total payment today",money(paymentToday),C.white,"total")
     comparison(u,"Current loan","After payment")
     pair(u,299,"Payments remaining",l.paymentCount or "—",count or "—")
     pair(u,372,"Final payment date",l.monthsLeft and date(d,l.monthsLeft) or "—",
@@ -1053,12 +1060,13 @@ local function offer(m,u,d)
         notice(m,"Credit score",T.credit,"warning")
         if d.cash<q.fee then notice(m,"Refinancing fee",T.fee,true) end
         if q.excess then notice(m,"Excess collateral",P.excess(q),"warning") end
+        if (q.earlyFee or 0)>0 then notice(m,"Early repayment fee","Total fees include "..money(q.earlyFee).." for early repayment.","warning") end
         dialog(m,u,"Confirm refinancing",same and intervals[q.step].." payments" or "Payments")
         row(u,185,291,474,"Current "..intervals[old.step]:lower().." payment",money(nextBill(old,d)))
         row(u,185,354,474,"New "..intervals[q.step]:lower().." payment",money(q.payment))
         row(u,185,417,474,(same and intervals[q.step] or "Monthly").." payment change",change(diff),costTone(diff))
         row(u,719,291,474,"Available cash",money(d.cash))
-        row(u,719,354,474,"Refinancing fee",money(q.fee))
+        row(u,719,354,474,(q.earlyFee or 0)>0 and "Total fees" or "Refinancing fee",money(q.fee))
         row(u,719,417,474,"Cash after refinancing",money(d.cash-q.fee),d.cash<q.fee and C.red or C.mint)
         row(u,185,501,1008,"Net Loan Cost (includes fee)",change(q.netCost),costTone(q.netCost))
         row(u,185,556,1008,"Collateral",added.." Added, "..removed.." Removed",C.white,"last")
@@ -1098,7 +1106,9 @@ end
 local function newEditor(m)
     local pay=m.page=="payment"
     local cap=pay and P.loan.amount or V.capacity()
-    return LFSOAmount.new(pay and P.pay or P.amount,pay,cap,P.data.cash)
+    local editor=LFSOAmount.new(pay and P.pay or P.amount,pay,cap,P.data.cash)
+    if pay and P.loan.promo then editor.loan=P.loan end
+    return editor
 end
 function V.amountField(m,u,x,y,w,label,value)
     local id=m.page=="new" and "amount" or "pay"
@@ -1131,9 +1141,11 @@ local function keypad(m,u)
     u:line(451,179,477,a.digits=="" and "—" or money(a.value),35,C.white,"right",true)
     local missing=not a.payment and a.maximum==0
     local ink=missing and C.amber or a.value>a.maximum and C.red or C.mint
-    u:line(437,255,276,a.payment and "Full payoff amount" or "Max Available Loan",19,ink==C.mint and C.muted or ink)
+    u:line(437,255,276,a.loan and "Balance before fee" or a.payment and "Full payoff amount" or "Max Available Loan",19,ink==C.mint and C.muted or ink)
     u:line(716,253,228,missing and "—" or (a.payment and money(a.maximum) or P.loanLimit(a.maximum)),21,ink,"right",true)
-    if a.payment and a.value>a.cash then u:line(438,284,490,"Insufficient cash",16,C.red)
+    if a.payment and a:total()>a.cash then u:line(438,284,490,"Insufficient cash",16,C.red)
+    elseif a.loan and a.value>0 and a.value<=a.maximum then
+        u:line(438,284,490,"Payment with fee   "..money(a:total()),16,C.muted)
     elseif a.payment and nearPayoff(a.value,a.maximum) then
         u:line(438,284,490,"Cancel and select “Use payoff amount”.",16,C.amber)
     end

@@ -151,11 +151,54 @@ function F.terms(amount, annual, months, step)
     return instalment, total
 end
 
+-- Prices in the shop are whole currency units. All financing and
+-- settlement amounts are cents. Promotion A alone permits a 48-month term.
+F.deals={
+    {title="Finance discount",discount=10,down=20,term=48,reduction=0},
+    {title="Special financing",discount=0,down=30,term=36,reduction=2},
+    {title="Fixed configuration",discount=15,down=20,term=60,reduction=0,fixed=true}
+}
+function F.offerPrice(base,deal)
+    return max(1,round(base*(100-F.deals[deal].discount)/100))
+end
+function F.offerTerms(base,deal,score)
+    local plan=F.deals[deal]
+    local price=F.offerPrice(base,deal)
+    local down=round(price*plan.down/100)
+    local q={kind="equipment",base=base,deal=deal,cost=price*100,amount=(price-down)*100,
+        discount=(base-price)*100,term=plan.term,step=1,deposit=down*100}
+    if score then
+        q.rate=F.rating(score).rate-plan.reduction
+        q.payment,q.totalInterest=F.terms(q.amount,q.rate,q.term,q.step)
+    end
+    return q
+end
+
+-- Recover the fraction of the discount attributable to principal paid
+-- ahead of schedule. Cumulative rounding makes split payments equivalent.
+function F.earlyFee(l,amount)
+    local p=l.promo
+    if not p or l.state~="active" then return 0 end
+    local past=l.past-(l.billed or 0)
+    local early=min(l.principal-past,max(0,amount-past-(l.billed or l.interest)))
+    local total=min(p.original,p.early+early)
+    local function charge(v) return round((v/p.original)*p.discount) end
+    return charge(total)-charge(p.early),total
+end
+function F.refinanceFee(l,amount)
+    if not l then return 0,0 end
+    local early=F.earlyFee(l,amount)
+    return 100000+round(amount/50)+early,early
+end
+
 local function insert(f, q, previous)
     local l = {id=previous and previous.id or f.nextId, kind=q.kind, principal=q.amount, rate=q.rate, step=q.step,
         due=q.due, maturity=f.month+q.term, payment=q.payment, missed=0,
         highest=f.score and F.rating(f.score).min or 300, eligible=false, arrears={},
         accrual=0, interest=0, past=0, state="active", items={}}
+    if q.deal and q.discount>0 then
+        l.promo={original=q.amount,discount=q.discount,early=0}
+    end
     for _,key in ipairs(q.items) do
         f.pledged[key] = l.id
         l.items[#l.items+1] = key
@@ -241,8 +284,19 @@ function F.quote(f, req, inventory)
             return nil,"Loan changed"
         end
     end
+    -- Only a server-verified equipment purchase can supply promotion data.
+    -- No market fields are accepted by the network cash-loan command.
+    local deal
+    if req.deal then
+        if old or req.kind~="equipment" or not F.deals[req.deal] or not valid(req.base,10000000000)
+            or req.base<1 then return nil,"Invalid promotion" end
+        deal=F.offerTerms(req.base,req.deal,f.score)
+        if req.term~=deal.term or req.step~=deal.step or req.amount~=deal.amount or req.cost~=deal.cost then
+            return nil,"Offer terms changed"
+        end
+    end
     if not F.durations[req.kind] or not valid(req.amount,1000000000000) or req.amount < 100
-       or not F.allowed(req.kind,req.term,req.step) or (old and req.term > remaining+24)
+       or (not deal and not F.allowed(req.kind,req.term,req.step)) or (old and req.term > remaining+24)
        or not valid(req.cost,1000000000000)
        or (req.kind == "cash" and req.cost ~= 0)
        or (not old and req.kind ~= "cash" and req.cost < req.amount) then return nil,"Invalid terms" end
@@ -262,11 +316,12 @@ function F.quote(f, req, inventory)
     end
     local cap = F.capacity(f.score,value)
     if req.amount > cap then return nil,"Insufficient collateral" end
-    local annual = F.rating(f.score).rate
-    local fee = old and 100000+round(req.amount/50) or 0
+    local annual = deal and deal.rate or F.rating(f.score).rate
+    local fee,earlyFee = F.refinanceFee(old,req.amount)
     local payment, interest = F.terms(req.amount,annual,req.term,req.step)
     return {kind=req.kind, amount=req.amount, cost=req.cost, term=req.term, step=req.step,
         due=f.month+req.step, rate=annual, payment=payment, totalInterest=interest,
+        deal=req.deal,base=deal and deal.base,discount=deal and deal.discount,earlyFee=earlyFee,
         replace=req.replace, fee=fee, resale=value, netCost=old and (req.amount+interest+fee-cost) or 0,
         excess=#items>1 and F.capacity(f.score,value-least)>=req.amount,
         deposit=max(0,req.cost-req.amount), items=items, values=values, cap=cap, revision=f.revision}
@@ -284,6 +339,7 @@ function F.accept(f, offer, inventory, cash)
     for key,v in pairs(q.values) do
         if offer.values[key] ~= v then return nil,"Resale value changed" end
     end
+    if q.fee~=offer.fee or q.rate~=offer.rate then return nil,"Offer terms changed" end
     if cash < q.deposit and q.deposit > 0 then return nil,"Insufficient down payment" end
     if q.replace then
         if q.fee > cash then return nil,"Insufficient cash for the refinancing fee" end
@@ -343,10 +399,13 @@ function F.pay(f,id,amount,cash)
         return nil,"Only full payoff can cancel a pending sale"
     end
     if amount >= l.principal+l.interest and amount ~= debt then return nil,"Include accrued interest" end
+    local fee,early=F.earlyFee(l,amount)
+    if amount+fee>cash then return nil,"Check the amount and available cash" end
+    if early then l.promo.early=early end
     apply(f,l,amount)
     compact(f)
     f.revision = f.revision+1
-    return true
+    return true,nil,fee
 end
 
 -- Only a confirmed removal or confirmed absence advances the locked order.
@@ -400,6 +459,7 @@ local function collect(f,l,cash)
         if f.month >= l.arrears[1].month+3 then
             -- Capitalize all remaining charges once. No further interest accrues.
             l.principal,l.accrual,l.interest,l.past = F.balance(l),0,0,0
+            l.promo=nil -- Default accelerates the debt. No voluntary prepayment remains.
             l.rate,l.arrears,l.missed,l.eligible = 0,{},0,false
             l.defaultMonth = f.month
             if #l.items > 0 then
